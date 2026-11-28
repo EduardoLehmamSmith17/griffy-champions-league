@@ -1,0 +1,140 @@
+# Roadmap técnico — Griffy Champions League
+
+> Tarefas pequenas por etapa (prompts da seção 17 do PRD), com dependências. Uma etapa só termina com build, lint e testes verdes e documentação atualizada.
+> Última revisão: 27/11/2026 (PROMPT 00).
+
+## Estado atual
+
+| Etapa | Status |
+|---|---|
+| Preparação do repositório (git, GitHub privado) | Concluída |
+| Proteção da branch `main` | **Bloqueada** — ver DP-T01 |
+| PROMPT 00 — Descoberta e plano técnico | Concluída (aguardando decisões pendentes) |
+| PROMPT 01 — Fundação | Não iniciada |
+
+## Decisões pendentes
+
+Nenhuma regra competitiva será implementada antes da decisão correspondente. A coluna "Bloqueia" indica a primeira etapa que precisa da resposta.
+
+### Regras competitivas e de produto (organizador)
+
+| ID | Decisão | Contexto / opções | Bloqueia |
+|---|---|---|---|
+| DP-01 | Formato exato da primeira edição | Quantidade de participantes, número de grupos, tamanho dos grupos, classificados por grupo e como os grupos alimentam o mata-mata (ex.: 1º A × 2º B; novo sorteio; por campanha). | 03 (teste de aceite), 05 |
+| DP-02 | Plataforma com jogadores insuficientes na 1ª fase | Ex.: um único jogador de Xbox. O sistema bloqueia e pede decisão; falta definir quais opções o admin oferece: unir com plataforma compatível, grupo misto só para essa plataforma, exceção formal por campeonato. | 03 |
+| DP-03 | Alocação de clubes da 1ª edição | (a) Modo: sorteio, automático ou escolha. (b) Todos com a mesma faixa de estrelas? (c) Se "automático por estrelas": qual regra determinística (ex.: ordem do sorteio de grupos, ranking)? | 03 |
+| DP-04 | Granularidade de plataforma | "Mesma plataforma" significa PS5 × PS5 ou PlayStation (PS4/PS5) × PlayStation? PS4 e Xbox One existem para a versão? | 02 |
+| DP-05 | Final e empate no agregado | Final em jogo único ou ida e volta. Critério no agregado: terceiro jogo, prorrogação + pênaltis no jogo de volta, só pênaltis. Gol fora não sugerido. | 03 |
+| DP-06 | Critérios de desempate completos | PRD §14: pontos, saldo, gols marcados, confronto direto, vitórias, partida de desempate. Falta: confronto direto com 3+ empatados (mini-tabela só entre eles, reaplicando critérios? ou pular o critério?); o confronto direto usa pontos, saldo ou ambos; incluir gols sofridos ou sorteio como último critério antes da partida extra? | 03 |
+| DP-07 | WO, atrasos, desistência, abandono, contestação | Tolerância de atraso; tentativas de contato; gols do WO (1×0) contam em artilharia/gols da carreira e em partidas disputadas? Desistência no meio: resultados anulados ou WO nos jogos restantes? Prazo de contestação após o lançamento. | 03 (parâmetros), 05 |
+| DP-08 | Prorrogação e pênaltis | Como registrar: placar do tempo normal + prorrogação + disputa de pênaltis separados? Gols da prorrogação contam nas estatísticas? Pênaltis nunca contam como gols (proposta)? Partida decidida nos pênaltis conta como empate em V/E/D da carreira? | 05 |
+| DP-09 | Gravações e evidências | Onde guardar (link externo do participante vs. upload), prazo de retenção, publicação de prints. | 05 |
+| DP-10 | IDs de plataforma públicos | Publicar PSN/Gamertag/EA ID com consentimento individual ou nunca publicar no MVP. | 02 |
+| DP-11 | Estatísticas individuais obrigatórias | Gols por jogador do jogo (autor), assistências, cartões: obrigatórios, opcionais ou fora do MVP? "Artilharia" no PRD = gols marcados pelo participante (soma dos placares) — confirmar. | 05 |
+| DP-12 | Escopo das estatísticas de carreira | Partidas de mata-mata entram em aproveitamento (pontos possíveis)? Amistosos e copas entram nas estatísticas de carreira e no H2H, ou só competições principais? | 06 |
+| DP-13 | Hall da Fama por categoria | Título de divisão inferior ou copa conta como "título" no ranking de maiores campeões, ou em ranking separado? | 07 |
+| DP-14 | Divisões a partir da 2ª edição | Critério de distribuição (classificação anterior, ranking histórico) e se haverá acesso/rebaixamento. | 07 (futuro) |
+| DP-15 | Status "suspenso" público? | Mostrar suspensão no perfil público ou só ocultar o participante. | 02 |
+| DP-16 | "Melhor campanha" decide o mando do segundo jogo | Como comparar campanhas de grupos diferentes (tamanhos e plataformas distintos): pontos, aproveitamento, saldo? | 03 |
+| DP-17 | Disputa de terceiro lugar | Existe ou não. | 03 |
+| DP-18 | Mata-mata com número de classificados que não é potência de 2 | BYE para melhores campanhas, fase preliminar ou proibir a configuração. | 03 |
+| DP-19 | Fonte do catálogo inicial de clubes e estrelas | Qual fonte para cada versão (site oficial da EA, base comunitária, digitação manual), e quem faz a coleta. | 02 |
+
+### Técnicas e operacionais
+
+| ID | Decisão | Contexto / opções | Bloqueia |
+|---|---|---|---|
+| DP-T01 | Proteção da branch `main` | GitHub Free **não permite** proteção de branch nem rulesets em repositório privado (API retornou HTTP 403 "Upgrade to GitHub Pro or make this repository public"). Opções: (a) tornar o repositório público — viável porque não há segredos nem escudos oficiais no repo (D10), mas expõe o código e o PRD; (b) GitHub Pro (pago, conflita com D3); (c) manter privado com controle por disciplina: trabalhar sempre em branch + PR, hook local `pre-push` que roda testes, e CI obrigatório "de fato". | 01 (CI) |
+| DP-T02 | Node.js ativo diverge do PRD | Máquina usa Node 24.19.0 de uma instalação avulsa em `C:\Program Files\nodejs`, que ocupa o caminho do symlink do nvm-windows. Node 26.13.1 está instalado no nvm, mas não ativo. Correção: desinstalar o Node avulso em Configurações > Aplicativos e rodar `nvm use 26.13.1` em terminal administrador. | 01 |
+| DP-T03 | Domínio próprio | `*.pages.dev` é gratuito; domínio próprio tem custo anual e habilita regra de rate limiting do WAF. | 11 |
+| DP-T04 | Região do Neon | Proposta: região mais próxima do Brasil disponível no plano Free. | 01/publicação |
+| DP-T05 | Beacon público no sorteio | Combinar semente com beacon externo (ex.: drand) elimina a possibilidade teórica de escolher semente antes do compromisso (ADR-003). Adiciona dependência externa. | 04 |
+| DP-T06 | Backup | Frequência (proposta: diário) e retenção (proposta: 30 diários + 12 mensais) no R2 privado. | 09 |
+| DP-T07 | `.docx` do documento-mestre no repositório | Mantido como versão de leitura; o canônico é `docs/PRD.md`. Alternativa: remover do repositório para evitar divergência. | — |
+
+### Pendências de ambiente
+
+- Docker, .NET SDK 11.0.100, dotnet-ef 11.0.0, pnpm 12.23.0, Git 2.56.1, VS Code 1.148 e gh 2.106 conferem com a tabela do PRD.
+- Node: ver DP-T02.
+- SDKs .NET extras instalados (10.0.303 e 10.0.401) além de 10.0.404; o script local `ferramentas/limpar-computador.ps1` remove os antigos (opcional).
+- Contas Cloudflare e Neon: criar apenas na etapa de publicação, com 2FA.
+
+## Tarefas por etapa
+
+Notação: `[ID] tarefa — depende de`.
+
+### PROMPT 01 — Fundação
+
+- [F01] Fixar versões: `global.json`, `.nvmrc`, `package.json` (`packageManager`, `engines`), `pnpm-workspace.yaml` — DP-T02
+- [F02] `nuget.config` (só nuget.org), `Directory.Build.props` (nullable, warnings as errors, analyzers), `Directory.Packages.props`, lock files — F01
+- [F03] Solução .NET: Domain, Application, Infrastructure, Api + projetos de teste — F02
+- [F04] Docker Compose com Postgres (tag explícita); EF Core + migration inicial vazia — F03
+- [F05] Configuração por ambiente; user-secrets; `.env.example`; `.gitignore` ampliado (bin/obj/node_modules/dist) — F03
+- [F06] Segurança da API: bind 127.0.0.1, validação de Host, token local, CORS, ProblemDetails; testes — F03
+- [F07] Workspace pnpm: `apps/admin`, `apps/public`, `packages/ui`, `packages/contracts` — F01
+- [F08] Design system Griffy no `packages/ui` (tema, tipografia, componentes base, sidebar responsiva, estados vazios) — F07
+- [F09] Navegação do admin e do public (rotas vazias com estados vazios) — F08
+- [F10] Emblema provisório original (SVG somente no código-fonte do design system, nunca como upload) — F08
+- [F11] Esqueleto de publicação: storage S3-compatível (pasta local / R2), manifesto, leitura no public, schema em `contracts` — F04, F07
+- [F12] `_headers` com CSP e demais cabeçalhos; teste de cabeçalhos — F09
+- [F13] Vitest e Playwright configurados com primeiros testes de segurança — F12
+- [F14] CI GitHub Actions: build, lint, testes, `pnpm audit`, `dotnet list package --vulnerable`, gitleaks, Actions por SHA, `permissions` mínimas; Dependabot — F06, F13, DP-T01
+- [F15] Deploy do `apps/public` no Cloudflare Pages (workflow preparado; segredos só no GitHub Secrets) — F14
+- [F16] Documentação: setup local, ADR do token local — todas
+
+### PROMPT 02 — Versões, clubes e participantes
+
+- [C01] Entidades GameVersion, Platform, PlatformCompatibilityGroup + CRUD — F04, DP-04
+- [C02] Club, ClubEdition + CRUD — C01
+- [C03] Importação CSV com validação, fonte e data — C02, DP-19
+- [C04] Upload seguro de imagem (assinatura, limites, regravação, sem EXIF) + testes — F11
+- [C05] Escudo com fallback de monograma — C02, C04
+- [C06] Participant, PlatformIdentity + CRUD — F04, DP-10, DP-15
+- [C07] Publicação de perfis públicos + teste de vazamento de campos privados — C06, F11
+
+### PROMPT 03 — Campeonatos e motor
+
+- [M01] Season, Division, Registration, ciclo de vida — C06, C01
+- [M02] RuleSet/RuleSetVersion e congelamento — M01, DP-06, DP-07
+- [M03] Strategies de desempate com testes isolados — M02, DP-06
+- [M04] Gerador round-robin (turno/returno, N ímpar com BYE) — M01
+- [M05] Formato grupos + PlatformPolicy com bloqueio de inviáveis — M04, DP-02, DP-04
+- [M06] Mata-mata: chaveamento, ida/volta, agregado, BYE — M04, DP-05, DP-16, DP-17, DP-18
+- [M07] Grupos + mata-mata: alimentação da chave — M05, M06, DP-01
+- [M08] Pool de clubes por estrelas e modos de alocação — C02, DP-03
+- [M09] Modelos e clonagem — M01, M02
+- [M10] Regulamento versionado associado ao congelamento (texto simples nesta etapa) — M02
+
+### PROMPT 04 — Sorteio verificável
+
+- [S01] Especificação e vetores de teste do algoritmo `griffy-draw/1` (ADR-003) — M05, M08
+- [S02] Implementação C# + testes de determinismo, restrições e distribuição — S01
+- [S03] Implementação TS em `contracts` + mesmos vetores no Vitest — S01
+- [S04] Fluxo commit → apresentação → confirmação → revelação; modo teste — S02
+- [S05] Página pública de transparência + verificador — S03, S04
+- [S06] Modo apresentação em tela cheia (Framer Motion) — S04
+
+### PROMPT 05 — Jogos, resultados e classificação
+
+- [R01] Geração de partidas e rodadas a partir do sorteio — S04, M07
+- [R02] Card de confronto, calendário e filtros — R01
+- [R03] MatchResultEvent append-only e estados derivados — R01, DP-08
+- [R04] Projeções de classificação/estatísticas na mesma transação + reconstrução total — R03
+- [R05] Correção, WO e anulação auditados — R03, DP-07
+- [R06] Evidências (upload/link) — C04, DP-09
+- [R07] Outbox de publicação e read models da temporada — R04, F11
+- [R08] Testes de integração (Testcontainers) do ciclo de resultado — R04, R05
+
+### PROMPT 06 a 11
+
+- [D01] Dashboard e página do campeonato (06) — R07
+- [D02] Estatísticas de temporada/carreira/versão e recordes (06) — R04, DP-12
+- [H01] Rivalidades com rótulos transparentes (07) — R04
+- [H02] Encerramento de temporada, TitleRecord e Hall da Fama (07) — R04, DP-13
+- [H03] Importação de históricos (07) — H02
+- [A01] Gerador de artes e Open Graph (08) — D01, D02
+- [G01] Editor de regulamento com parâmetros do motor, PDF (09) — M10
+- [G02] Audit log e histórico público de correções (09) — R05
+- [G03] Backup agendado, exportação e restauração testada (09) — DP-T06
+- [I01] Automações determinísticas e IA opcional (10) — D02
+- [O01] Endurecimento, cache, monitoramento, revalidação de limites (11) — tudo acima, DP-T03

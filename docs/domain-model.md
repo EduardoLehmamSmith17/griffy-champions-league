@@ -1,0 +1,347 @@
+# Modelo de domínio — Griffy Champions League
+
+> Ponto de partida do PRD §15, validado no PROMPT 00. Nomes de tipos em inglês; descrições em pt-BR.
+> Entidades marcadas **(append-only)** nunca sofrem UPDATE/DELETE. Entidades marcadas **(derivado)** são projeções reconstruíveis.
+> Visibilidade: **Pub** = pode ir ao site público; **Priv** = somente local. Campos sem marcação seguem a visibilidade da entidade.
+> Regras ainda não decididas pelo organizador aparecem como `⚠ DP-xx` (ver `docs/roadmap.md`).
+
+## 1. Mapa de módulos
+
+```
+Catalog ──────────── Participants
+ GameVersion          Participant
+ Platform             PlatformIdentity
+ PlatformCompatGroup
+ Club / ClubEdition
+        │                  │
+        └──────┬───────────┘
+               ▼
+        Competitions ──────────── Regulations
+         Competition               RegulationVersion
+         Season                    RuleSet / RuleSetVersion
+         Division
+         CompetitionStage (PlatformPolicy)
+         Group / GroupMembership
+         Registration
+         ClubAssignment
+         CompetitionTemplate
+               │
+       ┌───────┴────────┐
+       ▼                ▼
+     Draws            Matches
+      Draw             Match / Round
+      DrawCommitment   MatchResultEvent (append-only)
+      DrawStep         MatchEvidence
+                       MatchEvent
+               │
+               ▼
+     Statistics / HallOfFame (derivado)
+      Standing, PlayerStatistics, HeadToHead, Record
+      TitleRecord, Achievement
+               │
+               ▼
+     Publishing / Audit
+      PublicationOutbox, PublicationLog, AuditLog
+```
+
+## 2. Catálogo
+
+### GameVersion
+Versão do EA SPORTS FC (D4).
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id | Guid | |
+| Name | string | "EA SPORTS FC 27" |
+| ShortName | string | "FC 27" |
+| ReleaseYear | int | |
+| Status | `Active` \| `Legacy` | |
+| CompatibilityGroups | PlatformCompatibilityGroup[] | Dados editáveis, não código |
+
+### Platform
+Categoria de plataforma configurável (PlayStation 5, PlayStation 4, Xbox Series, Xbox One, PC, Switch…). `⚠ DP-04` granularidade.
+
+| Campo | Tipo |
+|---|---|
+| Id, Code, Name, IsActive | |
+
+### PlatformCompatibilityGroup
+Plataformas que podem se enfrentar numa versão (ex.: FC 27 geração atual = PS5 + Xbox Series + PC).
+
+| Campo | Tipo |
+|---|---|
+| Id, GameVersionId, Name | |
+| Platforms | PlatformId[] |
+
+Invariante: uma plataforma pertence a no máximo um grupo por versão.
+
+### Club
+Entidade estável entre versões. **Pub**.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id, Name, ShortName, Country, League | | |
+| Type | `Club` \| `NationalTeam` \| `Special` | Especial = clássicos/lendas |
+| PrimaryColor, SecondaryColor | string | Usadas no monograma |
+| CrestAssetId | Guid? | Upload validado; ausente = monograma |
+| IsActive | bool | |
+
+### ClubEdition
+Clube numa versão do jogo.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id, ClubId, GameVersionId | | Único por (Club, GameVersion) |
+| StarsTenths | int | 50 = 5 estrelas, 45 = 4,5. Inteiro evita ponto flutuante (ADR-003) |
+| Attack, Midfield, Defence, Overall | int? | Opcionais |
+| Source, CollectedAt | string, date | Fonte e data da coleta (importação CSV) |
+| IsActive | bool | |
+
+## 3. Participantes
+
+### Participant
+Pessoa que joga. Não é usuário do sistema (PRD §15: manter possível vínculo futuro com `User`).
+
+| Campo | Tipo | Visibilidade |
+|---|---|---|
+| Id | Guid | Pub (slug público derivado) |
+| DisplayName | string (obrigatório) | Pub |
+| FullName | string? | **Priv** |
+| PhotoAssetId / AvatarAssetId | Guid? | Pub |
+| Status | `Active` \| `Inactive` \| `Suspended` | Pub `⚠ DP-15` (suspensão é pública?) |
+| AdminNotes | string? | **Priv** |
+| RegisteredAt | date | Pub |
+| IsDemo | bool | Nunca publicado se true |
+
+### PlatformIdentity
+
+| Campo | Tipo | Visibilidade |
+|---|---|---|
+| Id, ParticipantId | | |
+| Kind | `PSN` \| `XboxGamertag` \| `EAID` \| `Steam` \| `Other` | |
+| Value | string | **Priv** por padrão |
+| PublicConsent | bool | Só publica se true `⚠ DP-10` |
+
+## 4. Competições
+
+### Competition
+Marca de competição recorrente (ex.: "Griffy Champions League", futura "Copa Griffy").
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id, Name, Slug | | |
+| Category | `Main` \| `LowerDivision` \| `Cup` \| `Friendly` | Afeta Hall da Fama `⚠ DP-13` |
+
+### Season (campeonato/edição)
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id, CompetitionId, GameVersionId | | Exatamente uma versão (D4) |
+| Name, Edition, Description, BannerAssetId, LogoAssetId | | |
+| Status | `Draft` → `Registration` → `Draw` → `InProgress` → `Finished` → `Archived` | Transições só para frente, exceto ação auditada |
+| StartDate, EndDate, TimeZone | | Padrão `America/Sao_Paulo`; datas em UTC no banco |
+| RuleSetVersionId | Guid? | Preenchido no congelamento |
+| RegulationVersionId | Guid? | Preenchido no congelamento |
+| FrozenAt | datetime? | Ao sair de `Registration` |
+| Origin | `Native` \| `Imported` | Históricos importados |
+| ClonedFromSeasonId / TemplateId | Guid? | |
+| IsDemo | bool | |
+
+Invariantes:
+- Ao sair de `Registration`, `RuleSetVersion`, `RegulationVersion` e a estrutura de fases ficam congelados.
+- Alteração pós-congelamento exige `AuditLog` com motivo público.
+
+### Division (D8)
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id, SeasonId, Name, Order | | Primeira edição: uma divisão |
+| ClubAllocation | ClubAllocationConfig | Ver abaixo |
+| Stages | CompetitionStage[] | Ordenadas |
+
+### Registration
+Inscrição de participante numa divisão da edição.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id, DivisionId, ParticipantId | | Único por (Season, Participant) |
+| Platform | PlatformId | Plataforma da edição (D1) |
+| Seed / SeedingRank | int? | Cabeça de chave, se houver |
+| Status | `Active` \| `Withdrawn` | `⚠ DP-07` efeito de desistência |
+
+### CompetitionStage (fase)
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id, DivisionId, Order, Name | | |
+| Format | `League` \| `Groups` \| `Knockout` | Grupos + mata-mata = duas fases encadeadas |
+| PlatformPolicy | `SamePlatform` \| `CompatiblePlatforms` \| `Free` | Padrão 1ª fase = `SamePlatform` (D1) |
+| Legs | `Single` \| `HomeAndAway` | Turno único / ida e volta |
+| GroupCount, GroupSize | int? | Para `Groups` |
+| QualifiersPerGroup | int? | |
+| QualificationSource | StageLink? | Como a fase anterior alimenta esta (ex.: 1º A x 2º B) `⚠ DP-01` |
+| KnockoutConfig | KnockoutConfig? | Ver abaixo |
+| RoundDeadlineDays | int? | Prazo por rodada |
+
+**KnockoutConfig**
+
+| Campo | Notas |
+|---|---|
+| Legs | Jogo único ou ida e volta |
+| FinalLegs | Final pode diferir `⚠ DP-05` |
+| AggregateTieBreak | `ThirdMatch` \| `ExtraTimeAndPenalties` \| `Penalties` \| `AwayGoals`(não sugerido) `⚠ DP-05` |
+| SecondLegHomeRule | `BetterCampaign` (PRD §14) `⚠ DP-16` definição de "melhor campanha" |
+| ThirdPlaceMatch | bool `⚠ DP-17` |
+| ByePolicy | Como tratar número não potência de 2 `⚠ DP-18` |
+
+Invariante: com `SamePlatform`, cada grupo/confronto contém apenas uma plataforma. Inviabilidade (ex.: plataforma com 1 jogador) **bloqueia** o sorteio e gera erro que exige decisão do organizador `⚠ DP-02`.
+
+### Group / GroupMembership
+
+| Entidade | Campos |
+|---|---|
+| Group | Id, StageId, Name ("A"), Platform? (quando `SamePlatform`) |
+| GroupMembership | GroupId, RegistrationId, PositionDrawn, DrawStepId |
+
+### ClubAllocationConfig (por divisão)
+
+| Campo | Notas |
+|---|---|
+| Mode | `DrawFromStarPool` \| `AutomaticByStars` \| `Manual` |
+| MinStarsTenths | Piso opcional |
+| UniqueClubPerDivision | bool, padrão true (PRD §6) |
+| AutomaticRule | Regra determinística para `AutomaticByStars` `⚠ DP-03` |
+| SameStarBandForAll | bool `⚠ DP-03` |
+
+**Pool por estrelas (motor):** ordenar ClubEditions ativas por `StarsTenths` desc; acumular faixas inteiras enquanto total < vagas; a faixa de corte que excede as vagas é resolvida por sorteio (etapa do Draw). Resultado e faixas usadas são publicados.
+
+### ClubAssignment (append-only)
+
+| Campo | Notas |
+|---|---|
+| Id, RegistrationId, ClubEditionId | |
+| Mode | `Draw` \| `Automatic` \| `Manual` |
+| DrawStepId | Se sorteio |
+| IsOrganizerDefined | true quando `Manual` — exibido como "definido pela organização" |
+| SupersedesId, Reason | Troca por exceção formal auditada |
+
+### CompetitionTemplate
+Configuração salva (divisões, fases, RuleSet, alocação) sem dados de temporada. Clonar copia somente estrutura e regras, nunca resultados, estatísticas, validações ou ocorrências.
+
+## 5. Regras e regulamento
+
+### RuleSet → RuleSetVersion
+RuleSet editável em rascunho; ao congelar, vira `RuleSetVersion` imutável com hash do conteúdo.
+
+| Campo | Notas |
+|---|---|
+| PointsWin, PointsDraw, PointsLoss | Padrão PRD §14: 3/1/0 |
+| TieBreakers | Lista ordenada de `TieBreakerKind` |
+| HeadToHeadMode | Como aplicar confronto direto com 3+ empatados `⚠ DP-06` |
+| WalkoverScore | Padrão 1×0 (PRD §14) |
+| WalkoverCountsForStats | Gols do WO contam em artilharia/carreira? `⚠ DP-07` |
+| DeadlinePolicy | Prazo, tolerância (texto + parâmetro) `⚠ DP-07` |
+
+`TieBreakerKind` (strategies no motor, cada uma testada isoladamente): `Points`, `GoalDifference`, `GoalsFor`, `HeadToHead`, `Wins`, `PlayoffMatch`, e candidatos não confirmados `GoalsAgainst`, `AwayGoals`, `DrawLots` `⚠ DP-06`.
+
+`PlayoffMatch` (partida de desempate, PRD §14) não é um cálculo: o motor marca o empate como "pendente de partida extra" e o organizador cria a partida, que entra como evento.
+
+### RegulationVersion
+Texto em Markdown (sanitizado no cliente com DOMPurify) com marcadores de parâmetros do motor (ex.: `{{rules.pointsWin}}`) renderizados a partir do RuleSetVersion congelado, para que texto e sistema nunca divirjam (D5). Imutável após congelamento.
+
+## 6. Sorteio (Draw verificável)
+
+### Draw
+
+| Campo | Notas |
+|---|---|
+| Id, SeasonId, DivisionId?, StageId? | |
+| Kind | `Groups` \| `Pairings` \| `Clubs` \| `Combined` |
+| Status | `Prepared` → `Committed` → `Revealed`(apresentação) → `Confirmed`; ou `Cancelled` (auditado) |
+| IsTest | bool — nunca publicado |
+| AlgorithmVersion | ex.: `griffy-draw/1` |
+| CanonicalInputs | JSON canônico (participantes, potes, restrições, clubes elegíveis) **Pub antes do sorteio** |
+| InputsHash | SHA-256 do JSON canônico **Pub** |
+| ResultSnapshot | Resultado calculado **Pub após confirmar** |
+| ConfirmedAt, ConfirmedBy | |
+
+### DrawCommitment (append-only)
+
+| Campo | Notas |
+|---|---|
+| DrawId | |
+| CommitmentHash | SHA-256(seed) **Pub antes** |
+| Seed | **Priv até confirmar**, então **Pub** |
+| CommittedAt, RevealedAt | |
+
+Invariante: um único compromisso ativo por Draw. Substituição só com auditoria pública (ADR-003).
+
+### DrawStep
+Passo determinístico do resultado (ordem de revelação): `Order`, `Kind` (participante → grupo, clube → participante), `Payload`. A apresentação lê os passos; nunca escolhe.
+
+## 7. Partidas e resultados
+
+### Round
+`Id, StageId, GroupId?, Number, Deadline`.
+
+### Match
+
+| Campo | Notas |
+|---|---|
+| Id, StageId, RoundId, GroupId? | |
+| HomeRegistrationId, AwayRegistrationId | Mando |
+| Leg, TieId | Ida/volta agrupadas por TieId (confronto de mata-mata) |
+| ScheduledAt, Deadline | |
+| State (derivado) | `Scheduled`, `AwaitingResult`, `InValidation`, `Confirmed`, `Disputed`, `Walkover`, `Voided` |
+
+### MatchResultEvent (append-only, ADR-002)
+
+| Campo | Notas |
+|---|---|
+| Id, MatchId, Sequence | |
+| Type | `Reported`, `Confirmed`, `Corrected`, `Disputed`, `WalkoverApplied`, `Voided` |
+| HomeGoals, AwayGoals | Tempo regulamentar `⚠ DP-08` (prorrogação/pênaltis separados?) |
+| ExtraTime / Penalties | Opcional `⚠ DP-08` |
+| WalkoverWinner | Para WO |
+| PublicReason | **Pub** (obrigatório em `Corrected`, `WalkoverApplied`, `Voided`) |
+| PrivateNote | **Priv** |
+| PreviousEventId | Para correções |
+| RecordedAt, RecordedBy | |
+
+### MatchEvidence
+Imagem do placar ou link de gravação. **Priv** até decisão de publicação. Upload validado (PNG/JPEG/WebP por assinatura, regravado). `⚠ DP-09` retenção.
+
+### MatchEvent
+Gols (autor), assistências, cartões — opcionais por campeonato `⚠ DP-11`. Vinculados ao `MatchResultEvent` que os registrou.
+
+## 8. Derivados (projeções)
+
+| Projeção | Entrada | Saída |
+|---|---|---|
+| Standing | Resultados efetivos do grupo/fase + RuleSetVersion | Posição, P, J, V, E, D, GP, GC, SG, aproveitamento, critério de desempate aplicado |
+| PlayerStatistics | Resultados efetivos | Por escopo: temporada, carreira, versão do jogo, competição, plataforma |
+| HeadToHead | Resultados efetivos por par | Totais, sequência, maior goleada, placares frequentes, rótulo com critério e números (mínimo padrão 5) |
+| Record | Resultados efetivos | Maior goleada, sequências de vitórias/invencibilidade/jejum |
+| TitleRecord | Encerramento confirmado | Campeão, vice, pódio por divisão, categoria |
+| Achievement | Encerramento | Prêmios configurados (artilheiro, melhor defesa, melhor campanha) |
+| HallOfFame | TitleRecord + PlayerStatistics | Rankings da PRD §11 com temporadas que compõem cada total |
+
+Aproveitamento em mata-mata `⚠ DP-12`. Escopo de "artilharia" `⚠ DP-11`.
+
+## 9. Publicação e auditoria
+
+| Entidade | Notas |
+|---|---|
+| PublicationOutbox | Itens a publicar gravados na mesma transação; processados pelo publisher |
+| PublicationLog (append-only) | Arquivo, hash, versão, data, sucesso/erro |
+| AuditLog (append-only) | Ação crítica, entidade, antes/depois, motivo público, motivo privado, data |
+| Asset | Arquivos enviados: Id, Kind, ContentType fixo, SHA-256, dimensões, IsPublic |
+
+## 10. Invariantes transversais
+
+1. Nada com `IsDemo` ou `IsTest` entra em read model público.
+2. Campos **Priv** nunca entram em DTO de publicação (lista positiva por contrato).
+3. Toda mutação após congelamento ou confirmação gera `AuditLog` com motivo público.
+4. Motor e algoritmo de sorteio não fazem I/O nem leem relógio; recebem tudo por parâmetro.
+5. Datas em UTC; exibição no fuso da temporada.
+6. Estrelas sempre em décimos inteiros.

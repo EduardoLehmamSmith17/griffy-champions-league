@@ -1,0 +1,36 @@
+# ADR-003 — Sorteio verificável por commit-reveal com algoritmo portável
+
+- **Status:** Proposto (confirmar no PROMPT 04)
+- **Data:** 27/11/2026
+- **Decisões relacionadas:** D6, D7
+
+## Contexto
+
+Nenhuma margem para suspeita de armação (D7). O PRD §7 exige: semente secreta gerada antes; publicação do hash SHA-256 da semente e das entradas antes do sorteio; cálculo determinístico documentado (ex.: Fisher–Yates sobre gerador semeado); animação que só revela; semente revelada ao confirmar; verificador público no site que reproduz o resultado.
+
+O verificador roda no navegador (TypeScript) e o sorteio oficial roda na API (C#). Os dois precisam produzir **bit a bit** o mesmo resultado.
+
+## Decisão proposta
+
+1. **Semente:** 32 bytes de CSPRNG (`RandomNumberGenerator`), codificada em hexadecimal minúsculo.
+2. **Compromisso:** `commitment = SHA-256(seed_bytes)` publicado antes do sorteio, junto com `inputs_hash = SHA-256(canonical_json(inputs))`.
+   - Entradas canônicas: participantes em ordem definida (ex.: id estável), potes, restrições, clubes elegíveis, parâmetros da etapa, versão do algoritmo.
+   - JSON canônico: chaves ordenadas, sem espaços, UTF-8, números inteiros (estrelas em décimos: 45 = 4,5) para evitar divergência de ponto flutuante.
+3. **Gerador determinístico portável:** fluxo de bytes `HMAC-SHA256(key = seed, message = inputs_hash || counter_be64)`, contador começando em 0. Disponível nativamente em .NET e na Web Crypto API, sem bibliotecas extras.
+4. **Inteiro uniforme sem viés:** amostragem por rejeição sobre 32 bits (`limit = floor(2^32 / n) * n`; descartar valores `>= limit`).
+5. **Embaralhamento:** Fisher–Yates (Durstenfeld) de trás para frente.
+6. **Restrições** (mesma plataforma, cabeças de chave, clube sem repetição): aplicadas por construção (sorteio dentro de cada pote/plataforma) e não por "sortear e refazer se inválido", para que o número de chamadas ao gerador seja previsível e documentado. Se as restrições forem inviáveis, o sorteio é bloqueado antes do compromisso.
+7. **Versionamento:** `algorithm_version` (ex.: `griffy-draw/1`) é parte das entradas. Mudança de algoritmo = nova versão; versões antigas continuam no verificador.
+8. **Vetores de teste compartilhados:** arquivos JSON (entradas + semente + resultado esperado) em `packages/contracts/test-vectors/draw/`, executados pelo xUnit e pelo Vitest. Qualquer divergência quebra o CI.
+9. **Modo teste:** mesmo algoritmo, registro `IsTest = true`, nunca publicado e nunca reutilizando a semente do oficial.
+
+## Alternativas consideradas
+
+- `System.Random` / `Math.random`: não portáveis nem verificáveis.
+- ChaCha20 como PRNG: sem API nativa no navegador; exigiria biblioteca.
+- Beacon público externo (ex.: drand) como fonte de aleatoriedade: elimina confiança no organizador, mas adiciona dependência externa. Pode complementar no futuro (semente final = HMAC(seed, beacon)).
+
+## Consequências
+
+- Qualquer pessoa reproduz o sorteio no navegador com os dados públicos.
+- Limitação conhecida do commit-reveal: o organizador poderia gerar várias sementes e escolher uma antes de publicar o compromisso. Mitigação: o compromisso publicado é registrado com data e é único por sorteio; novo compromisso para o mesmo sorteio fica visível no histórico público. Um beacon externo eliminaria o risco (pendência DP-T05 no roadmap).
