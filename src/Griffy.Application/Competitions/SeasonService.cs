@@ -205,7 +205,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
                 issues.Add(issue.Code switch
                 {
                     PlanIssueCode.InsufficientEntrants =>
-                        $"{Names(issue.PlatformIds)}: jogadores insuficientes para a 1ª fase na mesma plataforma. Autorize unir a uma plataforma do grupo de crossplay (DP-02) ou mude a política da fase.",
+                        $"{Names(issue.PlatformIds)}: jogadores insuficientes para a 1ª fase na mesma plataforma. Autorize unir a uma plataforma do grupo de crossplay (em Validação › Exceções de plataforma) ou mude a política da fase.",
                     PlanIssueCode.MergeNotCompatible =>
                         $"{Names(issue.PlatformIds)}: essas plataformas não têm crossplay nesta versão do jogo e não podem ser unidas.",
                     _ => "Tamanho de grupo inválido.",

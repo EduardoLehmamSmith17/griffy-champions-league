@@ -193,7 +193,7 @@ public sealed class SeasonTests(ApiWithDatabase api) : IClassFixture<ApiWithData
             new SeasonInput("Liga Auto", "Temporada 1", setup.VersionId, null, null, null, false, null,
                 [new DivisionInput(season.Divisions.Single().Id, "Divisão única", config)]), ApiWithDatabase.Json, Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await response.Content.ReadAsStringAsync(Ct)).ShouldContain("DP-03b");
+        (await response.Content.ReadAsStringAsync(Ct)).ShouldContain("ainda não tem regra definida");
     }
 
     [Fact]

@@ -28,3 +28,13 @@ Alternativas avaliadas:
 - Uma etapa manual na primeira execução (colar o token).
 - Uma falha de XSS no admin exporia o token; mitigação: as mesmas regras de D10 valem para o admin (sem `dangerouslySetInnerHTML`, lint bloqueando).
 - Ambiente Production (Neon + R2) usa outro store de user-secrets (`griffy-champions-league-api-production`), com token próprio.
+
+## Adendo (28/11/2026): token automático em desenvolvimento
+
+A pedido do organizador, ele não precisa mais colar o token a cada execução:
+
+- O dev server do admin (`tools/vite/local-token.ts`) lê `Api:LocalToken` dos user-secrets de Development desta máquina e o expõe ao admin só no modo `serve`.
+- O build de produção (`vite build`) nunca recebe o token. Isso é conferido procurando o valor do token em `apps/admin/dist`.
+- O dev server só escuta em `localhost`, e o Vite bloqueia requisições de módulos vindas de outras origens, então outros sites não leem o token.
+- Em desenvolvimento, o token automático tem prioridade sobre um token colado em Configurações, para que uma rotação (`setup-local.ps1 -RotateToken`) nunca quebre o admin.
+- As defesas da API continuam as mesmas: bind em 127.0.0.1, validação de Host, CORS só para o admin e o token em toda requisição.

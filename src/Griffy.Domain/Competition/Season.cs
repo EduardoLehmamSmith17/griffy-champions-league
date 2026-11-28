@@ -85,7 +85,7 @@ public sealed record DivisionConfig(
         }
 
         v.Require(ClubAllocation != ClubAllocationMode.AutomaticByStars, $"{prefix}.clubAllocation",
-            "Alocação automática ainda não tem regra definida pelo organizador (DP-03b). Use sorteio ou escolha manual.");
+            "Alocação automática ainda não tem regra definida pelo organizador. Use sorteio ou escolha manual.");
         v.Require(Enum.IsDefined(ClubAllocation), $"{prefix}.clubAllocation", "Modo de alocação inválido.");
         v.Require(MinimumStarsTenths is 0 || ClubEdition_IsValidStars(MinimumStarsTenths), $"{prefix}.minimumStars", "Estrelas mínimas inválidas.");
         v.Require(RoundDeadlineDays is null or >= 1 and <= 60, $"{prefix}.roundDeadlineDays", "Prazo por rodada deve ser de 1 a 60 dias.");

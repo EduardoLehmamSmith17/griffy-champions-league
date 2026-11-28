@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { CircleAlert, X } from 'lucide-react';
 import { errorMessages, supportHint } from '@griffy/contracts';
-import { Button, Card } from '@griffy/ui';
+import { Button, Modal } from '@griffy/ui';
 import { ApiError, PUBLICATION_FAILED_EVENT } from './api';
 
 /** Friendly message + guidance (and reference code to report to support). Never shows technical details. */
@@ -31,26 +31,22 @@ export function Loading({ what }: { what: string }) {
   );
 }
 
-/** Side panel used for create/edit forms. */
+/** Create/edit forms open in a modal (shared Modal from packages/ui) and close after saving. */
 export function Panel({
   title,
   onClose,
   children,
+  size,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  size?: 'md' | 'lg';
 }) {
   return (
-    <Card className="relative">
-      <div className="mb-4 flex items-center justify-between gap-4">
-        <h2 className="font-display text-lg font-semibold">{title}</h2>
-        <Button variant="ghost" aria-label="Fechar" onClick={onClose} className="px-2">
-          <X aria-hidden="true" className="size-4" />
-        </Button>
-      </div>
+    <Modal title={title} onClose={onClose} {...(size ? { size } : {})}>
       {children}
-    </Card>
+    </Modal>
   );
 }
 
