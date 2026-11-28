@@ -1,5 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { parseManifest, type PublicManifest } from '@griffy/contracts';
+import {
+  parseManifest,
+  parseParticipants,
+  type PublicManifest,
+  type PublicParticipants,
+} from '@griffy/contracts';
 
 const dataUrl = import.meta.env.VITE_PUBLIC_DATA_URL as string;
 
@@ -9,22 +14,44 @@ export class DataNotPublishedError extends Error {
   }
 }
 
-/** Reads the public manifest. Every JSON is validated against the shared contract before use (D10). */
-export async function fetchManifest(signal?: AbortSignal): Promise<PublicManifest> {
-  const response = await fetch(`${dataUrl}/manifest.json`, {
+/** URL of a published image. Paths are validated by the contract (hash-named .webp under images/). */
+export function imageUrl(path: string | null): string | null {
+  return path ? `${dataUrl}/${path}` : null;
+}
+
+async function fetchJson(key: string, signal?: AbortSignal): Promise<unknown> {
+  const response = await fetch(`${dataUrl}/${key}`, {
     signal: signal ?? null,
     cache: 'no-cache',
     credentials: 'omit',
   });
   if (response.status === 404) throw new DataNotPublishedError();
   if (!response.ok) throw new Error(`Falha ao carregar dados públicos (${response.status}).`);
-  return parseManifest(await response.json());
+  return response.json();
 }
 
+/** Reads the public manifest. Every JSON is validated against the shared contract before use (D10). */
+export async function fetchManifest(signal?: AbortSignal): Promise<PublicManifest> {
+  return parseManifest(await fetchJson('manifest.json', signal));
+}
+
+const retry = (count: number, error: Error) => !(error instanceof DataNotPublishedError) && count < 2;
+
 export function useManifest() {
-  return useQuery({
-    queryKey: ['manifest'],
-    queryFn: ({ signal }) => fetchManifest(signal),
-    retry: (count, error) => !(error instanceof DataNotPublishedError) && count < 2,
+  return useQuery({ queryKey: ['manifest'], queryFn: ({ signal }) => fetchManifest(signal), retry });
+}
+
+/** Files are only read when the manifest lists them, with the manifest's version hash as cache key. */
+export function useParticipants() {
+  const manifest = useManifest();
+  const file = manifest.data?.files.participants;
+  return useQuery<PublicParticipants>({
+    queryKey: ['participants', file?.sha256],
+    enabled: manifest.isSuccess,
+    queryFn: async ({ signal }) => {
+      if (!file) return { schemaVersion: 1, generatedAt: manifest.data?.generatedAt ?? '', participants: [] };
+      return parseParticipants(await fetchJson(file.path, signal));
+    },
+    retry,
   });
 }

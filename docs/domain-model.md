@@ -59,7 +59,7 @@ Versão do EA SPORTS FC (D4).
 | CompatibilityGroups | PlatformCompatibilityGroup[] | Dados editáveis, não código |
 
 ### Platform
-Categoria de plataforma configurável (PlayStation 5, PlayStation 4, Xbox Series, Xbox One, PC, Switch…). `⚠ DP-04` granularidade.
+Cada console é uma plataforma (DP-04, resolvida). Seed inicial: só o grupo de crossplay do PS5 no FC 27, ou seja PS5, XBOX_SERIES (X|S) e PC. A decisão do organizador em 28/11/2026 removeu PS4, Xbox One e Switch. A versão FC 27 também vem cadastrada, com o grupo "Geração atual (crossplay)". O cadastro é editável, e uma plataforma pode ser desativada mas não excluída.
 
 | Campo | Tipo |
 |---|---|
@@ -108,7 +108,8 @@ Pessoa que joga. Não é usuário do sistema (PRD §15: manter possível víncul
 | DisplayName | string (obrigatório) | Pub |
 | FullName | string? | **Priv** |
 | PhotoAssetId / AvatarAssetId | Guid? | Pub |
-| Status | `Active` \| `Inactive` \| `Suspended` | Pub `⚠ DP-15` (suspensão é pública?) |
+| Status | `Active` \| `Inactive` \| `Suspended` | **Priv** (DP-15) |
+| PlatformIds | Guid[] | Pub (plataformas em que joga) |
 | AdminNotes | string? | **Priv** |
 | RegisteredAt | date | Pub |
 | IsDemo | bool | Nunca publicado se true |
@@ -118,9 +119,9 @@ Pessoa que joga. Não é usuário do sistema (PRD §15: manter possível víncul
 | Campo | Tipo | Visibilidade |
 |---|---|---|
 | Id, ParticipantId | | |
-| Kind | `PSN` \| `XboxGamertag` \| `EAID` \| `Steam` \| `Other` | |
+| Kind | `Psn` \| `XboxGamertag` \| `EaId` \| `Steam` \| `Nintendo` \| `Other` | |
 | Value | string | **Priv** por padrão |
-| PublicConsent | bool | Só publica se true `⚠ DP-10` |
+| PublicConsent | bool | Só publica se true (DP-10) |
 
 ## 4. Competições
 

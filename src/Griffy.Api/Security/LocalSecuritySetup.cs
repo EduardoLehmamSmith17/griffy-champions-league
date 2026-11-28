@@ -32,7 +32,8 @@ public static class LocalSecuritySetup
         builder.Services.AddCors(cors => cors.AddPolicy(CorsPolicy, policy => policy
             .WithOrigins(options.AdminOrigin)
             .WithHeaders(LocalTokenMiddleware.HeaderName, "Content-Type")
-            .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")));
+            .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
+            .WithExposedHeaders(Endpoints.Publication.HeaderName)));
 
         return options;
     }

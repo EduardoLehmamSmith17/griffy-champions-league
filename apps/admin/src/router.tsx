@@ -1,7 +1,10 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
 import { AppShell, EmptyState, PageHeader } from '@griffy/ui';
 import { adminPages, type AdminPage } from './navigation';
-import { DashboardPage, SectionPage, SettingsPage } from './pages';
+import { CatalogPage } from './pages/catalog';
+import { DashboardPage, SectionPage, SettingsPage } from './pages/general';
+import { ParticipantsPage } from './pages/participants';
+import { PublicationFailedBanner } from './components';
 
 function RootLayout() {
   return (
@@ -21,6 +24,7 @@ function RootLayout() {
       )}
       footer="Somente nesta máquina · API em 127.0.0.1"
     >
+      <PublicationFailedBanner />
       <Outlet />
     </AppShell>
   );
@@ -38,6 +42,8 @@ function NotFound() {
 function pageComponent(page: AdminPage) {
   if (page.to === '/') return () => <DashboardPage page={page} />;
   if (page.to === '/configuracoes') return () => <SettingsPage page={page} />;
+  if (page.to === '/participantes') return () => <ParticipantsPage page={page} />;
+  if (page.to === '/versoes-clubes') return () => <CatalogPage page={page} />;
   return () => <SectionPage page={page} />;
 }
 

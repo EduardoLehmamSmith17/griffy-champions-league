@@ -1,6 +1,11 @@
 using Amazon.Runtime;
 using Amazon.S3;
+using Griffy.Application.Assets;
+using Griffy.Application.Catalog;
+using Griffy.Application.Common;
+using Griffy.Application.Participants;
 using Griffy.Application.Publishing;
+using Griffy.Infrastructure.Images;
 using Griffy.Infrastructure.Persistence;
 using Griffy.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -21,11 +26,18 @@ public static class DependencyInjection
                 options.UseNpgsql(connectionString, PersistenceSetup.ConfigureNpgsql);
             }
         });
+        services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<GriffyDbContext>());
 
         var publishing = configuration.GetSection(PublishingOptions.SectionName).Get<PublishingOptions>() ?? new PublishingOptions();
         services.AddSingleton<IObjectStorage>(_ => CreateStorage(publishing, contentRoot));
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
+
         services.AddScoped<ManifestPublisher>();
+        services.AddScoped<AssetService>();
+        services.AddScoped<CatalogService>();
+        services.AddScoped<ClubImportService>();
+        services.AddScoped<ParticipantService>();
         return services;
     }
 

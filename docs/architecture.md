@@ -251,7 +251,7 @@ Eventos ──▶ EffectiveResult (por partida) ──▶ Motor (puro)
 | `competitions/{slug}/matches.json` | Partidas, rodadas, estados, placares oficiais |
 | `competitions/{slug}/bracket.json` | Chaveamento |
 | `competitions/{slug}/stats.json` | Estatísticas e recordes da edição |
-| `participants/index.json` e `participants/{slug}.json` | Perfis públicos, temporada e carreira |
+| `participants.json` (implementado no PROMPT 02) | Perfis públicos: nome, foto, plataformas e identidades autorizadas. Estatísticas entram no PROMPT 06 |
 | `rivalries.json` | Pares com mínimo de confrontos e rótulos com números |
 | `hall-of-fame.json` | Rankings e temporadas que compõem cada total |
 | `transparency/draws/{id}.json` | Compromisso, entradas, semente revelada, resultado, versão do algoritmo |

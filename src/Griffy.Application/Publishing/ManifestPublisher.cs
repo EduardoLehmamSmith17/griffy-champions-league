@@ -1,26 +1,64 @@
+using System.Security.Cryptography;
+using Griffy.Application.Common;
+using Microsoft.EntityFrameworkCore;
+
 namespace Griffy.Application.Publishing;
 
-/// <summary>Publishes the public manifest. The manifest is always written last so readers never see a half-published state.</summary>
-public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeProvider)
+/// <summary>
+/// Regenerates every public read model from the database and publishes them. Data files are written first
+/// and the manifest last, so readers never see a manifest pointing to files that do not exist yet.
+/// </summary>
+public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeProvider, IAppDbContext? db = null)
 {
     public const string LeagueName = "Griffy Champions League";
 
     public async Task<PublicManifest> PublishAsync(CancellationToken cancellationToken)
     {
+        var now = timeProvider.GetUtcNow();
+        var files = new Dictionary<string, PublicFileRef>();
+
+        if (db is not null)
+        {
+            var participants = await BuildParticipantsAsync(db, now, cancellationToken);
+            files["participants"] = await PutJsonAsync(PublicParticipants.Key, participants, cancellationToken);
+        }
+
         var manifest = new PublicManifest(
             PublicManifest.CurrentSchemaVersion,
-            timeProvider.GetUtcNow(),
+            now,
             new PublicLeague(LeagueName),
             CurrentSeason: null,
-            Files: new Dictionary<string, PublicFileRef>());
+            Files: files);
 
-        await storage.PutAsync(
-            PublicManifest.Key,
-            PublicJson.Serialize(manifest),
-            PublicJson.ContentType,
-            cacheControl: "no-cache",
-            cancellationToken);
-
+        await storage.PutAsync(PublicManifest.Key, PublicJson.Serialize(manifest), PublicJson.ContentType, "no-cache", cancellationToken);
         return manifest;
+    }
+
+    public static async Task<PublicParticipants> BuildParticipantsAsync(IAppDbContext db, DateTimeOffset now, CancellationToken ct)
+    {
+        var platforms = await db.Platforms.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
+        var participants = await db.Participants.AsNoTracking().Where(p => !p.IsDemo).OrderBy(p => p.DisplayName).ToListAsync(ct);
+        var photoIds = participants.Where(p => p.PhotoAssetId != null).Select(p => p.PhotoAssetId!.Value).ToList();
+        var photos = await db.Assets.AsNoTracking().Where(a => photoIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.StorageKey, ct);
+
+        var list = participants.Select(p => new PublicParticipant(
+            p.Id,
+            p.DisplayName,
+            p.PhotoAssetId is { } photoId && photos.TryGetValue(photoId, out var key) ? key : null,
+            p.PlatformIds.Where(platforms.ContainsKey)
+                .Select(id => platforms[id])
+                .OrderBy(pl => pl.Name, StringComparer.Ordinal)
+                .Select(pl => new PublicPlatform(pl.Code, pl.Name)).ToList(),
+            p.Identities.Where(i => i.PublicConsent)
+                .Select(i => new PublicIdentity(i.Kind.ToString(), i.Value)).ToList())).ToList();
+
+        return new PublicParticipants(PublicParticipants.CurrentSchemaVersion, now, list);
+    }
+
+    private async Task<PublicFileRef> PutJsonAsync<T>(string key, T value, CancellationToken ct)
+    {
+        var bytes = PublicJson.Serialize(value);
+        await storage.PutAsync(key, bytes, PublicJson.ContentType, "no-cache", ct);
+        return new PublicFileRef(key, Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
 }

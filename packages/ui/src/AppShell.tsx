@@ -34,7 +34,7 @@ const activeLinkClass = 'bg-charcoal-800 text-gold-300 shadow-[inset_2px_0_0_var
 function Brand({ subtitle }: { subtitle: string }) {
   return (
     <div className="flex items-center gap-3">
-      <Emblem title="" className="h-10" />
+      <Emblem title="" className="h-14" />
       <div className="leading-tight">
         <p className="font-display text-sm font-bold uppercase tracking-[0.18em] text-ivory">Griffy</p>
         <p className="text-[0.7rem] font-semibold uppercase tracking-[0.22em] text-gold-500">

@@ -27,5 +27,6 @@ dotnet_analyzer_diagnostic.severity = none
 
 # Test names use underscores for readability.
 [tests/**.cs]
+dotnet_diagnostic.CA1822.severity = none
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CA2007.severity = none

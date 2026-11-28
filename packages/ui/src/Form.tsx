@@ -1,0 +1,88 @@
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import { cn } from './cn';
+
+const control =
+  'w-full rounded-lg border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory placeholder:text-charcoal-400 focus:border-gold-500 disabled:opacity-60 aria-[invalid=true]:border-danger';
+
+export interface FieldProps {
+  label: string;
+  htmlFor: string;
+  error?: string | undefined;
+  hint?: string | undefined;
+  children: ReactNode;
+  className?: string;
+}
+
+/** Label + control + error message, wired for screen readers. */
+export function Field({ label, htmlFor, error, hint, children, className }: FieldProps) {
+  return (
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      <label htmlFor={htmlFor} className="text-sm font-medium text-ivory">
+        {label}
+      </label>
+      {children}
+      {hint && !error ? <p className="text-xs text-charcoal-400">{hint}</p> : null}
+      {error ? (
+        <p id={`${htmlFor}-error`} role="alert" className="text-xs text-danger">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function TextInput({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input className={cn(control, className)} {...props} />;
+}
+
+export function TextArea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea className={cn(control, 'min-h-24', className)} {...props} />;
+}
+
+export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select className={cn(control, className)} {...props} />;
+}
+
+export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
+  label: string;
+}
+
+export function Checkbox({ label, className, id, ...props }: CheckboxProps) {
+  return (
+    <label htmlFor={id} className={cn('inline-flex items-center gap-2 text-sm text-ivory', className)}>
+      <input id={id} type="checkbox" className="size-4 accent-[var(--color-gold-500)]" {...props} />
+      {label}
+    </label>
+  );
+}
+
+export interface TabsProps<T extends string> {
+  tabs: readonly { id: T; label: string }[];
+  active: T;
+  onChange: (id: T) => void;
+  label: string;
+}
+
+export function Tabs<T extends string>({ tabs, active, onChange, label }: TabsProps<T>) {
+  return (
+    <div role="tablist" aria-label={label} className="mb-6 flex flex-wrap gap-1 border-b border-charcoal-700">
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          aria-selected={active === tab.id}
+          className={cn(
+            '-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors',
+            active === tab.id
+              ? 'border-gold-500 text-gold-300'
+              : 'border-transparent text-charcoal-300 hover:text-ivory',
+          )}
+          onClick={() => onChange(tab.id)}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
