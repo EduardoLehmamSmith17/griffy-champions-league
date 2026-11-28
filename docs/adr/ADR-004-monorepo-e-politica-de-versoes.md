@@ -57,7 +57,7 @@ Ponto de atenção: confirmar no PROMPT 01 a licença vigente de cada biblioteca
 - **Solução em `.slnx`**: é o formato padrão do .NET 11.
 - **PostgreSQL 19.0** (`postgres:19.0-alpine3.24`). O projeto no Neon deve ser criado em 19, porque o padrão do Neon ainda é 18.
 - **Dependências npm**: o pnpm exige 24 h de publicação (`minimumReleaseAge`), aplica `strictDepBuilds` e `engineStrict`. O primeiro install recusou eslint 10.16.0 e lucide-react 1.82.0, ambos com menos de um dia, e o projeto ficou com 10.15.0 e 1.81.0.
-- **Imagens (PROMPT 02)**: SixLabors.ImageSharp 4.x, código 100% gerenciado. A licença Six Labors Split dá uso sob Apache 2.0 a projetos open source, e este repositório é público. A alternativa é SkiaSharp (MIT), que exige binários nativos por sistema operacional. Se o repositório voltar a ser privado, reavaliar a licença.
+- **Imagens (PROMPT 02)**: SkiaSharp 4.x (MIT), com `SkiaSharp.NativeAssets.Linux.NoDependencies` para o CI no Linux; no Windows os binários vêm no próprio pacote. O ImageSharp 4 foi descartado porque o build exige uma chave de licença da Six Labors (`No Six Labors license found`), mesmo em projeto open source, o que conflita com D3. O decoder do Skia só recebe arquivos que já passaram pela checagem de assinatura (PNG, JPEG ou WebP).
 - **gitleaks no CI**: binário oficial com SHA-256 conferido, em vez da action.
 
 ## Consequências

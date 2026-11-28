@@ -31,7 +31,7 @@ public static class DependencyInjection
         var publishing = configuration.GetSection(PublishingOptions.SectionName).Get<PublishingOptions>() ?? new PublishingOptions();
         services.AddSingleton<IObjectStorage>(_ => CreateStorage(publishing, contentRoot));
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<IImageProcessor, ImageSharpProcessor>();
+        services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
 
         services.AddScoped<ManifestPublisher>();
         services.AddScoped<AssetService>();

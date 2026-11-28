@@ -6,9 +6,7 @@ using Griffy.Application.Participants;
 using Griffy.Domain.Catalog;
 using Griffy.Domain.Participants;
 using Shouldly;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Png;
-using SixLabors.ImageSharp.PixelFormats;
+using SkiaSharp;
 
 namespace Griffy.IntegrationTests;
 
@@ -166,9 +164,10 @@ public sealed class CatalogAndParticipantsTests(ApiWithDatabase api) : IClassFix
 
     private static byte[] Png()
     {
-        using var image = new Image<Rgba32>(64, 64, new Rgba32(201, 164, 92));
-        using var stream = new MemoryStream();
-        image.Save(stream, new PngEncoder());
-        return stream.ToArray();
+        using var bitmap = new SKBitmap(64, 64);
+        bitmap.Erase(new SKColor(201, 164, 92));
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
     }
 }
