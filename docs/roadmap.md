@@ -8,7 +8,7 @@
 | Etapa | Status |
 |---|---|
 | Preparação do repositório (git, GitHub privado) | Concluída |
-| Proteção da branch `main` | **Bloqueada** — ver DP-T01 |
+| Proteção da branch `main` | Concluída (ruleset `protect-main`); exigência de CI verde entra no PROMPT 01 |
 | PROMPT 00 — Descoberta e plano técnico | Concluída (aguardando decisões pendentes) |
 | PROMPT 01 — Fundação | Não iniciada |
 
@@ -44,7 +44,7 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 
 | ID | Decisão | Contexto / opções | Bloqueia |
 |---|---|---|---|
-| DP-T01 | Proteção da branch `main` | GitHub Free **não permite** proteção de branch nem rulesets em repositório privado (API retornou HTTP 403 "Upgrade to GitHub Pro or make this repository public"). Opções: (a) tornar o repositório público — viável porque não há segredos nem escudos oficiais no repo (D10), mas expõe o código e o PRD; (b) GitHub Pro (pago, conflita com D3); (c) manter privado com controle por disciplina: trabalhar sempre em branch + PR, hook local `pre-push` que roda testes, e CI obrigatório "de fato". | 01 (CI) |
+| DP-T01 | ~~Proteção da branch `main`~~ **Resolvida em 27/11/2026** | GitHub Free não protege branch em repositório privado. Decisão do organizador: repositório **público**. Antes da mudança, o autor dos commits foi reescrito para o e-mail noreply do GitHub. Ruleset `protect-main` ativo: exige PR, proíbe deleção e force push, histórico linear, merge por squash ou rebase. No PROMPT 01: adicionar o check do CI como obrigatório no ruleset. Consequência: código, PRD e docs são públicos; nada privado, segredo ou escudo oficial pode entrar no repositório (já exigido por D10). | — |
 | DP-T02 | Node.js ativo diverge do PRD | Máquina usa Node 24.19.0 de uma instalação avulsa em `C:\Program Files\nodejs`, que ocupa o caminho do symlink do nvm-windows. Node 26.13.1 está instalado no nvm, mas não ativo. Correção: desinstalar o Node avulso em Configurações > Aplicativos e rodar `nvm use 26.13.1` em terminal administrador. | 01 |
 | DP-T03 | Domínio próprio | `*.pages.dev` é gratuito; domínio próprio tem custo anual e habilita regra de rate limiting do WAF. | 11 |
 | DP-T04 | Região do Neon | Proposta: região mais próxima do Brasil disponível no plano Free. | 01/publicação |
