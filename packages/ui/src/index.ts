@@ -10,3 +10,5 @@ export { ClubCrest, Avatar, type ClubCrestProps, type AvatarProps } from './Cres
 export { initials, safeColor } from './crest-utils';
 export { Toaster } from './Toast';
 export { toast, type ToastItem, type ToastKind } from './toast-store';
+export { Modal, type ModalProps } from './Modal';
+export { Hint } from './Hint';

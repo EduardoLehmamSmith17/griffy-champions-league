@@ -177,6 +177,15 @@ Pendências que ficaram da etapa:
 - [S05] Página pública de transparência + verificador — S03, S04
 - [S06] Modo apresentação em tela cheia (Framer Motion) — S04
 
+### Ajustes de usabilidade (28/11/2026, retorno do teste do organizador)
+
+- Formulários em modal, com tudo num passo e um único Salvar que fecha o modal (clubes com escudo, participantes com foto).
+- Clube simplificado: sem cores (monograma automático), sem atributos ATA/MEI/DEF/GER e sem fonte na tela. Estrelas com 5 por padrão. O CSV agora só exige nome e estrelas.
+- Campeonato: rascunho único entre as abas e um botão "Salvar campeonato". A validação avisa quando há alteração não salva.
+- Códigos DP-xx saíram das telas. Rótulos curtos com explicação em tooltip (componente Hint).
+- Sorteio: pote com bolinhas que chacoalha, foto do jogador junto com o escudo do clube, fanfarra original e trilha opcional escolhida pelo organizador. O hino da UEFA não é incluído porque tem direitos autorais.
+- Token local detectado automaticamente em desenvolvimento (ADR-005, adendo). Scripts `pnpm setup`, `db:up`, `db:down` e `api`.
+
 ### PROMPT 05 — Jogos, resultados e classificação
 
 - [R01] Geração de partidas e rodadas a partir do sorteio — S04, M07

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { createContext, useContext, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Copy, Lock, Plus, Save, ShieldCheck, Trash2 } from 'lucide-react';
 import {
@@ -15,6 +15,7 @@ import {
   Checkbox,
   EmptyState,
   Field,
+  Hint,
   PageHeader,
   Select,
   Tabs,
@@ -222,53 +223,187 @@ function NewSeason({ onClose, onCreated }: { onClose: () => void; onCreated: (id
 
 type EditorTab = 'config' | 'registrations' | 'validation' | 'templates';
 
+type DivisionDraft = { id: string | null; name: string; config: DivisionConfig };
+
+/** Everything editable in the season, kept across tabs until "Salvar campeonato". */
+interface SeasonDraft {
+  form: {
+    name: string;
+    edition: string;
+    gameVersionId: string;
+    description: string;
+    startDate: string;
+    endDate: string;
+    isDemo: boolean;
+  };
+  rules: ScoringRules;
+  divisions: DivisionDraft[];
+  registrations: Record<string, Record<string, Registration>>;
+  merges: Record<string, PlatformMerge[]>;
+}
+
+function toDraft(season: Season): SeasonDraft {
+  return {
+    form: {
+      name: season.name,
+      edition: season.edition,
+      gameVersionId: season.gameVersionId,
+      description: season.description ?? '',
+      startDate: season.startDate ?? '',
+      endDate: season.endDate ?? '',
+      isDemo: season.isDemo,
+    },
+    rules: season.rules,
+    divisions: season.divisions.map((d) => ({ id: d.id, name: d.name, config: d.config })),
+    registrations: Object.fromEntries(
+      season.divisions.map((d) => [
+        d.id,
+        Object.fromEntries(d.registrations.map((r) => [r.participantId, r])),
+      ]),
+    ),
+    merges: Object.fromEntries(season.divisions.map((d) => [d.id, d.platformMerges])),
+  };
+}
+
+type Updater<T> = T | ((current: T) => T);
+const apply = <T,>(value: Updater<T>, current: T): T =>
+  typeof value === 'function' ? (value as (c: T) => T)(current) : value;
+
+interface DraftContextValue {
+  draft: SeasonDraft;
+  update: (change: (draft: SeasonDraft) => SeasonDraft) => void;
+  error: unknown;
+  dirty: boolean;
+}
+
+const DraftContext = createContext<DraftContextValue | null>(null);
+
+function useDraft(): DraftContextValue {
+  const value = useContext(DraftContext);
+  if (!value) throw new Error('useDraft outside SeasonEditor');
+  return value;
+}
+
 function SeasonEditor({ id }: { id: string }) {
   const season = useQuery({ queryKey: seasonKey(id), queryFn: () => apiFetch<Season>(`/api/seasons/${id}`) });
-  const [tab, setTab] = useState<EditorTab>('config');
-
   if (season.isPending) return <Loading what="campeonato" />;
   if (season.isError) return <ErrorMessage error={season.error} />;
+  return <SeasonDraftEditor key={season.data.id} season={season.data} />;
+}
 
-  const s = season.data;
+function SeasonDraftEditor({ season: s }: { season: Season }) {
+  const queryClient = useQueryClient();
+  const [tab, setTab] = useState<EditorTab>('config');
+  const [draft, setDraft] = useState<SeasonDraft>(() => toDraft(s));
+  const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(s));
+
+  // Saves the whole draft (configuration, registrations, platform exceptions) in one go.
+  const save = useMutation({
+    meta: { success: 'saved' },
+    mutationFn: async () => {
+      let updated = await apiFetch<Season>(`/api/seasons/${s.id}`, {
+        method: 'PUT',
+        json: {
+          ...draft.form,
+          description: draft.form.description || null,
+          startDate: draft.form.startDate || null,
+          endDate: draft.form.endDate || null,
+          rules: draft.rules,
+          divisions: draft.divisions,
+        },
+      });
+      for (const division of updated.divisions) {
+        const rows = draft.registrations[division.id];
+        if (rows && JSON.stringify(Object.values(rows)) !== JSON.stringify(division.registrations)) {
+          updated = await apiFetch<Season>(`/api/seasons/${s.id}/divisions/${division.id}/registrations`, {
+            method: 'PUT',
+            json: Object.values(rows),
+          });
+        }
+        const merges = draft.merges[division.id];
+        if (merges && JSON.stringify(merges) !== JSON.stringify(division.platformMerges)) {
+          updated = await apiFetch<Season>(`/api/seasons/${s.id}/divisions/${division.id}/platform-merges`, {
+            method: 'PUT',
+            json: merges,
+          });
+        }
+      }
+      return updated;
+    },
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(seasonKey(s.id), updated);
+      setDraft(toDraft(updated));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['seasons'] }),
+        queryClient.invalidateQueries({ queryKey: previewKey(s.id) }),
+      ]);
+    },
+  });
+
   const editable = s.status === 'Draft' || s.status === 'Registration';
+  const context: DraftContextValue = {
+    draft,
+    update: (change) => setDraft(change),
+    error: save.error,
+    dirty,
+  };
 
   return (
-    <Card className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-semibold">
-            {s.name} · {s.edition}
-          </h2>
-          <p className="text-sm text-charcoal-300">{seasonStatusLabels[s.status]}</p>
+    <DraftContext.Provider value={context}>
+      <Card className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-xl font-semibold">
+              {s.name} · {s.edition}
+            </h2>
+            <p className="text-sm text-charcoal-300">{seasonStatusLabels[s.status]}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {s.frozenConfigHash ? (
+              <Badge className="gap-1">
+                <Lock aria-hidden="true" className="size-3" /> Regras congeladas ·{' '}
+                {s.frozenConfigHash.slice(0, 12)}
+              </Badge>
+            ) : null}
+            {editable && dirty ? (
+              <>
+                <Badge className="border-warning text-warning">Alterações não salvas</Badge>
+                <Button variant="ghost" onClick={() => setDraft(toDraft(s))} disabled={save.isPending}>
+                  Descartar
+                </Button>
+              </>
+            ) : null}
+            {editable ? (
+              <Button onClick={() => save.mutate()} disabled={!dirty || save.isPending}>
+                <Save aria-hidden="true" className="size-4" />{' '}
+                {save.isPending ? 'Salvando…' : 'Salvar campeonato'}
+              </Button>
+            ) : null}
+          </div>
         </div>
-        {s.frozenConfigHash ? (
-          <Badge className="gap-1">
-            <Lock aria-hidden="true" className="size-3" /> Regras congeladas ·{' '}
-            {s.frozenConfigHash.slice(0, 12)}
-          </Badge>
+        <ErrorMessage error={save.error} />
+        <Tabs
+          label="Seções do campeonato"
+          active={tab}
+          onChange={setTab}
+          tabs={[
+            { id: 'config', label: 'Configuração' },
+            { id: 'registrations', label: 'Inscrições' },
+            { id: 'validation', label: 'Validação e status' },
+            { id: 'templates', label: 'Modelos e clonagem' },
+          ]}
+        />
+        {!editable ? (
+          <p className="mb-2 rounded-lg border border-gold-700/60 bg-charcoal-900 px-3 py-2 text-sm text-gold-300">
+            Campeonato congelado: regras, divisões e inscrições não podem mais ser alteradas.
+          </p>
         ) : null}
-      </div>
-      <Tabs
-        label="Seções do campeonato"
-        active={tab}
-        onChange={setTab}
-        tabs={[
-          { id: 'config', label: 'Configuração' },
-          { id: 'registrations', label: 'Inscrições' },
-          { id: 'validation', label: 'Validação e status' },
-          { id: 'templates', label: 'Modelos e clonagem' },
-        ]}
-      />
-      {!editable ? (
-        <p className="mb-2 rounded-lg border border-gold-700/60 bg-charcoal-900 px-3 py-2 text-sm text-gold-300">
-          Campeonato congelado: regras, divisões e inscrições não podem mais ser alteradas.
-        </p>
-      ) : null}
-      {tab === 'config' ? <ConfigTab season={s} editable={editable} /> : null}
-      {tab === 'registrations' ? <RegistrationsTab season={s} editable={editable} /> : null}
-      {tab === 'validation' ? <ValidationTab season={s} editable={editable} /> : null}
-      {tab === 'templates' ? <TemplatesTab season={s} /> : null}
-    </Card>
+        {tab === 'config' ? <ConfigTab editable={editable} /> : null}
+        {tab === 'registrations' ? <RegistrationsTab season={s} editable={editable} /> : null}
+        {tab === 'validation' ? <ValidationTab season={s} editable={editable} /> : null}
+        {tab === 'templates' ? <TemplatesTab season={s} /> : null}
+      </Card>
+    </DraftContext.Provider>
   );
 }
 
@@ -293,36 +428,17 @@ function useSeasonMutation<T>(
 
 // ---------------------------------------------------------------- Configuration
 
-function ConfigTab({ season, editable }: { season: Season; editable: boolean }) {
+function ConfigTab({ editable }: { editable: boolean }) {
   const versions = useGameVersions();
-  const [form, setForm] = useState({
-    name: season.name,
-    edition: season.edition,
-    gameVersionId: season.gameVersionId,
-    description: season.description ?? '',
-    startDate: season.startDate ?? '',
-    endDate: season.endDate ?? '',
-    isDemo: season.isDemo,
-  });
-  const [rules, setRules] = useState<ScoringRules>(season.rules);
-  const [divisions, setDivisions] = useState<{ id: string | null; name: string; config: DivisionConfig }[]>(
-    season.divisions.map((d) => ({ id: d.id, name: d.name, config: d.config })),
-  );
-
-  const save = useSeasonMutation(season, () =>
-    apiFetch<Season>(`/api/seasons/${season.id}`, {
-      method: 'PUT',
-      json: {
-        ...form,
-        description: form.description || null,
-        startDate: form.startDate || null,
-        endDate: form.endDate || null,
-        rules,
-        divisions,
-      },
-    }),
-  );
-
+  const { draft, update, error } = useDraft();
+  const form = draft.form;
+  const rules = draft.rules;
+  const divisions = draft.divisions;
+  const setForm = (value: SeasonDraft['form']) => update((d) => ({ ...d, form: value }));
+  const setRules = (value: Updater<ScoringRules>) => update((d) => ({ ...d, rules: apply(value, d.rules) }));
+  const setDivisions = (value: Updater<DivisionDraft[]>) =>
+    update((d) => ({ ...d, divisions: apply(value, d.divisions) }));
+  const save = { error };
   const moveTieBreaker = (index: number, delta: number) =>
     setRules((r) => {
       const list = [...r.tieBreakers];
@@ -335,14 +451,7 @@ function ConfigTab({ season, editable }: { season: Season; editable: boolean }) 
   const unused = allTieBreakers.filter((t) => !rules.tieBreakers.includes(t));
 
   return (
-    <form
-      className="flex flex-col gap-6"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        save.mutate(undefined);
-      }}
-    >
+    <div className="flex flex-col gap-6">
       <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-3">
         <Field label="Nome" htmlFor="s-name" error={fieldError(save.error, 'name')}>
           <TextInput
@@ -426,7 +535,15 @@ function ConfigTab({ season, editable }: { season: Season; editable: boolean }) 
               />
             </Field>
           ))}
-          <Field label="WO vencedor" htmlFor="r-wo-w" error={fieldError(save.error, 'walkover')}>
+          <Field
+            label={
+              <Hint label="Gols WO (venc.)">
+                Placar dado ao vencedor quando o adversário não comparece (WO). Padrão do regulamento: 1×0.
+              </Hint>
+            }
+            htmlFor="r-wo-w"
+            error={fieldError(save.error, 'walkover')}
+          >
             <TextInput
               id="r-wo-w"
               inputMode="numeric"
@@ -434,7 +551,10 @@ function ConfigTab({ season, editable }: { season: Season; editable: boolean }) 
               onChange={(e) => setRules({ ...rules, walkoverWinnerGoals: Number(e.target.value) || 0 })}
             />
           </Field>
-          <Field label="WO perdedor" htmlFor="r-wo-l">
+          <Field
+            label={<Hint label="Gols WO (perd.)">Gols do lado que não compareceu. Normalmente 0.</Hint>}
+            htmlFor="r-wo-l"
+          >
             <TextInput
               id="r-wo-l"
               inputMode="numeric"
@@ -507,8 +627,8 @@ function ConfigTab({ season, editable }: { season: Season; editable: boolean }) 
             </p>
           ) : null}
           <p className="mt-2 text-xs text-charcoal-400">
-            Confronto direto com 3+ empatados usa mini-tabela só entre eles (DP-06). Partida de desempate só
-            pode ser o último critério.
+            Confronto direto com 3+ empatados usa mini-tabela só entre eles. Partida de desempate só pode ser
+            o último critério.
           </p>
         </div>
       </fieldset>
@@ -528,12 +648,8 @@ function ConfigTab({ season, editable }: { season: Season; editable: boolean }) 
         />
       ))}
 
-      <ErrorMessage error={save.error} />
       {editable ? (
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={save.isPending}>
-            <Save aria-hidden="true" className="size-4" /> Salvar configuração
-          </Button>
           <Button
             variant="outline"
             onClick={() =>
@@ -551,7 +667,7 @@ function ConfigTab({ season, editable }: { season: Season; editable: boolean }) 
           </Button>
         </div>
       ) : null}
-    </form>
+    </div>
   );
 }
 
@@ -604,7 +720,15 @@ function DivisionForm({
           ))}
         </Select>
       </Field>
-      <Field label="Política de plataforma da 1ª fase" htmlFor={`d${index}-policy`}>
+      <Field
+        label={
+          <Hint label="Plataforma (1ª fase)">
+            Quem pode enfrentar quem na 1ª fase. Padrão: só a mesma plataforma (PS5 x PS5). Compatíveis:
+            plataformas com crossplay no jogo. Livre: todos.
+          </Hint>
+        }
+        htmlFor={`d${index}-policy`}
+      >
         <Select
           id={`d${index}-policy`}
           value={c.firstStagePolicy}
@@ -627,7 +751,11 @@ function DivisionForm({
       ) : null}
       {hasGroups ? (
         <Field
-          label="Jogadores por grupo (alvo)"
+          label={
+            <Hint label="Jogadores/grupo">
+              Tamanho desejado de cada grupo. O sistema equilibra os grupos (diferença máxima de 1 jogador).
+            </Hint>
+          }
           htmlFor={`d${index}-size`}
           error={fieldError(error, `${prefix}.targetGroupSize`)}
         >
@@ -641,7 +769,12 @@ function DivisionForm({
       ) : null}
       {c.format === 'GroupsThenKnockout' ? (
         <Field
-          label="Classificados por grupo"
+          label={
+            <Hint label="Classificam/grupo">
+              Quantos de cada grupo avançam ao mata-mata. Se o total não fechar 2, 4, 8…, as melhores
+              campanhas avançam direto (BYE).
+            </Hint>
+          }
           htmlFor={`d${index}-qual`}
           error={fieldError(error, `${prefix}.qualifiersPerGroup`)}
         >
@@ -655,7 +788,7 @@ function DivisionForm({
       ) : null}
       {hasKnockout ? (
         <div className="flex flex-col gap-2 md:col-span-3">
-          <p className="text-sm font-medium">Mata-mata (DP-05, DP-17, DP-18)</p>
+          <p className="text-sm font-medium">Mata-mata</p>
           <div className="flex flex-wrap gap-4">
             <Checkbox
               id={`d${index}-ko2`}
@@ -683,7 +816,12 @@ function DivisionForm({
         </div>
       ) : null}
       <Field
-        label="Alocação de clubes"
+        label={
+          <Hint label="Clubes">
+            Como cada jogador recebe o clube: sorteio pelo pool de estrelas (começa nos 5★ e desce de 0,5 em
+            0,5) ou escolha da organização (aparece como “definido pela organização”).
+          </Hint>
+        }
         htmlFor={`d${index}-clubs`}
         error={fieldError(error, `${prefix}.clubAllocation`)}
       >
@@ -699,7 +837,12 @@ function DivisionForm({
           ))}
         </Select>
       </Field>
-      <Field label="Estrelas mínimas" htmlFor={`d${index}-stars`}>
+      <Field
+        label={
+          <Hint label="Estrelas mín.">Clubes abaixo desta avaliação nunca entram no pool do sorteio.</Hint>
+        }
+        htmlFor={`d${index}-stars`}
+      >
         <Select
           id={`d${index}-stars`}
           value={c.minimumStarsTenths}
@@ -714,7 +857,7 @@ function DivisionForm({
         </Select>
       </Field>
       <Field
-        label="Prazo por rodada (dias)"
+        label={<Hint label="Prazo/rodada">Dias que os jogadores têm para jogar cada rodada.</Hint>}
         htmlFor={`d${index}-deadline`}
         error={fieldError(error, `${prefix}.roundDeadlineDays`)}
       >
@@ -784,22 +927,19 @@ function DivisionRegistrations({
       .filter((d) => d.id !== division.id)
       .flatMap((d) => d.registrations.map((r) => r.participantId)),
   );
-  const [rows, setRows] = useState<Record<string, Registration>>(
-    Object.fromEntries(division.registrations.map((r) => [r.participantId, r])),
-  );
+  const { draft, update } = useDraft();
+  const rows = draft.registrations[division.id] ?? {};
+  const setRows = (value: Updater<Record<string, Registration>>) =>
+    update((d) => ({
+      ...d,
+      registrations: { ...d.registrations, [division.id]: apply(value, d.registrations[division.id] ?? {}) },
+    }));
   const manual = division.config.clubAllocation === 'Manual';
   const updateRow = (participantId: string, change: Partial<Registration>) =>
     setRows((current) => {
       const row = current[participantId];
       return row ? { ...current, [participantId]: { ...row, ...change } } : current;
     });
-
-  const save = useSeasonMutation(season, () =>
-    apiFetch<Season>(`/api/seasons/${season.id}/divisions/${division.id}/registrations`, {
-      method: 'PUT',
-      json: Object.values(rows),
-    }),
-  );
 
   const clubOptions = useMemo(
     () =>
@@ -915,14 +1055,6 @@ function DivisionRegistrations({
           </table>
         </div>
       )}
-      <ErrorMessage error={save.error} />
-      {editable ? (
-        <div>
-          <Button onClick={() => save.mutate(undefined)} disabled={save.isPending}>
-            <Save aria-hidden="true" className="size-4" /> Salvar inscrições
-          </Button>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -940,9 +1072,19 @@ function ValidationTab({ season, editable }: { season: Season; editable: boolean
   const back = useSeasonMutation(season, action('back-to-draft'));
   const freeze = useSeasonMutation(season, action('freeze'), 'seasonFrozen');
   const [confirmFreeze, setConfirmFreeze] = useState(false);
+  const { dirty } = useDraft();
 
   return (
     <div className="flex flex-col gap-6">
+      {dirty ? (
+        <p
+          role="status"
+          className="rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-sm text-warning"
+        >
+          Há alterações não salvas. Clique em “Salvar campeonato” para validar com os dados novos e liberar as
+          ações de status.
+        </p>
+      ) : null}
       {preview.isPending ? <Loading what="validação" /> : null}
       <ErrorMessage error={preview.error} />
       {preview.data?.divisions.map((d) => (
@@ -1002,13 +1144,17 @@ function ValidationTab({ season, editable }: { season: Season; editable: boolean
         <ErrorMessage error={open.error ?? back.error ?? freeze.error} />
         <div className="flex flex-wrap gap-2">
           {season.status === 'Draft' ? (
-            <Button onClick={() => open.mutate(undefined)} disabled={open.isPending}>
+            <Button onClick={() => open.mutate(undefined)} disabled={dirty || open.isPending}>
               Abrir inscrições (publica no site)
             </Button>
           ) : null}
           {season.status === 'Registration' ? (
             <>
-              <Button variant="outline" onClick={() => back.mutate(undefined)} disabled={back.isPending}>
+              <Button
+                variant="outline"
+                onClick={() => back.mutate(undefined)}
+                disabled={dirty || back.isPending}
+              >
                 Voltar ao rascunho
               </Button>
               {confirmFreeze ? (
@@ -1025,7 +1171,7 @@ function ValidationTab({ season, editable }: { season: Season; editable: boolean
                   </Button>
                 </>
               ) : (
-                <Button onClick={() => setConfirmFreeze(true)} disabled={!preview.data?.canFreeze}>
+                <Button onClick={() => setConfirmFreeze(true)} disabled={dirty || !preview.data?.canFreeze}>
                   <Lock aria-hidden="true" className="size-4" /> Fechar inscrições e congelar regras
                 </Button>
               )}
@@ -1063,19 +1209,20 @@ function MergeEditor({
   const platforms = usePlatforms();
   const versions = useGameVersions();
   const division = season.divisions.find((d) => d.id === divisionId);
-  const [merges, setMerges] = useState<PlatformMerge[]>(division?.platformMerges ?? []);
-  const save = useSeasonMutation(season, () =>
-    apiFetch<Season>(`/api/seasons/${season.id}/divisions/${divisionId}/platform-merges`, {
-      method: 'PUT',
-      json: merges,
-    }),
-  );
+  const { draft, update, error } = useDraft();
+  const merges = draft.merges[divisionId] ?? division?.platformMerges ?? [];
+  const setMerges = (value: Updater<PlatformMerge[]>) =>
+    update((d) => ({
+      ...d,
+      merges: { ...d.merges, [divisionId]: apply(value, d.merges[divisionId] ?? []) },
+    }));
+  const save = { error };
   const crossplay = versions.data?.find((v) => v.id === season.gameVersionId)?.compatibilityGroups ?? [];
   const eligible = (platforms.data ?? []).filter((p) => crossplay.some((g) => g.platformIds.includes(p.id)));
 
   return (
     <div className="mt-4 flex flex-col gap-3 border-t border-charcoal-700 pt-4">
-      <p className="text-sm font-medium">Exceções de plataforma (DP-02)</p>
+      <p className="text-sm font-medium">Exceções de plataforma</p>
       <p className="text-xs text-charcoal-400">
         Une plataformas do mesmo grupo de crossplay na 1ª fase quando uma delas não tem jogadores suficientes.
         O motivo aparece no site público.
@@ -1142,9 +1289,6 @@ function MergeEditor({
             onClick={() => setMerges((list) => [...list, { platformIds: [], publicReason: '' }])}
           >
             <Plus aria-hidden="true" className="size-4" /> Nova exceção
-          </Button>
-          <Button variant="outline" onClick={() => save.mutate(undefined)} disabled={save.isPending}>
-            Salvar exceções
           </Button>
         </div>
       ) : null}

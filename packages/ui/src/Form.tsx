@@ -5,7 +5,7 @@ const control =
   'w-full rounded-lg border border-charcoal-600 bg-charcoal-900 px-3 py-2 text-sm text-ivory placeholder:text-charcoal-400 focus:border-gold-500 disabled:opacity-60 aria-[invalid=true]:border-danger';
 
 export interface FieldProps {
-  label: string;
+  label: ReactNode;
   htmlFor: string;
   error?: string | undefined;
   hint?: string | undefined;

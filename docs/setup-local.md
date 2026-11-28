@@ -25,14 +25,22 @@ pnpm install                          # dependências JS (lockfile, sem scripts 
 pnpm --filter @griffy/e2e install-browsers   # Chromium do Playwright (só para E2E)
 ```
 
-## 3. Rodar
+## 3. Rodar (cada parte no seu lugar)
 
-```powershell
-dotnet run --project src/Griffy.Api --launch-profile Development   # API em http://127.0.0.1:5080 (aplica migrations no Postgres local)
-pnpm dev                                                            # admin em http://localhost:5173 e site público em http://localhost:5174
-```
+Ordem: banco → API → front. O token local é detectado sozinho pelo admin em desenvolvimento (ADR-005, adendo).
 
-No admin, abra **Configurações**, cole o token local e clique em **Publicar agora**. O manifesto vai para `.data/public/` (fora do Git), que o site público de desenvolvimento serve em `/data`.
+| Parte | Onde | Comando |
+|---|---|---|
+| Banco (Postgres) | qualquer terminal, na raiz | `pnpm db:up` (ou `docker compose up -d --wait`). Para parar: `pnpm db:down` |
+| API (.NET) | Visual Studio: abra `GriffyChampionsLeague.slnx`, escolha `Griffy.Api` como projeto de inicialização e o perfil **Development**, e aperte **F5** (ou Ctrl+F5) | ou no terminal: `pnpm api` (equivale a `dotnet run --project src/Griffy.Api --launch-profile Development`) |
+| Front (admin + site) | terminal do VS Code, na raiz | `pnpm dev` (admin em http://localhost:5173 e site em http://localhost:5174) |
+
+Notas:
+- O banco fica num volume Docker: os dados continuam lá entre as execuções.
+- A API aplica as migrations sozinha no Postgres local ao iniciar.
+- Se o Node certo não estiver ativo, `pnpm dev` recusa e mostra `ERR_PNPM_UNSUPPORTED_ENGINE` (ver seção 8).
+
+No admin, **Configurações** mostra "Detectado automaticamente". Clique em **Publicar agora** para gerar o manifesto em `.data/public/` (fora do Git), que o site de desenvolvimento serve em `/data`.
 
 ## 4. Verificações (as mesmas do CI)
 

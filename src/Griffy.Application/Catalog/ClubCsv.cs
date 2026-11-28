@@ -6,7 +6,8 @@ namespace Griffy.Application.Catalog;
 
 /// <summary>
 /// Club catalog CSV (DP-19: filled by the organizer, no scraping).
-/// Header (Portuguese, any order): nome;nome_curto;pais;liga;tipo;cor_principal;cor_secundaria;estrelas;ataque;meio;defesa;geral.
+/// Header (Portuguese, any order). Required: nome;estrelas. Optional: nome_curto;pais;liga;tipo and, for older
+/// files, cor_principal;cor_secundaria;ataque;meio;defesa;geral. Without a color, one is derived from the name.
 /// Delimiter ';' or ','; stars accept "4,5" or "4.5".
 /// </summary>
 public static class ClubCsv
@@ -17,11 +18,26 @@ public static class ClubCsv
     public static readonly string[] Columns =
         ["nome", "nome_curto", "pais", "liga", "tipo", "cor_principal", "cor_secundaria", "estrelas", "ataque", "meio", "defesa", "geral"];
 
-    private static readonly string[] RequiredColumns = ["nome", "cor_principal", "estrelas"];
+    private static readonly string[] RequiredColumns = ["nome", "estrelas"];
+
+    private static readonly string[] MonogramPalette =
+        ["#1E3A8A", "#7F1D1D", "#065F46", "#4C1D95", "#9A3412", "#0F766E", "#334155", "#854D0E"];
 
     public static string Template =>
-        string.Join(';', Columns) + "\n"
-        + "Exemplo FC;EXF;Brasil;Liga Exemplo;clube;#1E3A8A;#FFFFFF;4,5;84;82;80;82\n";
+        "nome;nome_curto;pais;liga;tipo;estrelas\n"
+        + "Exemplo FC;EXF;Brasil;Liga Exemplo;clube;4,5\n";
+
+    /// <summary>Stable color per club name, used by the crest monogram (same palette as the admin form).</summary>
+    public static string MonogramColor(string name)
+    {
+        uint hash = 0;
+        foreach (var c in name)
+        {
+            hash = unchecked((hash * 31) + c);
+        }
+
+        return MonogramPalette[hash % (uint)MonogramPalette.Length];
+    }
 
     public static ClubCsvParseResult Parse(string text)
     {
@@ -84,7 +100,7 @@ public static class ClubCsv
                 Country: NullIfEmpty(Get("pais")),
                 League: NullIfEmpty(Get("liga")),
                 Type: type,
-                PrimaryColor: Get("cor_principal"),
+                PrimaryColor: Get("cor_principal") is { Length: > 0 } color ? color : MonogramColor(Get("nome")),
                 SecondaryColor: NullIfEmpty(Get("cor_secundaria")),
                 StarsTenths: stars,
                 Attack: ParseRating(Get("ataque"), "ataque", rowErrors),

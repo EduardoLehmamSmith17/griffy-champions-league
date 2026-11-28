@@ -32,8 +32,8 @@ public sealed class ClubCsvTests
     [Fact]
     public void Reports_missing_and_unknown_columns()
     {
-        var result = ClubCsv.Parse("nome;estrelas;senha\nX;4\n");
-        result.FileErrors.ShouldContain("Coluna obrigatória ausente: cor_principal.");
+        var result = ClubCsv.Parse("nome;senha\nX;4\n");
+        result.FileErrors.ShouldContain("Coluna obrigatória ausente: estrelas.");
         result.FileErrors.ShouldContain("Coluna desconhecida: senha.");
     }
 
@@ -46,6 +46,15 @@ public sealed class ClubCsvTests
     {
         var row = ClubCsv.Parse($"nome;cor_principal;estrelas\nX;#000000;{stars}\n").Rows.Single();
         row.Errors.ShouldContain(e => e.StartsWith("Estrelas inválidas", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Color_is_optional_and_derived_from_the_name()
+    {
+        var row = ClubCsv.Parse("nome;estrelas\nGrifo FC;5\n").Rows.Single();
+        row.Errors.ShouldBeEmpty();
+        row.PrimaryColor.ShouldBe(ClubCsv.MonogramColor("Grifo FC"));
+        row.PrimaryColor.ShouldMatch("^#[0-9A-F]{6}$");
     }
 
     [Fact]

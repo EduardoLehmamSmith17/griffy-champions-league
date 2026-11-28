@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { identityKindLabels } from '@griffy/contracts';
 import {
   Avatar,
+  Hint,
   Badge,
   Button,
   Card,
@@ -43,7 +44,7 @@ export function ParticipantsPage({ page }: { page: AdminPage }) {
       editing && editing !== 'new' ? participants.data.find((p) => p.id === editing) : undefined;
 
     return (
-      <div className="grid gap-6 xl:grid-cols-[1fr_30rem]">
+      <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-4">
           <div>
             <Button onClick={() => setEditing('new')}>
@@ -87,7 +88,6 @@ export function ParticipantsPage({ page }: { page: AdminPage }) {
             key={editing}
             participant={editingParticipant ?? null}
             platforms={platforms.data}
-            onCreated={(id) => setEditing(id)}
             onClose={() => setEditing(null)}
           />
         ) : null}
@@ -108,12 +108,10 @@ const identityKinds = Object.keys(identityKindLabels) as PlatformIdentityKind[];
 function ParticipantForm({
   participant,
   platforms,
-  onCreated,
   onClose,
 }: {
   participant: Participant | null;
   platforms: Platform[];
-  onCreated: (id: string) => void;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -126,9 +124,15 @@ function ParticipantForm({
   const [platformIds, setPlatformIds] = useState<string[]>(participant?.platformIds ?? []);
   const [identities, setIdentities] = useState<PlatformIdentity[]>(participant?.identities ?? []);
 
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [removePhoto, setRemovePhoto] = useState(false);
+  const photoPreview = useMemo(() => (photoFile ? URL.createObjectURL(photoFile) : null), [photoFile]);
+  const shownPhoto = photoPreview ?? (removePhoto ? null : publicDataUrl(participant?.photoUrl));
+
+  // One save for everything (data + photo); the modal closes when it succeeds.
   const save = useMutation({
-    meta: { success: 'saved' },
-    mutationFn: () => {
+    meta: { success: participant ? 'saved' : 'created' },
+    mutationFn: async () => {
       const json = {
         displayName,
         fullName: fullName || null,
@@ -138,23 +142,18 @@ function ParticipantForm({
         platformIds,
         identities,
       };
-      return participant
-        ? apiFetch<Participant>(`/api/participants/${participant.id}`, { method: 'PUT', json })
-        : apiFetch<Participant>('/api/participants', { method: 'POST', json });
+      const saved = participant
+        ? await apiFetch<Participant>(`/api/participants/${participant.id}`, { method: 'PUT', json })
+        : await apiFetch<Participant>('/api/participants', { method: 'POST', json });
+      if (photoFile) await uploadFile<Participant>(`/api/participants/${saved.id}/photo`, photoFile);
+      else if (removePhoto && participant?.photoUrl)
+        await apiFetch<Participant>(`/api/participants/${saved.id}/photo`, { method: 'DELETE' });
+      return saved;
     },
-    onSuccess: async (saved) => {
+    onSuccess: async () => {
       await refresh();
-      if (!participant) onCreated(saved.id);
+      onClose();
     },
-  });
-
-  const photo = useMutation({
-    meta: { success: 'uploaded' },
-    mutationFn: (file: File | null) =>
-      file
-        ? uploadFile<Participant>(`/api/participants/${participant?.id}/photo`, file)
-        : apiFetch<Participant>(`/api/participants/${participant?.id}/photo`, { method: 'DELETE' }),
-    onSuccess: refresh,
   });
 
   const updateIdentity = (index: number, change: Partial<PlatformIdentity>) =>
@@ -163,38 +162,41 @@ function ParticipantForm({
     );
 
   return (
-    <Panel title={participant ? `Editar ${participant.displayName}` : 'Novo participante'} onClose={onClose}>
-      {participant ? (
-        <div className="mb-6 flex items-center gap-4">
-          <Avatar
-            name={participant.displayName}
-            src={publicDataUrl(participant.photoUrl)}
-            className="size-16"
+    <Panel
+      title={participant ? `Editar ${participant.displayName}` : 'Novo participante'}
+      onClose={onClose}
+      size="lg"
+    >
+      <div className="mb-6 flex items-center gap-4">
+        <Avatar name={displayName || '?'} src={shownPhoto} className="size-16" />
+        <div className="flex flex-col gap-1">
+          <label className="text-sm font-medium" htmlFor="part-photo">
+            <Hint label="Foto">PNG, JPEG ou WebP até 5 MB. Aparece no site público e no sorteio.</Hint>
+          </label>
+          <input
+            id="part-photo"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="text-sm text-charcoal-300 file:mr-3 file:rounded-lg file:border-0 file:bg-charcoal-700 file:px-3 file:py-1.5 file:text-ivory"
+            onChange={(e) => {
+              setPhotoFile(e.target.files?.[0] ?? null);
+              setRemovePhoto(false);
+            }}
           />
-          <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium" htmlFor="part-photo">
-              Foto (PNG, JPEG ou WebP, até 5 MB) — pública
-            </label>
-            <input
-              id="part-photo"
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="text-sm text-charcoal-300 file:mr-3 file:rounded-lg file:border-0 file:bg-charcoal-700 file:px-3 file:py-1.5 file:text-ivory"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) photo.mutate(file);
-                e.target.value = '';
+          {shownPhoto ? (
+            <Button
+              variant="ghost"
+              className="self-start px-0 py-0 text-xs"
+              onClick={() => {
+                setPhotoFile(null);
+                setRemovePhoto(true);
               }}
-            />
-            {participant.photoUrl ? (
-              <Button variant="ghost" className="self-start px-0" onClick={() => photo.mutate(null)}>
-                Remover foto
-              </Button>
-            ) : null}
-            <ErrorMessage error={photo.error} />
-          </div>
+            >
+              Remover foto
+            </Button>
+          ) : null}
         </div>
-      ) : null}
+      </div>
 
       <form
         className="flex flex-col gap-4"
@@ -214,7 +216,7 @@ function ParticipantForm({
         <Field label="Nome completo (privado)" htmlFor="part-full" error={fieldError(save.error, 'fullName')}>
           <TextInput id="part-full" value={fullName} onChange={(e) => setFullName(e.target.value)} />
         </Field>
-        <Field label="Status (privado)" htmlFor="part-status" hint="Não aparece no site público (DP-15).">
+        <Field label="Status (privado)" htmlFor="part-status" hint="Não aparece no site público.">
           <Select
             id="part-status"
             value={status}
@@ -254,7 +256,7 @@ function ParticipantForm({
         <fieldset className="flex flex-col gap-3 rounded-lg border border-charcoal-700 p-3">
           <legend className="px-1 text-sm font-medium">Identidades de plataforma</legend>
           <p className="text-xs text-charcoal-400">
-            Privadas por padrão. Só aparecem no site se o participante autorizar (DP-10).
+            Privadas por padrão. Só aparecem no site se o participante autorizar.
           </p>
           {identities.map((identity, index) => (
             <div key={index} className="flex flex-col gap-2 rounded-lg bg-charcoal-900 p-3">

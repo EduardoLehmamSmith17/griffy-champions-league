@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, CircleAlert, Upload } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, PageHeader } from '@griffy/ui';
-import { apiFetch, getLocalToken, setLocalToken } from '../api';
+import { apiFetch, getLocalToken, isTokenAutomatic, setLocalToken } from '../api';
 import type { AdminPage } from '../navigation';
 
 function useApiHealth() {
@@ -72,11 +72,17 @@ export function SettingsPage({ page }: { page: AdminPage }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <h2 className="font-display text-lg font-semibold">Token local da API</h2>
-          <p className="mt-1 text-sm text-charcoal-300">
-            Gerado por <code className="font-mono text-gold-300">tools/setup-local.ps1</code>. Fica salvo
-            somente neste navegador.
-          </p>
-          <form className="mt-4 flex flex-col gap-3" onSubmit={onSubmit}>
+          {isTokenAutomatic() ? (
+            <p className="mt-1 rounded-lg border border-success/50 bg-success/10 px-3 py-2 text-sm text-success">
+              Detectado automaticamente neste computador (modo desenvolvimento). Não precisa colar nada.
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-charcoal-300">
+              Gerado por <code className="font-mono text-gold-300">tools/setup-local.ps1</code>. Fica salvo
+              somente neste navegador.
+            </p>
+          )}
+          <form className={isTokenAutomatic() ? 'hidden' : 'mt-4 flex flex-col gap-3'} onSubmit={onSubmit}>
             <label className="text-sm font-medium" htmlFor="token">
               Token
             </label>

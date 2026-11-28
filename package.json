@@ -8,6 +8,10 @@
     "pnpm": ">=12.23.0"
   },
   "scripts": {
+    "setup": "powershell -ExecutionPolicy Bypass -File tools/setup-local.ps1",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose stop",
+    "api": "dotnet run --project src/Griffy.Api --launch-profile Development",
     "dev": "pnpm --parallel --filter @griffy/admin --filter @griffy/public dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Download, Plus, Trash2, Upload } from 'lucide-react';
 import {
   Badge,
+  Hint,
   Button,
   Card,
   Checkbox,
@@ -71,7 +72,7 @@ function VersionsTab() {
   const platformName = (id: string) => platforms.data.find((p) => p.id === id)?.name ?? '?';
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_28rem]">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4">
         <div>
           <Button onClick={() => setEditing('new')}>
@@ -282,10 +283,10 @@ function PlatformsTab() {
   if (platforms.isError) return <ErrorMessage error={platforms.error} />;
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_24rem]">
+    <div className="flex flex-col gap-6">
       <Card className="overflow-x-auto p-0">
         <div className="flex items-center justify-between border-b border-charcoal-700 p-4">
-          <p className="text-sm text-charcoal-300">Cada console é uma plataforma (DP-04).</p>
+          <p className="text-sm text-charcoal-300">Cada console é uma plataforma.</p>
           <Button onClick={() => setEditing('new')}>
             <Plus aria-hidden="true" className="size-4" /> Nova
           </Button>
@@ -407,7 +408,7 @@ function ClubsTab() {
   const editingClub = editing && editing !== 'new' ? clubs.data.find((c) => c.id === editing) : undefined;
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_28rem]">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Versão" htmlFor="c-version" className="min-w-48">
@@ -496,7 +497,6 @@ function ClubsTab() {
           club={editingClub ?? null}
           versions={versions.data}
           versionId={selectedVersion}
-          onCreated={(id) => setEditing(id)}
           onClose={() => setEditing(null)}
         />
       ) : null}
@@ -504,56 +504,93 @@ function ClubsTab() {
   );
 }
 
+/** Deterministic monogram colors from the club name (no color fields to fill in). */
+const monogramPalette = [
+  '#1E3A8A',
+  '#7F1D1D',
+  '#065F46',
+  '#4C1D95',
+  '#9A3412',
+  '#0F766E',
+  '#334155',
+  '#854D0E',
+];
+function monogramColor(name: string): string {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return monogramPalette[hash % monogramPalette.length] ?? '#334155';
+}
+
+/**
+ * One-step club form: everything (data, stars in the selected game version, crest) is filled in once and saved
+ * with a single click, which closes the modal.
+ */
 function ClubForm({
   club,
   versions,
   versionId,
-  onCreated,
   onClose,
 }: {
   club: Club | null;
   versions: GameVersion[];
   versionId: string;
-  onCreated: (id: string) => void;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const refresh = () => queryClient.invalidateQueries({ queryKey: keys.clubs });
+  const version = versions.find((v) => v.id === versionId);
+  const edition = club?.editions.find((e) => e.gameVersionId === versionId);
   const [form, setForm] = useState({
     name: club?.name ?? '',
     shortName: club?.shortName ?? '',
     country: club?.country ?? '',
     league: club?.league ?? '',
     type: club?.type ?? ('Club' as ClubType),
-    primaryColor: club?.primaryColor ?? '#C9A45C',
-    secondaryColor: club?.secondaryColor ?? '',
     isActive: club?.isActive ?? true,
   });
+  const [stars, setStars] = useState(edition?.starsTenths ?? 50);
+  const [crest, setCrest] = useState<File | null>(null);
+  const [removeCrest, setRemoveCrest] = useState(false);
+  const crestPreview = useMemo(() => (crest ? URL.createObjectURL(crest) : null), [crest]);
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
   const save = useMutation({
-    meta: { success: 'saved' },
-    mutationFn: () => {
-      const json = { ...form, secondaryColor: form.secondaryColor || null };
-      return club
-        ? apiFetch<Club>(`/api/clubs/${club.id}`, { method: 'PUT', json })
-        : apiFetch<Club>('/api/clubs', { method: 'POST', json });
+    meta: { success: club ? 'saved' : 'created' },
+    mutationFn: async () => {
+      const json = {
+        ...form,
+        primaryColor: club?.primaryColor ?? monogramColor(form.name),
+        secondaryColor: club?.secondaryColor ?? '#F5F3EE',
+      };
+      const saved = club
+        ? await apiFetch<Club>(`/api/clubs/${club.id}`, { method: 'PUT', json })
+        : await apiFetch<Club>('/api/clubs', { method: 'POST', json });
+      if (version) {
+        await apiFetch<Club>(`/api/clubs/${saved.id}/editions/${version.id}`, {
+          method: 'PUT',
+          json: {
+            starsTenths: stars,
+            attack: edition?.attack ?? null,
+            midfield: edition?.midfield ?? null,
+            defence: edition?.defence ?? null,
+            overall: edition?.overall ?? null,
+            source: edition?.source ?? 'Cadastro manual',
+            collectedAt: edition?.collectedAt ?? today(),
+          },
+        });
+      }
+      if (crest) await uploadFile<Club>(`/api/clubs/${saved.id}/crest`, crest);
+      else if (removeCrest && club?.crestUrl)
+        await apiFetch<Club>(`/api/clubs/${saved.id}/crest`, { method: 'DELETE' });
+      return saved;
     },
-    onSuccess: async (saved) => {
-      await refresh();
-      if (!club) onCreated(saved.id);
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: keys.clubs });
+      onClose();
     },
   });
 
-  const crest = useMutation({
-    meta: { success: 'uploaded' },
-    mutationFn: (file: File | null) =>
-      file
-        ? uploadFile<Club>(`/api/clubs/${club?.id}/crest`, file)
-        : apiFetch<Club>(`/api/clubs/${club?.id}/crest`, { method: 'DELETE' }),
-    onSuccess: refresh,
-  });
+  const shownCrest = crestPreview ?? (removeCrest ? null : publicDataUrl(club?.crestUrl));
 
   return (
     <Panel title={club ? `Editar ${club.name}` : 'Novo clube'} onClose={onClose}>
@@ -565,11 +602,59 @@ function ClubForm({
           save.mutate();
         }}
       >
+        <div className="flex items-center gap-4">
+          <ClubCrest
+            name={form.name || '?'}
+            shortName={form.shortName}
+            primaryColor={club?.primaryColor ?? monogramColor(form.name)}
+            secondaryColor={club?.secondaryColor ?? '#F5F3EE'}
+            src={shownCrest}
+            className="size-16 shrink-0"
+          />
+          <div className="flex flex-col gap-1">
+            <label className="text-sm font-medium" htmlFor="club-crest">
+              <Hint label="Escudo">
+                PNG, JPEG ou WebP até 5 MB. Sem escudo, o sistema mostra um monograma com as iniciais.
+              </Hint>
+            </label>
+            <input
+              id="club-crest"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="text-sm text-charcoal-300 file:mr-3 file:rounded-lg file:border-0 file:bg-charcoal-700 file:px-3 file:py-1.5 file:text-ivory"
+              onChange={(e) => {
+                setCrest(e.target.files?.[0] ?? null);
+                setRemoveCrest(false);
+              }}
+            />
+            {shownCrest ? (
+              <Button
+                variant="ghost"
+                className="self-start px-0 py-0 text-xs"
+                onClick={() => {
+                  setCrest(null);
+                  setRemoveCrest(true);
+                }}
+              >
+                Remover escudo
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
         <Field label="Nome" htmlFor="club-name" error={fieldError(save.error, 'name')}>
           <TextInput id="club-name" value={form.name} onChange={(e) => set('name', e.target.value)} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Nome curto" htmlFor="club-short" error={fieldError(save.error, 'shortName')}>
+          <Field
+            label={
+              <Hint label="Sigla">
+                Abreviação de até 20 letras, usada no monograma e em telas pequenas (ex.: FLA).
+              </Hint>
+            }
+            htmlFor="club-short"
+            error={fieldError(save.error, 'shortName')}
+          >
             <TextInput
               id="club-short"
               value={form.shortName}
@@ -599,26 +684,28 @@ function ClubForm({
           <Field label="Liga" htmlFor="club-league" error={fieldError(save.error, 'league')}>
             <TextInput id="club-league" value={form.league} onChange={(e) => set('league', e.target.value)} />
           </Field>
-          <Field label="Cor principal" htmlFor="club-primary" error={fieldError(save.error, 'primaryColor')}>
-            <TextInput
-              id="club-primary"
-              value={form.primaryColor}
-              onChange={(e) => set('primaryColor', e.target.value)}
-            />
-          </Field>
-          <Field
-            label="Cor secundária"
-            htmlFor="club-secondary"
-            error={fieldError(save.error, 'secondaryColor')}
-          >
-            <TextInput
-              id="club-secondary"
-              value={form.secondaryColor}
-              onChange={(e) => set('secondaryColor', e.target.value)}
-              placeholder="#FFFFFF"
-            />
-          </Field>
         </div>
+        {version ? (
+          <Field
+            label={
+              <Hint label={`Estrelas no ${version.shortName}`}>
+                Avaliação do clube nesta versão do jogo. Define o pool do sorteio de clubes.
+              </Hint>
+            }
+            htmlFor="club-stars"
+            error={fieldError(save.error, 'stars')}
+          >
+            <Select id="club-stars" value={stars} onChange={(e) => setStars(Number(e.target.value))}>
+              {starOptions.map((value) => (
+                <option key={value} value={value}>
+                  {formatStars(value)} ★
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : (
+          <p className="text-sm text-warning">Cadastre uma versão do jogo para definir as estrelas.</p>
+        )}
         <Checkbox
           id="club-active"
           label="Ativo"
@@ -626,172 +713,16 @@ function ClubForm({
           onChange={(e) => set('isActive', e.target.checked)}
         />
         <ErrorMessage error={save.error} />
-        <Button type="submit" disabled={save.isPending}>
-          {club ? 'Salvar clube' : 'Criar clube'}
-        </Button>
-      </form>
-
-      {club ? (
-        <>
-          <div className="mt-6 flex items-center gap-4 border-t border-charcoal-700 pt-4">
-            <ClubCrest
-              name={club.name}
-              shortName={club.shortName}
-              primaryColor={club.primaryColor}
-              secondaryColor={club.secondaryColor}
-              src={publicDataUrl(club.crestUrl)}
-              className="size-16"
-            />
-            <div className="flex flex-col gap-2">
-              <label className="text-sm font-medium" htmlFor="club-crest">
-                Escudo (PNG, JPEG ou WebP, até 5 MB)
-              </label>
-              <input
-                id="club-crest"
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="text-sm text-charcoal-300 file:mr-3 file:rounded-lg file:border-0 file:bg-charcoal-700 file:px-3 file:py-1.5 file:text-ivory"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) crest.mutate(file);
-                  e.target.value = '';
-                }}
-              />
-              {club.crestUrl ? (
-                <Button variant="ghost" className="self-start px-0" onClick={() => crest.mutate(null)}>
-                  Remover escudo (usar monograma)
-                </Button>
-              ) : null}
-            </div>
-          </div>
-          <ErrorMessage error={crest.error} />
-          <EditionForm
-            key={versionId}
-            club={club}
-            version={versions.find((v) => v.id === versionId)}
-            onSaved={refresh}
-          />
-        </>
-      ) : null}
-    </Panel>
-  );
-}
-
-function EditionForm({
-  club,
-  version,
-  onSaved,
-}: {
-  club: Club;
-  version: GameVersion | undefined;
-  onSaved: () => void;
-}) {
-  const edition = club.editions.find((e) => e.gameVersionId === version?.id);
-  const [stars, setStars] = useState(String(edition?.starsTenths ?? 50));
-  const [ratings, setRatings] = useState({
-    attack: edition?.attack?.toString() ?? '',
-    midfield: edition?.midfield?.toString() ?? '',
-    defence: edition?.defence?.toString() ?? '',
-    overall: edition?.overall?.toString() ?? '',
-  });
-  const [source, setSource] = useState(edition?.source ?? 'Cadastro manual');
-  const [collectedAt, setCollectedAt] = useState(edition?.collectedAt ?? today());
-  const toNumber = (value: string) => (value.trim() === '' ? null : Number(value));
-
-  const save = useMutation({
-    meta: { success: 'saved' },
-    mutationFn: () =>
-      apiFetch<Club>(`/api/clubs/${club.id}/editions/${version?.id}`, {
-        method: 'PUT',
-        json: {
-          starsTenths: Number(stars),
-          attack: toNumber(ratings.attack),
-          midfield: toNumber(ratings.midfield),
-          defence: toNumber(ratings.defence),
-          overall: toNumber(ratings.overall),
-          source,
-          collectedAt,
-        },
-      }),
-    onSuccess: onSaved,
-  });
-  const remove = useMutation({
-    meta: { success: 'deleted' },
-    mutationFn: () => apiFetch<Club>(`/api/clubs/${club.id}/editions/${version?.id}`, { method: 'DELETE' }),
-    onSuccess: onSaved,
-  });
-
-  if (!version)
-    return (
-      <p className="mt-6 text-sm text-charcoal-300">Cadastre uma versão do jogo para definir estrelas.</p>
-    );
-
-  return (
-    <form
-      className="mt-6 flex flex-col gap-3 border-t border-charcoal-700 pt-4"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        save.mutate();
-      }}
-    >
-      <h3 className="font-display font-semibold">
-        Em {version.shortName}{' '}
-        {edition ? null : <span className="text-sm font-normal text-charcoal-400">(não cadastrado)</span>}
-      </h3>
-      <Field label="Estrelas" htmlFor="ed-stars" error={fieldError(save.error, 'stars')}>
-        <Select id="ed-stars" value={stars} onChange={(e) => setStars(e.target.value)}>
-          {starOptions.map((value) => (
-            <option key={value} value={value}>
-              {formatStars(value)} ★
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <div className="grid grid-cols-4 gap-2">
-        {(
-          [
-            ['attack', 'ATA'],
-            ['midfield', 'MEI'],
-            ['defence', 'DEF'],
-            ['overall', 'GER'],
-          ] as const
-        ).map(([key, label]) => (
-          <Field key={key} label={label} htmlFor={`ed-${key}`} error={fieldError(save.error, key)}>
-            <TextInput
-              id={`ed-${key}`}
-              inputMode="numeric"
-              value={ratings[key]}
-              onChange={(e) => setRatings((r) => ({ ...r, [key]: e.target.value }))}
-            />
-          </Field>
-        ))}
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Fonte" htmlFor="ed-source" error={fieldError(save.error, 'source')}>
-          <TextInput id="ed-source" value={source} onChange={(e) => setSource(e.target.value)} />
-        </Field>
-        <Field label="Data da coleta" htmlFor="ed-date" error={fieldError(save.error, 'collectedAt')}>
-          <TextInput
-            id="ed-date"
-            type="date"
-            value={collectedAt}
-            onChange={(e) => setCollectedAt(e.target.value)}
-          />
-        </Field>
-      </div>
-      <ErrorMessage error={save.error ?? remove.error} />
-      <div className="flex gap-2">
-        <Button type="submit" variant="outline" disabled={save.isPending}>
-          Salvar estrelas
-        </Button>
-        {edition ? (
-          <Button variant="ghost" onClick={() => remove.mutate()} disabled={remove.isPending}>
-            Remover desta versão
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
           </Button>
-        ) : null}
-      </div>
-    </form>
+          <Button type="submit" disabled={save.isPending}>
+            {save.isPending ? 'Salvando…' : 'Salvar'}
+          </Button>
+        </div>
+      </form>
+    </Panel>
   );
 }
 
@@ -802,8 +733,9 @@ function ImportTab() {
   const versions = useGameVersions();
   const [versionId, setVersionId] = useState('');
   const [csv, setCsv] = useState('');
-  const [source, setSource] = useState('');
-  const [collectedAt, setCollectedAt] = useState(today());
+  // Origin and date are recorded automatically (kept for traceability, not asked to the organizer).
+  const source = 'Importação CSV';
+  const collectedAt = today();
   const [result, setResult] = useState<ClubImportResult | null>(null);
 
   const selectedVersion = versionId || versions.data?.[0]?.id || '';
@@ -855,15 +787,15 @@ function ImportTab() {
       <Card className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-charcoal-300">
-            Colunas: <code className="font-mono text-gold-300">nome; cor_principal; estrelas</code>{' '}
-            (obrigatórias) e opcionais nome_curto, pais, liga, tipo, cor_secundaria, ataque, meio, defesa,
-            geral.
+            Colunas: <code className="font-mono text-gold-300">nome; estrelas</code> (obrigatórias) e{' '}
+            <code className="font-mono text-gold-300">nome_curto; pais; liga; tipo</code> (opcionais). Baixe o
+            modelo, preencha no Excel e envie.
           </p>
           <Button variant="outline" onClick={() => void downloadTemplate()}>
             <Download aria-hidden="true" className="size-4" /> Baixar modelo
           </Button>
         </div>
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="max-w-sm">
           <Field label="Versão do jogo" htmlFor="i-version">
             <Select
               id="i-version"
@@ -879,22 +811,6 @@ function ImportTab() {
                 </option>
               ))}
             </Select>
-          </Field>
-          <Field
-            label="Fonte dos dados"
-            htmlFor="i-source"
-            hint="Ex.: site oficial da EA, menu do jogo"
-            error={fieldError(preview.error, 'source')}
-          >
-            <TextInput id="i-source" value={source} onChange={(e) => setSource(e.target.value)} />
-          </Field>
-          <Field label="Data da coleta" htmlFor="i-date" error={fieldError(preview.error, 'collectedAt')}>
-            <TextInput
-              id="i-date"
-              type="date"
-              value={collectedAt}
-              onChange={(e) => setCollectedAt(e.target.value)}
-            />
           </Field>
         </div>
         <Field label="Arquivo CSV" htmlFor="i-file">

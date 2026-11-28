@@ -20,8 +20,16 @@ export function publicDataUrl(path: string | null | undefined): string | null {
   return path ? `${dataUrl}/${path}` : null;
 }
 
+/** Token detected automatically in development (read by the dev server from user-secrets; never in builds). */
+const devToken = (import.meta.env.VITE_LOCAL_TOKEN as string | undefined) || null;
+
+export function isTokenAutomatic(): boolean {
+  return devToken !== null;
+}
+
+/** Development: always the automatic token (survives rotations). Otherwise: the one pasted in Configurações. */
 export function getLocalToken(): string | null {
-  return localStorage.getItem(tokenKey);
+  return devToken ?? localStorage.getItem(tokenKey);
 }
 
 export function setLocalToken(token: string): void {

@@ -23,12 +23,14 @@ Hub de campeonatos de EA SPORTS FC entre amigos: gestão, sorteios verificáveis
 Veja [docs/setup-local.md](docs/setup-local.md). Resumo:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\setup-local.ps1
-docker compose up -d --wait
-pnpm install
-dotnet run --project src/Griffy.Api --launch-profile Development
-pnpm dev
+pnpm setup        # 1ª vez: gera .env e user-secrets (token local, conexão)
+pnpm install      # 1ª vez ou quando mudarem dependências
+pnpm db:up        # banco (Docker)
+pnpm api          # API (ou F5 no Visual Studio, perfil Development)
+pnpm dev          # admin + site (terminal do VS Code)
 ```
+
+O admin detecta o token local sozinho em desenvolvimento: não precisa colar nada.
 
 - Admin: http://localhost:5173
 - Site: http://localhost:5174
