@@ -91,6 +91,7 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: matchesKey(seasonId) });
       await queryClient.invalidateQueries({ queryKey: standingsKey(seasonId) });
+      await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 
@@ -265,6 +266,8 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: matchesKey(seasonId) }),
         queryClient.invalidateQueries({ queryKey: standingsKey(seasonId) }),
+        queryClient.invalidateQueries({ queryKey: ['stats'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
       ]);
       onClose();
     },

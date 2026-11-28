@@ -29,26 +29,6 @@ function ApiStatus() {
   );
 }
 
-export function DashboardPage({ page }: { page: AdminPage }) {
-  return (
-    <>
-      <PageHeader eyebrow="Administração" title={page.label} description={page.description} />
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-500">Sistema</p>
-          <div className="mt-3">
-            <ApiStatus />
-          </div>
-        </Card>
-        <Card>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-500">Campeonato ativo</p>
-          <p className="mt-3 text-sm text-charcoal-300">{page.emptyTitle}.</p>
-        </Card>
-      </div>
-    </>
-  );
-}
-
 export function SettingsPage({ page }: { page: AdminPage }) {
   const queryClient = useQueryClient();
   const [token, setToken] = useState(() => getLocalToken() ?? '');

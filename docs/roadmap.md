@@ -15,7 +15,8 @@
 | PROMPT 03 — Campeonatos e motor | Concluída em 28/11/2026 |
 | PROMPT 04 — Sorteio verificável | Concluída em 28/11/2026 (inclui o modelo de resposta e o leitor de placar beta) |
 | PROMPT 05 — Jogos, calendário, resultados e classificação | Concluída em 28/11/2026 (mata-mata a partir dos grupos espera DP-22) |
-| PROMPT 06 — Dashboard e estatísticas | Próxima |
+| PROMPT 06 — Dashboard, estatísticas e perfis | Concluída em 28/11/2026 |
+| PROMPT 07 — Rivalidades, freguesia e Hall da Fama | Próxima |
 
 ## Decisões pendentes
 
@@ -205,6 +206,7 @@ Entregue em 28/11/2026: R01, R02 (cards por rodada; filtros ficam para depois), 
 
 - [D01] Dashboard e página do campeonato (06) — R07
 - [D02] Estatísticas de temporada/carreira/versão e recordes (06) — R04, DP-12
+- Entregue em 28/11/2026 (PROMPT 06): D01 (painel no admin e no site, avisos do organizador, perfil do jogador) e D02. Filtros por plataforma e período ficam para depois. Banner do campeão espera o encerramento (PROMPT 07).
 - [H01] Rivalidades com rótulos transparentes (07) — R04
 - [H02] Encerramento de temporada, TitleRecord e Hall da Fama (07) — R04, DP-13
 - [H03] Importação de históricos (07) — H02

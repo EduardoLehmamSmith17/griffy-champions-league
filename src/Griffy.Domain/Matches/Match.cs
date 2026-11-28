@@ -87,6 +87,12 @@ public sealed class Match
     /// <summary>The last event that defines the result (a void after it cancels everything).</summary>
     public ResultEvent? Current => _events.MaxBy(e => e.Sequence);
 
+    /// <summary>When the result was first recorded: the match position in streaks (corrections do not move it).</summary>
+    public DateTimeOffset? FirstRecordedAt => _events.MinBy(e => e.Sequence)?.RecordedAt;
+
+    /// <summary>When the current result was recorded (latest change).</summary>
+    public DateTimeOffset? LastRecordedAt => Current?.RecordedAt;
+
     public MatchState State => Current?.Type switch
     {
         null => MatchState.Scheduled,

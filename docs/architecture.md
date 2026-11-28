@@ -246,13 +246,13 @@ Eventos ──▶ EffectiveResult (por partida) ──▶ Motor (puro)
 | Arquivo | Conteúdo |
 |---|---|
 | `manifest.json` | Versão de cada arquivo, data da última publicação, campeonato atual |
-| `dashboard.json` | Último campeão, resumo do campeonato ativo, destaques, avisos |
+| `dashboard.json` (implementado no PROMPT 06) | Resumo do campeonato atual (participantes, jogos, pendentes, gols, média), ids dos últimos resultados e próximos jogos (em `matches.json`) e avisos ativos. O banner do último campeão entra com o encerramento de temporada (PROMPT 07) |
 | `seasons.json` (implementado no PROMPT 03) | Campeonatos que não são rascunho nem demonstração: regras, divisões, exceções de plataforma com motivo público, inscritos e hash das regras congeladas. O manifesto aponta o campeonato atual |
 | `competitions/{slug}/overview.json` | Configuração pública, divisões, regras congeladas |
 | `standings.json` (implementado no PROMPT 05) | Classificação por divisão/grupo, derivada dos resultados oficiais com as regras congeladas (WO conta) |
 | `matches.json` (implementado no PROMPT 05) | Partidas, rodadas, prazos, estados, placares oficiais e histórico público (correções, WO e anulações com motivo). Sem observações internas nem evidências |
 | `competitions/{slug}/bracket.json` | Chaveamento |
-| `competitions/{slug}/stats.json` | Estatísticas e recordes da edição |
+| `stats.json` (implementado no PROMPT 06) | Por temporada, carreira (todos os campeonatos oficiais) e versão do jogo: números por jogador e destaques/recordes, calculados pelo `StatsCalculator`. O site só exibe |
 | `participants.json` (implementado no PROMPT 02) | Perfis públicos: nome, foto, plataformas e identidades autorizadas. Estatísticas entram no PROMPT 06 |
 | `rivalries.json` | Pares com mínimo de confrontos e rótulos com números |
 | `hall-of-fame.json` | Rankings e temporadas que compõem cada total |
@@ -272,7 +272,8 @@ Nomes de arquivo versionados por hash (`*.{hash}.json`) com manifesto sem cache 
 
 | O quê | Onde | Quem usa |
 |---|---|---|
-| Componentes visuais (AppShell, Card, Field, Tabs, ClubCrest, Avatar, Toaster, Emblem) | `packages/ui` | admin e site |
+| Componentes visuais (AppShell, Card, Field, Tabs, ClubCrest, Avatar, Toaster, Emblem, Hint) e de estatística (StatTile, HighlightsGrid, PlayerStatsTable, PlayerRecords, FormStrip) | `packages/ui` | admin e site |
+| Divisão de bundles (react, router, zod, ícones em chunks próprios) | `tools/vite/chunks.ts` | admin e site |
 | Schemas dos JSONs públicos, rótulos, mensagens, formatação (`formatStars`), verificador do sorteio | `packages/contracts` | admin, site e testes .NET (via fixtures e vetores) |
 | Plugins de dev/build (dados publicados locais, assets do OCR) | `tools/vite` | admin e site |
 | Regras e cálculos | `Griffy.Domain` (motor puro) | API e testes |

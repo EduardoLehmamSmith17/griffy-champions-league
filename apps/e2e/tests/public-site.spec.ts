@@ -296,3 +296,63 @@ test('transparency lists corrections and renders XSS reasons as text (D10)', asy
   await expect(page.getByTestId('correction')).toContainText(payload);
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
 });
+
+const participantsFixture = fixture('participants.example.json') as {
+  participants: { id: string; displayName: string }[];
+};
+
+/** Home and profile data from the shared fixtures (dashboard, stats, matches, participants, seasons). */
+async function serveStats(page: Page, announcementTitle = 'Rodada 2 liberada') {
+  const dashboard = structuredClone(fixture('dashboard.example.json')) as {
+    announcements: { title: string }[];
+  };
+  const notice = dashboard.announcements[0];
+  if (notice) notice.title = announcementTitle;
+  const files = {
+    seasons: seasonsFixture,
+    matches: fixture('matches.example.json'),
+    stats: fixture('stats.example.json'),
+    dashboard,
+    participants: participantsFixture,
+  };
+  await serveManifest(page, {
+    ...manifest('Griffy Champions League'),
+    currentSeason: seasonsFixture.seasons[0]?.id ?? null,
+    files: Object.fromEntries(
+      Object.keys(files).map((key, i) => [key, { path: `${key}.json`, sha256: String(i).repeat(64) }]),
+    ),
+  });
+  for (const [key, body] of Object.entries(files)) {
+    await page.route(`**/data/${key}.json`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
+    );
+  }
+}
+
+test('home shows the season summary, highlights, games and notices', async ({ page }) => {
+  await serveStats(page);
+  await page.goto('/');
+  await expect(page.getByTestId('announcement')).toContainText('Rodada 2 liberada');
+  await expect(page.getByTestId('stat-tile').first()).toHaveText('2');
+  await expect(page.getByTestId('highlight-topScorer')).toContainText('2 gols');
+  await expect(page.getByTestId('home-game')).toHaveCount(2);
+});
+
+test('notices with XSS payloads are rendered as text (D10)', async ({ page }) => {
+  const payload = '<img src=x onerror="window.__xss=1">';
+  await serveStats(page, payload);
+  await page.goto('/');
+  await expect(page.getByTestId('announcement')).toContainText(payload);
+  expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+});
+
+test('player profile shows season and career numbers', async ({ page }) => {
+  await serveStats(page);
+  const player = participantsFixture.participants[0];
+  if (!player) throw new Error('participants fixture changed');
+  await page.goto('/jogadores');
+  await page.getByTestId('player-name').first().click();
+  await expect(page.getByTestId('profile-name')).toHaveText(player.displayName);
+  await expect(page.getByTestId('profile-season')).toContainText('100%');
+  await expect(page.getByTestId('profile-career')).toContainText('Sem partidas oficiais ainda.');
+});

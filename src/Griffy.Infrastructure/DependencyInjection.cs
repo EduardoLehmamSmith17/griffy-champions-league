@@ -1,5 +1,6 @@
 using Amazon.Runtime;
 using Amazon.S3;
+using Griffy.Application.Announcements;
 using Griffy.Application.Assets;
 using Griffy.Application.Catalog;
 using Griffy.Application.Common;
@@ -8,6 +9,7 @@ using Griffy.Application.Draws;
 using Griffy.Application.Matches;
 using Griffy.Application.Participants;
 using Griffy.Application.Publishing;
+using Griffy.Application.Statistics;
 using Griffy.Infrastructure.Images;
 using Griffy.Infrastructure.Persistence;
 using Griffy.Infrastructure.Storage;
@@ -44,6 +46,8 @@ public static class DependencyInjection
         services.AddScoped<SeasonService>();
         services.AddScoped<DrawService>();
         services.AddScoped<MatchService>();
+        services.AddScoped<AnnouncementService>();
+        services.AddScoped<StatsService>();
         return services;
     }
 

@@ -1,3 +1,4 @@
+using Griffy.Domain.Announcements;
 using Griffy.Domain.Competition;
 using Griffy.Domain.Matches;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,8 @@ internal sealed class MatchConfiguration : IEntityTypeConfiguration<Match>
         builder.Ignore(m => m.Current);
         builder.Ignore(m => m.State);
         builder.Ignore(m => m.OfficialResult);
+        builder.Ignore(m => m.FirstRecordedAt);
+        builder.Ignore(m => m.LastRecordedAt);
 
         // Append-only history (ADR-002): rows are only ever inserted.
         builder.OwnsMany(m => m.Events, e =>
@@ -42,5 +45,16 @@ internal sealed class MatchEvidenceConfiguration : IEntityTypeConfiguration<Matc
         builder.Property(e => e.Url).HasMaxLength(500);
         builder.HasIndex(e => e.MatchId);
         builder.HasOne<Match>().WithMany().HasForeignKey(e => e.MatchId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class AnnouncementConfiguration : IEntityTypeConfiguration<Announcement>
+{
+    public void Configure(EntityTypeBuilder<Announcement> builder)
+    {
+        builder.ToTable("announcements");
+        builder.HasKey(a => a.Id);
+        builder.Property(a => a.Title).HasMaxLength(80);
+        builder.Property(a => a.Body).HasMaxLength(500);
     }
 }

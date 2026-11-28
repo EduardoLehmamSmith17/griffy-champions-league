@@ -1,0 +1,179 @@
+import { z } from 'zod';
+
+/**
+ * Public statistics (stats.json) and home panel (dashboard.json). Mirror of
+ * Griffy.Application.Publishing.PublicStats / PublicDashboard (C#), checked against
+ * fixtures/stats.example.json and fixtures/dashboard.example.json.
+ * Every number is calculated by the API (StatsCalculator); sites only display them.
+ */
+export const STATS_SCHEMA_VERSION = 1;
+export const DASHBOARD_SCHEMA_VERSION = 1;
+
+const count = z.number().int().min(0);
+const datetime = z.iso.datetime({ offset: true });
+
+export const outcomeSchema = z.enum(['Win', 'Draw', 'Loss']);
+
+export const publicStatMatchSchema = z.strictObject({
+  matchId: z.uuid(),
+  participantId: z.uuid(),
+  opponentId: z.uuid(),
+  goalsFor: count,
+  goalsAgainst: count,
+});
+
+export const publicPlayerStatsSchema = z.strictObject({
+  participantId: z.uuid(),
+  played: count,
+  wins: count,
+  draws: count,
+  losses: count,
+  goalsFor: count,
+  goalsAgainst: count,
+  goalDifference: z.number().int(),
+  points: z.number().int(),
+  possiblePoints: count,
+  pointsPercentage: z.number().min(0).max(100),
+  longestWinStreak: count,
+  longestUnbeatenStreak: count,
+  longestWinlessStreak: count,
+  recentForm: z.array(outcomeSchema).max(5),
+  biggestWin: publicStatMatchSchema.nullable(),
+  biggestLoss: publicStatMatchSchema.nullable(),
+});
+
+const leaderSchema = z.strictObject({
+  participantIds: z.array(z.uuid()).min(1),
+  value: z.number().int(),
+  played: count,
+});
+
+export const publicHighlightsSchema = z.strictObject({
+  matches: count,
+  goals: count,
+  averageGoals: z.number().min(0),
+  topScorer: leaderSchema.nullable(),
+  bestDefence: leaderSchema.nullable(),
+  mostWins: leaderSchema.nullable(),
+  mostPlayed: leaderSchema.nullable(),
+  bestCampaign: leaderSchema.nullable(),
+  longestWinStreak: leaderSchema.nullable(),
+  longestUnbeatenStreak: leaderSchema.nullable(),
+  biggestWin: publicStatMatchSchema.nullable(),
+});
+
+const block = {
+  players: z.array(publicPlayerStatsSchema),
+  highlights: publicHighlightsSchema,
+};
+
+export const publicStatsSchema = z.strictObject({
+  schemaVersion: z.literal(STATS_SCHEMA_VERSION),
+  generatedAt: datetime,
+  seasons: z.array(z.strictObject({ seasonId: z.uuid(), ...block })),
+  career: z.strictObject(block),
+  versions: z.array(z.strictObject({ gameVersion: z.string().min(1).max(80), ...block })),
+});
+
+export const publicDashboardSchema = z.strictObject({
+  schemaVersion: z.literal(DASHBOARD_SCHEMA_VERSION),
+  generatedAt: datetime,
+  currentSeason: z
+    .strictObject({
+      seasonId: z.uuid(),
+      participants: count,
+      played: count,
+      pending: count,
+      goals: count,
+      averageGoals: z.number().min(0),
+      recentMatchIds: z.array(z.uuid()).max(5),
+      upcomingMatchIds: z.array(z.uuid()).max(5),
+    })
+    .nullable(),
+  announcements: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      title: z.string().min(3).max(80),
+      body: z.string().min(1).max(500),
+      expiresOn: z.iso.date().nullable(),
+    }),
+  ),
+});
+
+export type Outcome = z.infer<typeof outcomeSchema>;
+export type PublicPlayerStats = z.infer<typeof publicPlayerStatsSchema>;
+export type PublicHighlights = z.infer<typeof publicHighlightsSchema>;
+export type PublicStatMatch = z.infer<typeof publicStatMatchSchema>;
+export type PublicStats = z.infer<typeof publicStatsSchema>;
+export type PublicDashboard = z.infer<typeof publicDashboardSchema>;
+export type PublicLeader = z.infer<typeof leaderSchema>;
+
+export function parseStats(data: unknown): PublicStats {
+  return publicStatsSchema.parse(data);
+}
+
+export function parseDashboard(data: unknown): PublicDashboard {
+  return publicDashboardSchema.parse(data);
+}
+
+/** Short form labels (V/E/D) shared by admin and public site. */
+export const outcomeLabels: Record<Outcome, { short: string; long: string }> = {
+  Win: { short: 'V', long: 'Vitória' },
+  Draw: { short: 'E', long: 'Empate' },
+  Loss: { short: 'D', long: 'Derrota' },
+};
+
+/** Highlight cards shown on both dashboards, in display order, with their explanation (tooltip). */
+export const highlightCards = [
+  {
+    key: 'topScorer',
+    label: 'Artilheiro',
+    unit: ['gol', 'gols'],
+    hint: 'Mais gols marcados, somando os placares oficiais.',
+  },
+  {
+    key: 'bestDefence',
+    label: 'Melhor defesa',
+    unit: ['gol sofrido', 'gols sofridos'],
+    hint: 'Menos gols sofridos por jogo.',
+  },
+  {
+    key: 'bestCampaign',
+    label: 'Melhor campanha',
+    unit: ['ponto', 'pontos'],
+    hint: 'Maior aproveitamento de pontos.',
+  },
+  {
+    key: 'mostWins',
+    label: 'Mais vitórias',
+    unit: ['vitória', 'vitórias'],
+    hint: 'Mais vitórias, WO incluído.',
+  },
+  {
+    key: 'longestWinStreak',
+    label: 'Sequência de vitórias',
+    unit: ['vitória seguida', 'vitórias seguidas'],
+    hint: 'Maior número de vitórias seguidas.',
+  },
+  {
+    key: 'longestUnbeatenStreak',
+    label: 'Invencibilidade',
+    unit: ['jogo sem perder', 'jogos sem perder'],
+    hint: 'Maior sequência de jogos sem perder.',
+  },
+] as const satisfies readonly {
+  key: keyof PublicHighlights;
+  label: string;
+  unit: readonly [one: string, many: string];
+  hint: string;
+}[];
+
+/** "1 x 0" from one player's side. */
+export function formatStatMatch(m: PublicStatMatch): string {
+  return `${String(m.goalsFor)} x ${String(m.goalsAgainst)}`;
+}
+
+/** "1 gol", "2 gols": picks the singular or plural label. */
+export function countLabel(value: number, [one, many]: readonly [string, string]): string {
+  return `${String(value)} ${value === 1 ? one : many}`;
+}

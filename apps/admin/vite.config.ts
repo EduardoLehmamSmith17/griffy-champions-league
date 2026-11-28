@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { localPublishedData } from '../../tools/vite/local-published-data.ts';
+import { vendorChunk } from '../../tools/vite/chunks.ts';
 import { localDevToken } from '../../tools/vite/local-token.ts';
 import { ocrAssets } from '../../tools/vite/ocr-assets.ts';
 
@@ -18,5 +19,5 @@ export default defineConfig({
   ],
   server: { host: 'localhost', port: 5173, strictPort: true },
   preview: { host: 'localhost', port: 5173, strictPort: true },
-  build: { sourcemap: false },
+  build: { sourcemap: false, rolldownOptions: { output: { manualChunks: vendorChunk } } },
 });
