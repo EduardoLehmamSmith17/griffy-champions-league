@@ -75,7 +75,18 @@ Pendente da criação das contas Cloudflare e Neon (com 2FA):
 3. Pages: criar o projeto e preencher secrets/variables acima. O workflow `deploy-public.yml` só roda com `CLOUDFLARE_PAGES_ENABLED=true`.
 4. Rodar a API com `--launch-profile Production`.
 
-## 7. Problemas comuns
+## 7. Logs e diagnóstico
+
+- A API grava um log detalhado (JSON por linha) em `.data/logs/griffy-api-AAAAMMDD.log`, fora do Git.
+- Quando a tela mostra um erro com código `GCL-XXXXXXXX`, procure esse código no log para ver o detalhe completo:
+
+```powershell
+Select-String -Path .data\logs\*.log -Pattern "GCL-XXXXXXXX"
+```
+
+- O leitor de placar (Calendário) roda o OCR no navegador. Os arquivos do motor (cerca de 15 MB) são servidos pelo próprio admin em `/ocr/`, e a primeira leitura demora alguns segundos.
+
+## 8. Problemas comuns
 
 - **`ERR_PNPM_UNSUPPORTED_ENGINE`**: Node errado ativo. Ver DP-T02 no roadmap.
 - **`ERR_PNPM_NO_MATURE_MATCHING_VERSION`**: a versão pedida foi publicada há menos de 24 h (`minimumReleaseAge`). Use a anterior ou espere.

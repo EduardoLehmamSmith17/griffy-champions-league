@@ -1,12 +1,30 @@
+import { lazy, Suspense, type ComponentType } from 'react';
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
 import { AppShell, EmptyState, PageHeader } from '@griffy/ui';
+import { Loading, PublicationFailedBanner } from './components';
 import { adminPages, type AdminPage } from './navigation';
-import { CatalogPage } from './pages/catalog';
-import { DrawPage } from './pages/draw';
 import { DashboardPage, SectionPage, SettingsPage } from './pages/general';
-import { ParticipantsPage } from './pages/participants';
-import { SeasonsPage } from './pages/seasons';
-import { PublicationFailedBanner } from './components';
+
+type PageProps = { page: AdminPage };
+
+// Heavy pages are loaded on demand (code splitting keeps every chunk small).
+const CatalogPage = lazy(() => import('./pages/catalog').then((m) => ({ default: m.CatalogPage })));
+const ParticipantsPage = lazy(() =>
+  import('./pages/participants').then((m) => ({ default: m.ParticipantsPage })),
+);
+const SeasonsPage = lazy(() => import('./pages/seasons').then((m) => ({ default: m.SeasonsPage })));
+const DrawPage = lazy(() => import('./pages/draw').then((m) => ({ default: m.DrawPage })));
+const CalendarPage = lazy(() => import('./pages/calendar').then((m) => ({ default: m.CalendarPage })));
+
+const pages: Record<string, ComponentType<PageProps>> = {
+  '/': DashboardPage,
+  '/configuracoes': SettingsPage,
+  '/participantes': ParticipantsPage,
+  '/versoes-clubes': CatalogPage,
+  '/campeonatos': SeasonsPage,
+  '/sorteio': DrawPage,
+  '/calendario': CalendarPage,
+};
 
 function RootLayout() {
   return (
@@ -27,7 +45,9 @@ function RootLayout() {
       footer="Somente nesta máquina · API em 127.0.0.1"
     >
       <PublicationFailedBanner />
-      <Outlet />
+      <Suspense fallback={<Loading what="página" />}>
+        <Outlet />
+      </Suspense>
     </AppShell>
   );
 }
@@ -42,13 +62,8 @@ function NotFound() {
 }
 
 function pageComponent(page: AdminPage) {
-  if (page.to === '/') return () => <DashboardPage page={page} />;
-  if (page.to === '/configuracoes') return () => <SettingsPage page={page} />;
-  if (page.to === '/participantes') return () => <ParticipantsPage page={page} />;
-  if (page.to === '/versoes-clubes') return () => <CatalogPage page={page} />;
-  if (page.to === '/campeonatos') return () => <SeasonsPage page={page} />;
-  if (page.to === '/sorteio') return () => <DrawPage page={page} />;
-  return () => <SectionPage page={page} />;
+  const Page = pages[page.to] ?? SectionPage;
+  return () => <Page page={page} />;
 }
 
 const rootRoute = createRootRoute({ component: RootLayout, notFoundComponent: NotFound });

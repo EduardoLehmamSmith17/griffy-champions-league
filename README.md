@@ -2,12 +2,54 @@
 
 Hub de campeonatos de EA SPORTS FC entre amigos: gestão, sorteios verificáveis, estatísticas, rivalidades, Hall da Fama e artes.
 
-- Administração somente local (API ASP.NET Core .NET 11 em 127.0.0.1 + admin React).
-- Banco oficial PostgreSQL no Neon; site público estático no Cloudflare Pages lendo JSONs publicados no R2.
+- **Administração só local:** API ASP.NET Core .NET 11 em `127.0.0.1` + admin React. Exige token local, valida o Host e só aceita CORS do próprio admin.
+- **Site público estático:** Cloudflare Pages, lendo os JSONs publicados (pasta local em desenvolvimento, R2 em produção).
+- **Banco:** PostgreSQL (Docker em desenvolvimento, Neon em produção).
+
+## Funcionalidades até agora
+
+| Área | O que já existe |
+|---|---|
+| Catálogo | Versões do jogo, plataformas e grupos de crossplay (FC 27: PS5 + Xbox Series X\|S + PC), clubes com estrelas por versão, importação de CSV com prévia, upload seguro de escudos |
+| Participantes | Cadastro com dados privados, identidades de plataforma publicadas só com consentimento, foto |
+| Campeonatos | Divisões, regras do motor (pontuação, desempates, WO), inscrições por plataforma, exceções de plataforma com motivo público, validação de viabilidade, congelamento com hash, modelos e clonagem |
+| Motor | Classificação com desempates (mini-tabela), turno/returno com BYE, grupos por plataforma, mata-mata com BYE, final única e 3º lugar, pool de clubes por estrelas |
+| Sorteio | Commit-reveal verificável (`griffy-draw/1`), modo apresentação em tela cheia, modo teste, verificador público no navegador |
+| Site público | Início, Campeonato atual, Jogadores e Transparência |
+| Ferramentas | Leitor de placar por foto (beta, OCR local) |
+
+## Começando
+
+Veja [docs/setup-local.md](docs/setup-local.md). Resumo:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\setup-local.ps1
+docker compose up -d --wait
+pnpm install
+dotnet run --project src/Griffy.Api --launch-profile Development
+pnpm dev
+```
+
+- Admin: http://localhost:5173
+- Site: http://localhost:5174
+
+## Qualidade
+
+```powershell
+dotnet build GriffyChampionsLeague.slnx
+dotnet test --solution GriffyChampionsLeague.slnx
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm test:e2e
+```
+
+O CI roda tudo isso, além de auditoria de dependências e gitleaks. A branch `main` só aceita PR com CI verde.
 
 ## Documentação
 
-- [PRD](docs/PRD.md) — fonte da verdade do produto
+- [PRD](docs/PRD.md): fonte da verdade do produto
 - [Arquitetura](docs/architecture.md) e [ADRs](docs/adr/README.md)
 - [Modelo de domínio](docs/domain-model.md)
 - [Roadmap e decisões pendentes](docs/roadmap.md)
@@ -16,11 +58,16 @@ Hub de campeonatos de EA SPORTS FC entre amigos: gestão, sorteios verificáveis
 ## Estrutura
 
 ```
-apps/admin        Admin local (React + Vite)
-apps/public       Site público (React + Vite, Cloudflare Pages)
-apps/e2e          Testes E2E (Playwright)
-packages/ui       Design system Griffy
-packages/contracts  Contratos dos JSONs públicos
-src/              Solução .NET (Domain, Application, Infrastructure, Api)
-tests/            Testes .NET (xUnit v3, Testcontainers)
+apps/admin          Admin local (React + Vite)
+apps/public         Site público (React + Vite, Cloudflare Pages)
+apps/e2e            Testes E2E (Playwright)
+packages/ui         Design system Griffy (componentes compartilhados)
+packages/contracts  Contratos dos JSONs públicos, mensagens, formatação, verificador do sorteio, vetores de teste
+tools/              Script de setup local e plugins Vite compartilhados
+src/                Solução .NET (Domain com o motor puro, Application, Infrastructure, Api)
+tests/              Testes .NET (xUnit v3, Testcontainers)
 ```
+
+## Segurança
+
+Nenhum segredo vai para o repositório: os segredos ficam em user-secrets e `.env` local, e os dados e logs locais em `.data/`, ambos no `.gitignore`. Regras completas no PRD §16 e em [docs/architecture.md](docs/architecture.md).

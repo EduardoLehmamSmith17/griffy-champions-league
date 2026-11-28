@@ -1,6 +1,6 @@
 # ADR-003 — Sorteio verificável por commit-reveal com algoritmo portável
 
-- **Status:** Proposto (confirmar no PROMPT 04)
+- **Status:** Aceito (implementado no PROMPT 04, 28/11/2026)
 - **Data:** 27/11/2026
 - **Decisões relacionadas:** D6, D7
 
@@ -34,3 +34,12 @@ O verificador roda no navegador (TypeScript) e o sorteio oficial roda na API (C#
 
 - Qualquer pessoa reproduz o sorteio no navegador com os dados públicos.
 - Limitação conhecida do commit-reveal: o organizador poderia gerar várias sementes e escolher uma antes de publicar o compromisso. Mitigação: o compromisso publicado é registrado com data e é único por sorteio; novo compromisso para o mesmo sorteio fica visível no histórico público. Um beacon externo eliminaria o risco (pendência DP-T05 no roadmap).
+
+## Implementação (PROMPT 04)
+
+- C#: `Griffy.Domain/Draw/GriffyDraw.cs`. TS: `packages/contracts/src/draw.ts` (Web Crypto). Vetores: `packages/contracts/test-vectors/draw/*.json`, usados pelo xUnit e pelo Vitest.
+- O JSON canônico das entradas é publicado como texto. O verificador calcula o hash desse texto exato, então não precisa canonicalizar de novo.
+- O resultado é guardado como `text` e não como `jsonb`: o `jsonb` reordena as chaves, o que quebraria a comparação byte a byte do verificador.
+- Pools sem tamanhos de grupo (formatos sem fase de grupos) só sorteiam clubes.
+- Sem beacon externo (DP-T05). O que mitiga: histórico público de compromissos e cancelamento com motivo público.
+- Sorteio sem potes nem cabeças de chave por enquanto (DP-20).
