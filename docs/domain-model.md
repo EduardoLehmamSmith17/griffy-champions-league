@@ -125,6 +125,14 @@ Pessoa que joga. Não é usuário do sistema (PRD §15: manter possível víncul
 
 ## 4. Competições
 
+> **Como ficou no PROMPT 03 (28/11/2026)**. A implementação simplificou o desenho original abaixo:
+> - `Season` guarda `Rules` (ScoringRules, jsonb) e as `Divisions`. Cada divisão tem seu `DivisionConfig` em jsonb: formato, ida/volta, política da 1ª fase, tamanho do grupo, classificados, `KnockoutConfig` (ida/volta, final única, 3º lugar), política do mata-mata, alocação de clubes, estrelas mínimas, clube único e prazo por rodada.
+> - `Registration` (participante, plataforma da edição, clube manual) e `PlatformMerge` (plataformas e motivo público, DP-02) são tabelas próprias de cada divisão.
+> - As fases (`CompetitionStage`) são derivadas do formato. O congelamento grava `FrozenConfig` (snapshot JSON) e `FrozenConfigHash` (SHA-256), que substituem `RuleSetVersion`.
+> - `CompetitionTemplate` guarda regras e divisões, nunca inscritos.
+> - `Competition` (marca) ainda não existe: o nome do campeonato é texto da Season.
+> - Os cálculos ficam em `Griffy.Domain/Competition/Engine`: `StandingsCalculator`, `RoundRobin`, `GroupPlanner`, `Knockout`, `TieOutcome`, `Campaign` e `ClubPoolBuilder`.
+
 ### Competition
 Marca de competição recorrente (ex.: "Griffy Champions League", futura "Copa Griffy").
 

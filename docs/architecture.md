@@ -245,7 +245,7 @@ Eventos ──▶ EffectiveResult (por partida) ──▶ Motor (puro)
 |---|---|
 | `manifest.json` | Versão de cada arquivo, data da última publicação, campeonato atual |
 | `dashboard.json` | Último campeão, resumo do campeonato ativo, destaques, avisos |
-| `competitions/index.json` | Lista de campeonatos e temporadas |
+| `seasons.json` (implementado no PROMPT 03) | Campeonatos que não são rascunho nem demonstração: regras, divisões, exceções de plataforma com motivo público, inscritos e hash das regras congeladas. O manifesto aponta o campeonato atual |
 | `competitions/{slug}/overview.json` | Configuração pública, divisões, regras congeladas |
 | `competitions/{slug}/standings.json` | Classificações por divisão/grupo |
 | `competitions/{slug}/matches.json` | Partidas, rodadas, estados, placares oficiais |

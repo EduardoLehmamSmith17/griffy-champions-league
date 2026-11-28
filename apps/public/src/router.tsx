@@ -1,7 +1,8 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
 import { AppShell, EmptyState, PageHeader } from '@griffy/ui';
-import { publicPages } from './navigation';
+import { publicPages, type PublicPage } from './navigation';
 import { HomePage, PlayersPage, SectionPage } from './pages';
+import { CurrentSeasonPage } from './season-page';
 
 function RootLayout() {
   return (
@@ -35,18 +36,20 @@ function NotFound() {
   );
 }
 
+function pageComponent(page: PublicPage) {
+  if (page.to === '/') return () => <HomePage page={page} />;
+  if (page.to === '/campeonato') return () => <CurrentSeasonPage page={page} />;
+  if (page.to === '/jogadores') return () => <PlayersPage page={page} />;
+  return () => <SectionPage page={page} />;
+}
+
 const rootRoute = createRootRoute({ component: RootLayout, notFoundComponent: NotFound });
 
 const routes = publicPages.map((page) =>
   createRoute({
     getParentRoute: () => rootRoute,
     path: page.to,
-    component:
-      page.to === '/'
-        ? () => <HomePage page={page} />
-        : page.to === '/jogadores'
-          ? () => <PlayersPage page={page} />
-          : () => <SectionPage page={page} />,
+    component: pageComponent(page),
   }),
 );
 

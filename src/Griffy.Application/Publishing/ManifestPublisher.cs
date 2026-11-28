@@ -16,18 +16,23 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
     {
         var now = timeProvider.GetUtcNow();
         var files = new Dictionary<string, PublicFileRef>();
+        Guid? currentSeason = null;
 
         if (db is not null)
         {
             var participants = await BuildParticipantsAsync(db, now, cancellationToken);
             files["participants"] = await PutJsonAsync(PublicParticipants.Key, participants, cancellationToken);
+
+            var (seasons, current) = await PublicSeasonsBuilder.BuildAsync(db, now, cancellationToken);
+            files["seasons"] = await PutJsonAsync(PublicSeasons.Key, seasons, cancellationToken);
+            currentSeason = current;
         }
 
         var manifest = new PublicManifest(
             PublicManifest.CurrentSchemaVersion,
             now,
             new PublicLeague(LeagueName),
-            CurrentSeason: null,
+            CurrentSeason: currentSeason?.ToString(),
             Files: files);
 
         await storage.PutAsync(PublicManifest.Key, PublicJson.Serialize(manifest), PublicJson.ContentType, "no-cache", cancellationToken);

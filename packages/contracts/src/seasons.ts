@@ -1,0 +1,120 @@
+import { z } from 'zod';
+
+/**
+ * Public championships (seasons.json). Mirror of Griffy.Application.Publishing.PublicSeasons (C#),
+ * checked against fixtures/seasons.example.json. Drafts and demo seasons are never published.
+ */
+export const SEASONS_SCHEMA_VERSION = 1;
+
+export const tieBreakerSchema = z.enum([
+  'Points',
+  'GoalDifference',
+  'GoalsFor',
+  'HeadToHead',
+  'Wins',
+  'PlayoffMatch',
+]);
+export const seasonStatusSchema = z.enum(['Registration', 'Draw', 'InProgress', 'Finished', 'Archived']);
+export const formatSchema = z.enum(['League', 'Groups', 'Knockout', 'GroupsThenKnockout']);
+export const platformPolicySchema = z.enum(['SamePlatform', 'CompatiblePlatforms', 'Free']);
+export const clubAllocationSchema = z.enum(['DrawFromStarPool', 'AutomaticByStars', 'Manual']);
+
+export const publicSeasonSchema = z.strictObject({
+  id: z.uuid(),
+  name: z.string().min(1).max(80),
+  edition: z.string().min(1).max(40),
+  gameVersion: z.string().min(1).max(80),
+  status: seasonStatusSchema,
+  frozenAt: z.iso.datetime({ offset: true }).nullable(),
+  rulesHash: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .nullable(),
+  rules: z.strictObject({
+    pointsWin: z.number().int(),
+    pointsDraw: z.number().int(),
+    pointsLoss: z.number().int(),
+    tieBreakers: z.array(tieBreakerSchema),
+    walkoverWinnerGoals: z.number().int(),
+    walkoverLoserGoals: z.number().int(),
+  }),
+  divisions: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      name: z.string().min(1).max(40),
+      format: formatSchema,
+      homeAndAway: z.boolean(),
+      firstStagePolicy: platformPolicySchema,
+      targetGroupSize: z.number().int(),
+      qualifiersPerGroup: z.number().int(),
+      twoLeggedKnockout: z.boolean(),
+      singleLegFinal: z.boolean(),
+      thirdPlaceMatch: z.boolean(),
+      clubAllocation: clubAllocationSchema,
+      platformMerges: z.array(
+        z.strictObject({
+          platforms: z.array(z.string().min(1).max(20)),
+          publicReason: z.string().min(1).max(500),
+        }),
+      ),
+      entrants: z.array(
+        z.strictObject({
+          participantId: z.uuid(),
+          displayName: z.string().min(1).max(40),
+          platform: z.string().min(1).max(20),
+          club: z.string().min(1).max(80).nullable(),
+          clubDefinedByOrganizer: z.boolean(),
+        }),
+      ),
+    }),
+  ),
+});
+
+export const publicSeasonsSchema = z.strictObject({
+  schemaVersion: z.literal(SEASONS_SCHEMA_VERSION),
+  generatedAt: z.iso.datetime({ offset: true }),
+  seasons: z.array(publicSeasonSchema),
+});
+
+export type PublicSeason = z.infer<typeof publicSeasonSchema>;
+export type PublicSeasons = z.infer<typeof publicSeasonsSchema>;
+
+export function parseSeasons(data: unknown): PublicSeasons {
+  return publicSeasonsSchema.parse(data);
+}
+
+export const tieBreakerLabels: Record<z.infer<typeof tieBreakerSchema>, string> = {
+  Points: 'Pontos',
+  GoalDifference: 'Saldo de gols',
+  GoalsFor: 'Gols marcados',
+  HeadToHead: 'Confronto direto',
+  Wins: 'Vitórias',
+  PlayoffMatch: 'Partida de desempate',
+};
+
+export const seasonStatusLabels: Record<z.infer<typeof seasonStatusSchema>, string> = {
+  Registration: 'Inscrições abertas',
+  Draw: 'Aguardando sorteio',
+  InProgress: 'Em andamento',
+  Finished: 'Encerrado',
+  Archived: 'Arquivado',
+};
+
+export const formatLabels: Record<z.infer<typeof formatSchema>, string> = {
+  League: 'Pontos corridos',
+  Groups: 'Fase de grupos',
+  Knockout: 'Mata-mata',
+  GroupsThenKnockout: 'Grupos + mata-mata',
+};
+
+export const platformPolicyLabels: Record<z.infer<typeof platformPolicySchema>, string> = {
+  SamePlatform: 'Somente mesma plataforma',
+  CompatiblePlatforms: 'Plataformas compatíveis (crossplay)',
+  Free: 'Livre',
+};
+
+export const clubAllocationLabels: Record<z.infer<typeof clubAllocationSchema>, string> = {
+  DrawFromStarPool: 'Sorteio por estrelas',
+  AutomaticByStars: 'Automático por estrelas',
+  Manual: 'Definido pela organização',
+};

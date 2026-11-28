@@ -4,6 +4,7 @@ import { adminPages, type AdminPage } from './navigation';
 import { CatalogPage } from './pages/catalog';
 import { DashboardPage, SectionPage, SettingsPage } from './pages/general';
 import { ParticipantsPage } from './pages/participants';
+import { SeasonsPage } from './pages/seasons';
 import { PublicationFailedBanner } from './components';
 
 function RootLayout() {
@@ -44,6 +45,7 @@ function pageComponent(page: AdminPage) {
   if (page.to === '/configuracoes') return () => <SettingsPage page={page} />;
   if (page.to === '/participantes') return () => <ParticipantsPage page={page} />;
   if (page.to === '/versoes-clubes') return () => <CatalogPage page={page} />;
+  if (page.to === '/campeonatos') return () => <SeasonsPage page={page} />;
   return () => <SectionPage page={page} />;
 }
 

@@ -1,0 +1,1220 @@
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowDown, ArrowUp, Copy, Lock, Plus, Save, ShieldCheck, Trash2 } from 'lucide-react';
+import {
+  clubAllocationLabels,
+  formatLabels,
+  platformPolicyLabels,
+  tieBreakerLabels,
+} from '@griffy/contracts';
+import {
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  EmptyState,
+  Field,
+  PageHeader,
+  Select,
+  Tabs,
+  TextArea,
+  TextInput,
+} from '@griffy/ui';
+import { apiFetch, fieldError } from '../api';
+import { ErrorMessage, Loading, Panel } from '../components';
+import type { AdminPage } from '../navigation';
+import {
+  useClubs,
+  useGameVersions,
+  useParticipants,
+  usePlatforms,
+  useSeasons,
+  useTemplates,
+} from '../queries';
+import {
+  formatStars,
+  seasonStatusLabels,
+  starOptions,
+  type ClubAllocationMode,
+  type CompetitionFormat,
+  type Division,
+  type DivisionConfig,
+  type PlatformMerge,
+  type PlatformPolicy,
+  type Registration,
+  type ScoringRules,
+  type Season,
+  type SeasonPreview,
+  type TieBreaker,
+} from '../types';
+
+const allTieBreakers: TieBreaker[] = [
+  'Points',
+  'GoalDifference',
+  'GoalsFor',
+  'HeadToHead',
+  'Wins',
+  'PlayoffMatch',
+];
+const seasonKey = (id: string) => ['season', id] as const;
+const previewKey = (id: string) => ['season-preview', id] as const;
+
+export function SeasonsPage({ page }: { page: AdminPage }) {
+  const seasons = useSeasons();
+  const [selected, setSelected] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Administração"
+        title={page.label}
+        description={page.description}
+        actions={
+          <Button
+            onClick={() => {
+              setCreating(true);
+              setSelected(null);
+            }}
+          >
+            <Plus aria-hidden="true" className="size-4" /> Novo campeonato
+          </Button>
+        }
+      />
+      {creating ? (
+        <div className="mb-6">
+          <NewSeason
+            onClose={() => setCreating(false)}
+            onCreated={(id) => {
+              setCreating(false);
+              setSelected(id);
+            }}
+          />
+        </div>
+      ) : null}
+      {seasons.isPending ? <Loading what="campeonatos" /> : null}
+      {seasons.isError ? <ErrorMessage error={seasons.error} /> : null}
+      {seasons.data && seasons.data.length === 0 && !creating ? (
+        <EmptyState
+          icon={page.icon}
+          title={page.emptyTitle}
+          description="Crie o primeiro campeonato do zero ou a partir de um modelo."
+        />
+      ) : null}
+      {seasons.data && seasons.data.length > 0 ? (
+        <div className="mb-6 flex flex-wrap gap-2" role="list" aria-label="Campeonatos">
+          {seasons.data.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              role="listitem"
+              onClick={() => {
+                setSelected(s.id);
+                setCreating(false);
+              }}
+              className={`rounded-lg border px-4 py-2 text-left text-sm transition-colors ${
+                selected === s.id
+                  ? 'border-gold-500 bg-charcoal-800'
+                  : 'border-charcoal-700 bg-charcoal-850 hover:border-charcoal-600'
+              }`}
+            >
+              <span className="block font-semibold">
+                {s.name} · {s.edition}
+              </span>
+              <span className="block text-xs text-charcoal-400">
+                {s.gameVersionName} · {seasonStatusLabels[s.status]} · {s.registrations} inscritos
+                {s.isDemo ? ' · demonstração' : ''}
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {selected ? <SeasonEditor key={selected} id={selected} /> : null}
+    </>
+  );
+}
+
+function NewSeason({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+  const queryClient = useQueryClient();
+  const versions = useGameVersions();
+  const templates = useTemplates();
+  const [name, setName] = useState('Griffy Champions League');
+  const [edition, setEdition] = useState('');
+  const [versionId, setVersionId] = useState('');
+  const [templateId, setTemplateId] = useState('');
+  const selectedVersion = versionId || versions.data?.[0]?.id || '';
+
+  const create = useMutation({
+    mutationFn: () =>
+      templateId
+        ? apiFetch<Season>('/api/competition-templates/create-season', {
+            method: 'POST',
+            json: { templateId, name, edition, gameVersionId: selectedVersion },
+          })
+        : apiFetch<Season>('/api/seasons', {
+            method: 'POST',
+            json: { name, edition, gameVersionId: selectedVersion, isDemo: false },
+          }),
+    onSuccess: async (season) => {
+      await queryClient.invalidateQueries({ queryKey: ['seasons'] });
+      onCreated(season.id);
+    },
+  });
+
+  return (
+    <Panel title="Novo campeonato" onClose={onClose}>
+      <form
+        className="grid gap-4 md:grid-cols-2"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate();
+        }}
+      >
+        <Field label="Nome" htmlFor="ns-name" error={fieldError(create.error, 'name')}>
+          <TextInput id="ns-name" value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field
+          label="Edição"
+          htmlFor="ns-edition"
+          hint="Ex.: Temporada 1"
+          error={fieldError(create.error, 'edition')}
+        >
+          <TextInput id="ns-edition" value={edition} onChange={(e) => setEdition(e.target.value)} />
+        </Field>
+        <Field label="Versão do jogo" htmlFor="ns-version" error={fieldError(create.error, 'gameVersionId')}>
+          <Select id="ns-version" value={selectedVersion} onChange={(e) => setVersionId(e.target.value)}>
+            {versions.data?.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          label="Começar de"
+          htmlFor="ns-template"
+          hint="Modelos trazem regras e divisões, nunca resultados."
+        >
+          <Select id="ns-template" value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
+            <option value="">Padrão da 1ª edição (grupos + mata-mata)</option>
+            {templates.data?.map((t) => (
+              <option key={t.id} value={t.id}>
+                Modelo: {t.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <div className="md:col-span-2">
+          <ErrorMessage error={create.error} />
+        </div>
+        <div className="md:col-span-2">
+          <Button type="submit" disabled={create.isPending}>
+            Criar rascunho
+          </Button>
+        </div>
+      </form>
+    </Panel>
+  );
+}
+
+type EditorTab = 'config' | 'registrations' | 'validation' | 'templates';
+
+function SeasonEditor({ id }: { id: string }) {
+  const season = useQuery({ queryKey: seasonKey(id), queryFn: () => apiFetch<Season>(`/api/seasons/${id}`) });
+  const [tab, setTab] = useState<EditorTab>('config');
+
+  if (season.isPending) return <Loading what="campeonato" />;
+  if (season.isError) return <ErrorMessage error={season.error} />;
+
+  const s = season.data;
+  const editable = s.status === 'Draft' || s.status === 'Registration';
+
+  return (
+    <Card className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl font-semibold">
+            {s.name} · {s.edition}
+          </h2>
+          <p className="text-sm text-charcoal-300">{seasonStatusLabels[s.status]}</p>
+        </div>
+        {s.frozenConfigHash ? (
+          <Badge className="gap-1">
+            <Lock aria-hidden="true" className="size-3" /> Regras congeladas ·{' '}
+            {s.frozenConfigHash.slice(0, 12)}
+          </Badge>
+        ) : null}
+      </div>
+      <Tabs
+        label="Seções do campeonato"
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'config', label: 'Configuração' },
+          { id: 'registrations', label: 'Inscrições' },
+          { id: 'validation', label: 'Validação e status' },
+          { id: 'templates', label: 'Modelos e clonagem' },
+        ]}
+      />
+      {!editable ? (
+        <p className="mb-2 rounded-lg border border-gold-700/60 bg-charcoal-900 px-3 py-2 text-sm text-gold-300">
+          Campeonato congelado: regras, divisões e inscrições não podem mais ser alteradas.
+        </p>
+      ) : null}
+      {tab === 'config' ? <ConfigTab season={s} editable={editable} /> : null}
+      {tab === 'registrations' ? <RegistrationsTab season={s} editable={editable} /> : null}
+      {tab === 'validation' ? <ValidationTab season={s} editable={editable} /> : null}
+      {tab === 'templates' ? <TemplatesTab season={s} /> : null}
+    </Card>
+  );
+}
+
+function useSeasonMutation<T>(season: Season, fn: (input: T) => Promise<Season>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(seasonKey(season.id), updated);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['seasons'] }),
+        queryClient.invalidateQueries({ queryKey: previewKey(season.id) }),
+      ]);
+    },
+  });
+}
+
+// ---------------------------------------------------------------- Configuration
+
+function ConfigTab({ season, editable }: { season: Season; editable: boolean }) {
+  const versions = useGameVersions();
+  const [form, setForm] = useState({
+    name: season.name,
+    edition: season.edition,
+    gameVersionId: season.gameVersionId,
+    description: season.description ?? '',
+    startDate: season.startDate ?? '',
+    endDate: season.endDate ?? '',
+    isDemo: season.isDemo,
+  });
+  const [rules, setRules] = useState<ScoringRules>(season.rules);
+  const [divisions, setDivisions] = useState<{ id: string | null; name: string; config: DivisionConfig }[]>(
+    season.divisions.map((d) => ({ id: d.id, name: d.name, config: d.config })),
+  );
+
+  const save = useSeasonMutation(season, () =>
+    apiFetch<Season>(`/api/seasons/${season.id}`, {
+      method: 'PUT',
+      json: {
+        ...form,
+        description: form.description || null,
+        startDate: form.startDate || null,
+        endDate: form.endDate || null,
+        rules,
+        divisions,
+      },
+    }),
+  );
+
+  const moveTieBreaker = (index: number, delta: number) =>
+    setRules((r) => {
+      const list = [...r.tieBreakers];
+      const target = index + delta;
+      if (target < 1 || target >= list.length) return r;
+      [list[index], list[target]] = [list[target] as TieBreaker, list[index] as TieBreaker];
+      return { ...r, tieBreakers: list };
+    });
+
+  const unused = allTieBreakers.filter((t) => !rules.tieBreakers.includes(t));
+
+  return (
+    <form
+      className="flex flex-col gap-6"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate(undefined);
+      }}
+    >
+      <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-3">
+        <Field label="Nome" htmlFor="s-name" error={fieldError(save.error, 'name')}>
+          <TextInput
+            id="s-name"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+          />
+        </Field>
+        <Field label="Edição" htmlFor="s-edition" error={fieldError(save.error, 'edition')}>
+          <TextInput
+            id="s-edition"
+            value={form.edition}
+            onChange={(e) => setForm({ ...form, edition: e.target.value })}
+          />
+        </Field>
+        <Field label="Versão do jogo" htmlFor="s-version" error={fieldError(save.error, 'gameVersionId')}>
+          <Select
+            id="s-version"
+            value={form.gameVersionId}
+            onChange={(e) => setForm({ ...form, gameVersionId: e.target.value })}
+          >
+            {versions.data?.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Início" htmlFor="s-start">
+          <TextInput
+            id="s-start"
+            type="date"
+            value={form.startDate}
+            onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+          />
+        </Field>
+        <Field label="Fim" htmlFor="s-end" error={fieldError(save.error, 'endDate')}>
+          <TextInput
+            id="s-end"
+            type="date"
+            value={form.endDate}
+            onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+          />
+        </Field>
+        <div className="flex items-end pb-2">
+          <Checkbox
+            id="s-demo"
+            label="Campeonato de demonstração (nunca publicado)"
+            checked={form.isDemo}
+            onChange={(e) => setForm({ ...form, isDemo: e.target.checked })}
+          />
+        </div>
+        <Field label="Descrição" htmlFor="s-desc" className="md:col-span-3">
+          <TextArea
+            id="s-desc"
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+          />
+        </Field>
+      </fieldset>
+
+      <fieldset
+        disabled={!editable}
+        className="grid gap-4 rounded-lg border border-charcoal-700 p-4 lg:grid-cols-2"
+      >
+        <legend className="px-1 font-display font-semibold">Regras do motor (D5)</legend>
+        <div className="grid grid-cols-3 gap-3">
+          {(
+            [
+              ['pointsWin', 'Vitória'],
+              ['pointsDraw', 'Empate'],
+              ['pointsLoss', 'Derrota'],
+            ] as const
+          ).map(([key, label]) => (
+            <Field key={key} label={label} htmlFor={`r-${key}`} error={fieldError(save.error, key)}>
+              <TextInput
+                id={`r-${key}`}
+                inputMode="numeric"
+                value={rules[key]}
+                onChange={(e) => setRules({ ...rules, [key]: Number(e.target.value) || 0 })}
+              />
+            </Field>
+          ))}
+          <Field label="WO vencedor" htmlFor="r-wo-w" error={fieldError(save.error, 'walkover')}>
+            <TextInput
+              id="r-wo-w"
+              inputMode="numeric"
+              value={rules.walkoverWinnerGoals}
+              onChange={(e) => setRules({ ...rules, walkoverWinnerGoals: Number(e.target.value) || 0 })}
+            />
+          </Field>
+          <Field label="WO perdedor" htmlFor="r-wo-l">
+            <TextInput
+              id="r-wo-l"
+              inputMode="numeric"
+              value={rules.walkoverLoserGoals}
+              onChange={(e) => setRules({ ...rules, walkoverLoserGoals: Number(e.target.value) || 0 })}
+            />
+          </Field>
+        </div>
+        <div>
+          <p className="mb-2 text-sm font-medium">Critérios de desempate (nesta ordem)</p>
+          <ol className="flex flex-col gap-1">
+            {rules.tieBreakers.map((criterion, index) => (
+              <li
+                key={criterion}
+                className="flex items-center justify-between rounded-lg bg-charcoal-900 px-3 py-1.5 text-sm"
+              >
+                <span>
+                  {index + 1}. {tieBreakerLabels[criterion]}
+                </span>
+                {index > 0 ? (
+                  <span className="flex gap-1">
+                    <Button
+                      variant="ghost"
+                      className="px-1.5"
+                      aria-label={`Subir ${tieBreakerLabels[criterion]}`}
+                      onClick={() => moveTieBreaker(index, -1)}
+                    >
+                      <ArrowUp aria-hidden="true" className="size-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className="px-1.5"
+                      aria-label={`Descer ${tieBreakerLabels[criterion]}`}
+                      onClick={() => moveTieBreaker(index, 1)}
+                    >
+                      <ArrowDown aria-hidden="true" className="size-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className="px-1.5"
+                      aria-label={`Remover ${tieBreakerLabels[criterion]}`}
+                      onClick={() =>
+                        setRules({ ...rules, tieBreakers: rules.tieBreakers.filter((t) => t !== criterion) })
+                      }
+                    >
+                      <Trash2 aria-hidden="true" className="size-4" />
+                    </Button>
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+          {unused.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-1">
+              {unused.map((criterion) => (
+                <Button
+                  key={criterion}
+                  variant="outline"
+                  className="px-2 py-1 text-xs"
+                  onClick={() => setRules({ ...rules, tieBreakers: [...rules.tieBreakers, criterion] })}
+                >
+                  + {tieBreakerLabels[criterion]}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+          {fieldError(save.error, 'tieBreakers') ? (
+            <p role="alert" className="mt-1 text-xs text-danger">
+              {fieldError(save.error, 'tieBreakers')}
+            </p>
+          ) : null}
+          <p className="mt-2 text-xs text-charcoal-400">
+            Confronto direto com 3+ empatados usa mini-tabela só entre eles (DP-06). Partida de desempate só
+            pode ser o último critério.
+          </p>
+        </div>
+      </fieldset>
+
+      {divisions.map((division, index) => (
+        <DivisionForm
+          key={division.id ?? `new-${index}`}
+          index={index}
+          editable={editable}
+          division={division}
+          error={save.error}
+          canRemove={divisions.length > 1}
+          onChange={(change) =>
+            setDivisions((list) => list.map((d, i) => (i === index ? { ...d, ...change } : d)))
+          }
+          onRemove={() => setDivisions((list) => list.filter((_, i) => i !== index))}
+        />
+      ))}
+
+      <ErrorMessage error={save.error} />
+      {editable ? (
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={save.isPending}>
+            <Save aria-hidden="true" className="size-4" /> Salvar configuração
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() =>
+              setDivisions((list) => [
+                ...list,
+                {
+                  id: null,
+                  name: `Divisão ${list.length + 1}`,
+                  config: { ...(list[0]?.config as DivisionConfig) },
+                },
+              ])
+            }
+          >
+            <Plus aria-hidden="true" className="size-4" /> Adicionar divisão
+          </Button>
+        </div>
+      ) : null}
+    </form>
+  );
+}
+
+function DivisionForm({
+  index,
+  editable,
+  division,
+  error,
+  canRemove,
+  onChange,
+  onRemove,
+}: {
+  index: number;
+  editable: boolean;
+  division: { name: string; config: DivisionConfig };
+  error: unknown;
+  canRemove: boolean;
+  onChange: (change: { name?: string; config?: DivisionConfig }) => void;
+  onRemove: () => void;
+}) {
+  const c = division.config;
+  const set = (change: Partial<DivisionConfig>) => onChange({ config: { ...c, ...change } });
+  const prefix = `divisions[${index}]`;
+  const hasGroups = c.format === 'Groups' || c.format === 'GroupsThenKnockout';
+  const hasKnockout = c.format === 'Knockout' || c.format === 'GroupsThenKnockout';
+
+  return (
+    <fieldset
+      disabled={!editable}
+      className="grid gap-4 rounded-lg border border-charcoal-700 p-4 md:grid-cols-3"
+    >
+      <legend className="px-1 font-display font-semibold">Divisão {index + 1}</legend>
+      <Field label="Nome" htmlFor={`d${index}-name`} error={fieldError(error, `${prefix}.name`)}>
+        <TextInput
+          id={`d${index}-name`}
+          value={division.name}
+          onChange={(e) => onChange({ name: e.target.value })}
+        />
+      </Field>
+      <Field label="Formato" htmlFor={`d${index}-format`} error={fieldError(error, `${prefix}.format`)}>
+        <Select
+          id={`d${index}-format`}
+          value={c.format}
+          onChange={(e) => set({ format: e.target.value as CompetitionFormat })}
+        >
+          {Object.entries(formatLabels).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Política de plataforma da 1ª fase" htmlFor={`d${index}-policy`}>
+        <Select
+          id={`d${index}-policy`}
+          value={c.firstStagePolicy}
+          onChange={(e) => set({ firstStagePolicy: e.target.value as PlatformPolicy })}
+        >
+          {Object.entries(platformPolicyLabels).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {c.format !== 'Knockout' ? (
+        <Checkbox
+          id={`d${index}-hna`}
+          label="Ida e volta (turno e returno)"
+          checked={c.homeAndAway}
+          onChange={(e) => set({ homeAndAway: e.target.checked })}
+        />
+      ) : null}
+      {hasGroups ? (
+        <Field
+          label="Jogadores por grupo (alvo)"
+          htmlFor={`d${index}-size`}
+          error={fieldError(error, `${prefix}.targetGroupSize`)}
+        >
+          <TextInput
+            id={`d${index}-size`}
+            inputMode="numeric"
+            value={c.targetGroupSize}
+            onChange={(e) => set({ targetGroupSize: Number(e.target.value) || 0 })}
+          />
+        </Field>
+      ) : null}
+      {c.format === 'GroupsThenKnockout' ? (
+        <Field
+          label="Classificados por grupo"
+          htmlFor={`d${index}-qual`}
+          error={fieldError(error, `${prefix}.qualifiersPerGroup`)}
+        >
+          <TextInput
+            id={`d${index}-qual`}
+            inputMode="numeric"
+            value={c.qualifiersPerGroup}
+            onChange={(e) => set({ qualifiersPerGroup: Number(e.target.value) || 0 })}
+          />
+        </Field>
+      ) : null}
+      {hasKnockout ? (
+        <div className="flex flex-col gap-2 md:col-span-3">
+          <p className="text-sm font-medium">Mata-mata (DP-05, DP-17, DP-18)</p>
+          <div className="flex flex-wrap gap-4">
+            <Checkbox
+              id={`d${index}-ko2`}
+              label="Fases em ida e volta"
+              checked={c.knockout.twoLeggedRounds}
+              onChange={(e) => set({ knockout: { ...c.knockout, twoLeggedRounds: e.target.checked } })}
+            />
+            <Checkbox
+              id={`d${index}-kof`}
+              label="Final em jogo único"
+              checked={c.knockout.singleLegFinal}
+              onChange={(e) => set({ knockout: { ...c.knockout, singleLegFinal: e.target.checked } })}
+            />
+            <Checkbox
+              id={`d${index}-ko3`}
+              label="Disputa de 3º lugar"
+              checked={c.knockout.thirdPlaceMatch}
+              onChange={(e) => set({ knockout: { ...c.knockout, thirdPlaceMatch: e.target.checked } })}
+            />
+          </div>
+          <p className="text-xs text-charcoal-400">
+            Empate no agregado/final: prorrogação e pênaltis na partida decisiva. Número de classificados que
+            não fecha potência de 2: BYE para as melhores campanhas (aproveitamento).
+          </p>
+        </div>
+      ) : null}
+      <Field
+        label="Alocação de clubes"
+        htmlFor={`d${index}-clubs`}
+        error={fieldError(error, `${prefix}.clubAllocation`)}
+      >
+        <Select
+          id={`d${index}-clubs`}
+          value={c.clubAllocation}
+          onChange={(e) => set({ clubAllocation: e.target.value as ClubAllocationMode })}
+        >
+          {Object.entries(clubAllocationLabels).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Estrelas mínimas" htmlFor={`d${index}-stars`}>
+        <Select
+          id={`d${index}-stars`}
+          value={c.minimumStarsTenths}
+          onChange={(e) => set({ minimumStarsTenths: Number(e.target.value) })}
+        >
+          <option value={0}>Sem mínimo</option>
+          {starOptions.map((value) => (
+            <option key={value} value={value}>
+              {formatStars(value)} ★
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field
+        label="Prazo por rodada (dias)"
+        htmlFor={`d${index}-deadline`}
+        error={fieldError(error, `${prefix}.roundDeadlineDays`)}
+      >
+        <TextInput
+          id={`d${index}-deadline`}
+          inputMode="numeric"
+          value={c.roundDeadlineDays ?? ''}
+          onChange={(e) => set({ roundDeadlineDays: e.target.value ? Number(e.target.value) : null })}
+        />
+      </Field>
+      <Checkbox
+        id={`d${index}-unique`}
+        label="Clube não se repete na divisão"
+        checked={c.uniqueClubPerDivision}
+        onChange={(e) => set({ uniqueClubPerDivision: e.target.checked })}
+      />
+      {canRemove && editable ? (
+        <div className="md:col-span-3">
+          <Button variant="ghost" onClick={onRemove}>
+            <Trash2 aria-hidden="true" className="size-4" /> Remover divisão
+          </Button>
+        </div>
+      ) : null}
+    </fieldset>
+  );
+}
+
+// ---------------------------------------------------------------- Registrations
+
+function RegistrationsTab({ season, editable }: { season: Season; editable: boolean }) {
+  const [divisionId, setDivisionId] = useState(season.divisions[0]?.id ?? '');
+  const division = season.divisions.find((d) => d.id === divisionId) ?? season.divisions[0];
+  if (!division) return null;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {season.divisions.length > 1 ? (
+        <Field label="Divisão" htmlFor="reg-division" className="max-w-xs">
+          <Select id="reg-division" value={division.id} onChange={(e) => setDivisionId(e.target.value)}>
+            {season.divisions.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : null}
+      <DivisionRegistrations key={division.id} season={season} division={division} editable={editable} />
+    </div>
+  );
+}
+
+function DivisionRegistrations({
+  season,
+  division,
+  editable,
+}: {
+  season: Season;
+  division: Division;
+  editable: boolean;
+}) {
+  const participants = useParticipants();
+  const platforms = usePlatforms();
+  const clubs = useClubs();
+  const takenElsewhere = new Set(
+    season.divisions
+      .filter((d) => d.id !== division.id)
+      .flatMap((d) => d.registrations.map((r) => r.participantId)),
+  );
+  const [rows, setRows] = useState<Record<string, Registration>>(
+    Object.fromEntries(division.registrations.map((r) => [r.participantId, r])),
+  );
+  const manual = division.config.clubAllocation === 'Manual';
+  const updateRow = (participantId: string, change: Partial<Registration>) =>
+    setRows((current) => {
+      const row = current[participantId];
+      return row ? { ...current, [participantId]: { ...row, ...change } } : current;
+    });
+
+  const save = useSeasonMutation(season, () =>
+    apiFetch<Season>(`/api/seasons/${season.id}/divisions/${division.id}/registrations`, {
+      method: 'PUT',
+      json: Object.values(rows),
+    }),
+  );
+
+  const clubOptions = useMemo(
+    () =>
+      (clubs.data ?? [])
+        .flatMap((club) =>
+          club.editions
+            .filter((e) => e.gameVersionId === season.gameVersionId && e.isActive)
+            .map((e) => ({
+              id: e.id,
+              label: `${club.name} (${formatStars(e.starsTenths)}★)`,
+              stars: e.starsTenths,
+            })),
+        )
+        .sort((a, b) => b.stars - a.stars || a.label.localeCompare(b.label, 'pt-BR')),
+    [clubs.data, season.gameVersionId],
+  );
+
+  if (participants.isPending || platforms.isPending) return <Loading what="participantes" />;
+  if (participants.isError) return <ErrorMessage error={participants.error} />;
+
+  const candidates = participants.data.filter(
+    (p) => (season.isDemo || !p.isDemo) && !takenElsewhere.has(p.id),
+  );
+  const activePlatforms = platforms.data?.filter((p) => p.isActive) ?? [];
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-charcoal-300">
+        {Object.keys(rows).length} inscritos. A plataforma da edição define quem enfrenta quem na 1ª fase
+        (D1).
+      </p>
+      {candidates.length === 0 ? (
+        <EmptyState title="Nenhum participante disponível" description="Cadastre participantes primeiro." />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs uppercase tracking-wider text-charcoal-400">
+              <tr>
+                <th className="px-3 py-2">Inscrito</th>
+                <th className="px-3 py-2">Participante</th>
+                <th className="px-3 py-2">Plataforma da edição</th>
+                {manual ? <th className="px-3 py-2">Clube (definido pela organização)</th> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {candidates.map((p) => {
+                const row = rows[p.id];
+                const defaultPlatform =
+                  p.platformIds.find((id) => activePlatforms.some((a) => a.id === id)) ??
+                  activePlatforms[0]?.id ??
+                  '';
+                return (
+                  <tr key={p.id} className="border-t border-charcoal-800">
+                    <td className="px-3 py-2">
+                      <input
+                        type="checkbox"
+                        aria-label={`Inscrever ${p.displayName}`}
+                        className="size-4 accent-[var(--color-gold-500)]"
+                        disabled={!editable}
+                        checked={!!row}
+                        onChange={(e) =>
+                          setRows((current) =>
+                            e.target.checked
+                              ? {
+                                  ...current,
+                                  [p.id]: {
+                                    participantId: p.id,
+                                    platformId: defaultPlatform,
+                                    clubEditionId: null,
+                                  },
+                                }
+                              : Object.fromEntries(Object.entries(current).filter(([key]) => key !== p.id)),
+                          )
+                        }
+                      />
+                    </td>
+                    <td className="px-3 py-2">{p.displayName}</td>
+                    <td className="px-3 py-2">
+                      <Select
+                        aria-label={`Plataforma de ${p.displayName}`}
+                        disabled={!editable || !row}
+                        value={row?.platformId ?? defaultPlatform}
+                        onChange={(e) => updateRow(p.id, { platformId: e.target.value })}
+                      >
+                        {activePlatforms.map((pl) => (
+                          <option key={pl.id} value={pl.id}>
+                            {pl.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </td>
+                    {manual ? (
+                      <td className="px-3 py-2">
+                        <Select
+                          aria-label={`Clube de ${p.displayName}`}
+                          disabled={!editable || !row}
+                          value={row?.clubEditionId ?? ''}
+                          onChange={(e) => updateRow(p.id, { clubEditionId: e.target.value || null })}
+                        >
+                          <option value="">— escolher —</option>
+                          {clubOptions.map((club) => (
+                            <option key={club.id} value={club.id}>
+                              {club.label}
+                            </option>
+                          ))}
+                        </Select>
+                      </td>
+                    ) : null}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <ErrorMessage error={save.error} />
+      {editable ? (
+        <div>
+          <Button onClick={() => save.mutate(undefined)} disabled={save.isPending}>
+            <Save aria-hidden="true" className="size-4" /> Salvar inscrições
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Validation and lifecycle
+
+function ValidationTab({ season, editable }: { season: Season; editable: boolean }) {
+  const preview = useQuery({
+    queryKey: previewKey(season.id),
+    queryFn: () => apiFetch<SeasonPreview>(`/api/seasons/${season.id}/preview`),
+  });
+  const action = (path: string) => () =>
+    apiFetch<Season>(`/api/seasons/${season.id}/${path}`, { method: 'POST' });
+  const open = useSeasonMutation(season, action('open-registration'));
+  const back = useSeasonMutation(season, action('back-to-draft'));
+  const freeze = useSeasonMutation(season, action('freeze'));
+  const [confirmFreeze, setConfirmFreeze] = useState(false);
+
+  return (
+    <div className="flex flex-col gap-6">
+      {preview.isPending ? <Loading what="validação" /> : null}
+      <ErrorMessage error={preview.error} />
+      {preview.data?.divisions.map((d) => (
+        <div key={d.divisionId} className="rounded-lg border border-charcoal-700 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display font-semibold">{d.name}</h3>
+            {d.issues.length === 0 ? (
+              <Badge className="border-success text-success">
+                <ShieldCheck aria-hidden="true" className="mr-1 size-3" /> Viável
+              </Badge>
+            ) : (
+              <Badge className="border-danger text-danger">{d.issues.length} pendência(s)</Badge>
+            )}
+          </div>
+          <div className="grid gap-3 text-sm md:grid-cols-4">
+            <Stat
+              label="Inscritos"
+              value={`${d.entrants}`}
+              detail={d.platforms.map((p) => `${p.platform}: ${p.entrants}`).join(' · ')}
+            />
+            <Stat
+              label="Grupos"
+              value={`${d.pools.reduce((n, p) => n + p.groupSizes.length, 0)}`}
+              detail={d.pools.map((p) => `${p.platforms.join(' + ')}: ${p.groupSizes.join('/')}`).join(' · ')}
+            />
+            <Stat label="Jogos da 1ª fase" value={`${d.groupStageMatches}`} />
+            <Stat
+              label="Mata-mata"
+              value={`${d.knockoutQualifiers} classificados`}
+              detail={`${d.knockoutMatches} jogos${d.byes > 0 ? ` · ${d.byes} BYE` : ''}`}
+            />
+            {d.clubPool ? (
+              <Stat
+                label="Pool de clubes"
+                value={`${d.clubPool.guaranteed + d.clubPool.cutoffSlots} clubes`}
+                detail={
+                  d.clubPool.cutoffStarsTenths
+                    ? `${d.clubPool.guaranteed} garantidos + ${d.clubPool.cutoffSlots} sorteados entre ${d.clubPool.cutoffBandSize} de ${formatStars(d.clubPool.cutoffStarsTenths)}★`
+                    : 'Faixas completas, sem corte'
+                }
+              />
+            ) : null}
+          </div>
+          {d.issues.length > 0 ? (
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-danger" aria-label="Pendências">
+              {d.issues.map((issue) => (
+                <li key={issue}>{issue}</li>
+              ))}
+            </ul>
+          ) : null}
+          <MergeEditor season={season} divisionId={d.divisionId} editable={editable} />
+        </div>
+      ))}
+
+      <div className="flex flex-col gap-3 rounded-lg border border-charcoal-700 p-4">
+        <h3 className="font-display font-semibold">Status</h3>
+        <ErrorMessage error={open.error ?? back.error ?? freeze.error} />
+        <div className="flex flex-wrap gap-2">
+          {season.status === 'Draft' ? (
+            <Button onClick={() => open.mutate(undefined)} disabled={open.isPending}>
+              Abrir inscrições (publica no site)
+            </Button>
+          ) : null}
+          {season.status === 'Registration' ? (
+            <>
+              <Button variant="outline" onClick={() => back.mutate(undefined)} disabled={back.isPending}>
+                Voltar ao rascunho
+              </Button>
+              {confirmFreeze ? (
+                <>
+                  <Button
+                    variant="danger"
+                    onClick={() => freeze.mutate(undefined)}
+                    disabled={freeze.isPending}
+                  >
+                    <Lock aria-hidden="true" className="size-4" /> Confirmar: fechar e congelar
+                  </Button>
+                  <Button variant="ghost" onClick={() => setConfirmFreeze(false)}>
+                    Cancelar
+                  </Button>
+                </>
+              ) : (
+                <Button onClick={() => setConfirmFreeze(true)} disabled={!preview.data?.canFreeze}>
+                  <Lock aria-hidden="true" className="size-4" /> Fechar inscrições e congelar regras
+                </Button>
+              )}
+            </>
+          ) : null}
+        </div>
+        <p className="text-xs text-charcoal-400">
+          Congelar publica as regras com um identificador de versão (hash). Depois disso, mudanças só por ação
+          auditada (PROMPT 09). O sorteio vem no PROMPT 04.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value, detail }: { label: string; value: string; detail?: string }) {
+  return (
+    <div className="rounded-lg bg-charcoal-900 p-3">
+      <p className="text-xs uppercase tracking-wider text-charcoal-400">{label}</p>
+      <p className="mt-1 font-display text-lg font-semibold">{value}</p>
+      {detail ? <p className="mt-1 text-xs text-charcoal-300">{detail}</p> : null}
+    </div>
+  );
+}
+
+function MergeEditor({
+  season,
+  divisionId,
+  editable,
+}: {
+  season: Season;
+  divisionId: string;
+  editable: boolean;
+}) {
+  const platforms = usePlatforms();
+  const versions = useGameVersions();
+  const division = season.divisions.find((d) => d.id === divisionId);
+  const [merges, setMerges] = useState<PlatformMerge[]>(division?.platformMerges ?? []);
+  const save = useSeasonMutation(season, () =>
+    apiFetch<Season>(`/api/seasons/${season.id}/divisions/${divisionId}/platform-merges`, {
+      method: 'PUT',
+      json: merges,
+    }),
+  );
+  const crossplay = versions.data?.find((v) => v.id === season.gameVersionId)?.compatibilityGroups ?? [];
+  const eligible = (platforms.data ?? []).filter((p) => crossplay.some((g) => g.platformIds.includes(p.id)));
+
+  return (
+    <div className="mt-4 flex flex-col gap-3 border-t border-charcoal-700 pt-4">
+      <p className="text-sm font-medium">Exceções de plataforma (DP-02)</p>
+      <p className="text-xs text-charcoal-400">
+        Une plataformas do mesmo grupo de crossplay na 1ª fase quando uma delas não tem jogadores suficientes.
+        O motivo aparece no site público.
+      </p>
+      {merges.map((merge, index) => (
+        <div key={index} className="flex flex-col gap-2 rounded-lg bg-charcoal-900 p-3">
+          <div className="flex flex-wrap gap-3">
+            {eligible.map((p) => (
+              <Checkbox
+                key={p.id}
+                id={`m-${divisionId}-${index}-${p.id}`}
+                label={p.name}
+                disabled={!editable}
+                checked={merge.platformIds.includes(p.id)}
+                onChange={(e) =>
+                  setMerges((list) =>
+                    list.map((m, i) =>
+                      i === index
+                        ? {
+                            ...m,
+                            platformIds: e.target.checked
+                              ? [...m.platformIds, p.id]
+                              : m.platformIds.filter((id) => id !== p.id),
+                          }
+                        : m,
+                    ),
+                  )
+                }
+              />
+            ))}
+          </div>
+          <Field
+            label="Motivo público"
+            htmlFor={`m-${divisionId}-${index}-reason`}
+            error={fieldError(save.error, `platformMerges[${index}].publicReason`)}
+          >
+            <TextInput
+              id={`m-${divisionId}-${index}-reason`}
+              disabled={!editable}
+              value={merge.publicReason}
+              onChange={(e) =>
+                setMerges((list) =>
+                  list.map((m, i) => (i === index ? { ...m, publicReason: e.target.value } : m)),
+                )
+              }
+            />
+          </Field>
+          {editable ? (
+            <Button
+              variant="ghost"
+              className="self-start"
+              onClick={() => setMerges((list) => list.filter((_, i) => i !== index))}
+            >
+              <Trash2 aria-hidden="true" className="size-4" /> Remover exceção
+            </Button>
+          ) : null}
+        </div>
+      ))}
+      <ErrorMessage error={save.error} />
+      {editable ? (
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setMerges((list) => [...list, { platformIds: [], publicReason: '' }])}
+          >
+            <Plus aria-hidden="true" className="size-4" /> Nova exceção
+          </Button>
+          <Button variant="outline" onClick={() => save.mutate(undefined)} disabled={save.isPending}>
+            Salvar exceções
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Templates and cloning
+
+function TemplatesTab({ season }: { season: Season }) {
+  const queryClient = useQueryClient();
+  const [templateName, setTemplateName] = useState(`${season.name} — modelo`);
+  const [cloneEdition, setCloneEdition] = useState('');
+  const [includeRegistrations, setIncludeRegistrations] = useState(false);
+
+  const saveTemplate = useMutation({
+    mutationFn: () =>
+      apiFetch(`/api/seasons/${season.id}/save-as-template`, {
+        method: 'POST',
+        json: { name: templateName },
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['competition-templates'] }),
+  });
+  const clone = useMutation({
+    mutationFn: () =>
+      apiFetch<Season>(`/api/seasons/${season.id}/clone`, {
+        method: 'POST',
+        json: { name: season.name, edition: cloneEdition, gameVersionId: null, includeRegistrations },
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['seasons'] }),
+  });
+
+  return (
+    <div className="grid gap-6 md:grid-cols-2">
+      <div className="flex flex-col gap-3 rounded-lg border border-charcoal-700 p-4">
+        <h3 className="font-display font-semibold">Salvar como modelo</h3>
+        <p className="text-xs text-charcoal-400">
+          Guarda regras e divisões. Nunca guarda inscritos, clubes ou resultados.
+        </p>
+        <Field label="Nome do modelo" htmlFor="t-name" error={fieldError(saveTemplate.error, 'name')}>
+          <TextInput id="t-name" value={templateName} onChange={(e) => setTemplateName(e.target.value)} />
+        </Field>
+        <ErrorMessage error={saveTemplate.error} />
+        {saveTemplate.isSuccess ? <p className="text-sm text-success">Modelo salvo.</p> : null}
+        <Button variant="outline" onClick={() => saveTemplate.mutate()} disabled={saveTemplate.isPending}>
+          <Save aria-hidden="true" className="size-4" /> Salvar modelo
+        </Button>
+      </div>
+      <div className="flex flex-col gap-3 rounded-lg border border-charcoal-700 p-4">
+        <h3 className="font-display font-semibold">Clonar para nova edição</h3>
+        <p className="text-xs text-charcoal-400">
+          Copia regras e estrutura. Clubes, sorteios, resultados e estatísticas nunca são copiados.
+        </p>
+        <Field
+          label="Nova edição"
+          htmlFor="c-edition"
+          hint="Ex.: Temporada 2"
+          error={fieldError(clone.error, 'edition')}
+        >
+          <TextInput id="c-edition" value={cloneEdition} onChange={(e) => setCloneEdition(e.target.value)} />
+        </Field>
+        <Checkbox
+          id="c-regs"
+          label="Copiar também os inscritos (sem clubes)"
+          checked={includeRegistrations}
+          onChange={(e) => setIncludeRegistrations(e.target.checked)}
+        />
+        <ErrorMessage error={clone.error} />
+        {clone.isSuccess ? (
+          <p className="text-sm text-success">
+            Criado: {clone.data.name} · {clone.data.edition} (rascunho).
+          </p>
+        ) : null}
+        <Button variant="outline" onClick={() => clone.mutate()} disabled={clone.isPending}>
+          <Copy aria-hidden="true" className="size-4" /> Clonar
+        </Button>
+      </div>
+    </div>
+  );
+}

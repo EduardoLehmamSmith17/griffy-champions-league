@@ -1,6 +1,6 @@
-import { identityKindLabels } from '@griffy/contracts';
+import { identityKindLabels, seasonStatusLabels } from '@griffy/contracts';
 import { Avatar, Badge, Card, Emblem, EmptyState, PageHeader } from '@griffy/ui';
-import { DataNotPublishedError, imageUrl, useManifest, useParticipants } from './data';
+import { DataNotPublishedError, imageUrl, useCurrentSeason, useManifest, useParticipants } from './data';
 import type { PublicPage } from './navigation';
 
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
@@ -10,7 +10,7 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
 });
 
 export function HomePage({ page }: { page: PublicPage }) {
-  const manifest = useManifest();
+  const { manifest, current } = useCurrentSeason();
 
   return (
     <>
@@ -56,8 +56,13 @@ export function HomePage({ page }: { page: PublicPage }) {
           </Card>
           <Card>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-500">Campeonato atual</p>
-            {manifest.data.currentSeason ? (
-              <Badge className="mt-3">{manifest.data.currentSeason}</Badge>
+            {current ? (
+              <>
+                <p className="mt-2 font-display text-xl font-bold" data-testid="current-season">
+                  {current.name} · {current.edition}
+                </p>
+                <Badge className="mt-3">{seasonStatusLabels[current.status]}</Badge>
+              </>
             ) : (
               <p className="mt-2 text-sm text-charcoal-300">Nenhum campeonato em andamento.</p>
             )}

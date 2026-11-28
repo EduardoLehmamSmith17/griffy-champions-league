@@ -1,0 +1,329 @@
+using Griffy.Application.Common;
+using Griffy.Domain.Catalog;
+using Griffy.Domain.Common;
+using Griffy.Domain.Competition;
+using Griffy.Domain.Competition.Engine;
+using Microsoft.EntityFrameworkCore;
+
+namespace Griffy.Application.Competitions;
+
+/// <summary>
+/// Championship use cases. Feasibility is always checked by the pure engine; anything the engine cannot place
+/// is reported to the organizer and blocks freezing — never resolved automatically (PRD §6, DP-02).
+/// </summary>
+public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
+{
+    public async Task<IReadOnlyList<SeasonSummaryDto>> ListAsync(CancellationToken ct)
+    {
+        var versions = await db.GameVersions.AsNoTracking().ToDictionaryAsync(v => v.Id, v => v.ShortName, ct);
+        var seasons = await db.Seasons.AsNoTracking().OrderByDescending(s => s.CreatedAt).ToListAsync(ct);
+        return seasons.Select(s => new SeasonSummaryDto(
+            s.Id, s.Name, s.Edition, s.GameVersionId, versions.GetValueOrDefault(s.GameVersionId, "?"), s.Status, s.IsDemo,
+            s.Divisions.Sum(d => d.Registrations.Count), s.FrozenAt)).ToList();
+    }
+
+    public async Task<SeasonDto> GetAsync(Guid id, CancellationToken ct) => ToDto(await LoadAsync(id, ct, tracking: false));
+
+    public async Task<SeasonDto> CreateAsync(SeasonInput input, CancellationToken ct)
+    {
+        await EnsureGameVersionAsync(input.GameVersionId, ct);
+        var season = Season.Create(input.ToData(ScoringRules.Default), clock.GetUtcNow());
+        await EnsureUniqueNameAsync(season, ct);
+        db.Seasons.Add(season);
+        await db.SaveChangesAsync(ct);
+        return ToDto(season);
+    }
+
+    public async Task<SeasonDto> UpdateAsync(Guid id, SeasonInput input, CancellationToken ct)
+    {
+        var season = await LoadAsync(id, ct);
+        await EnsureGameVersionAsync(input.GameVersionId, ct);
+        if (input.GameVersionId != season.GameVersionId && season.Divisions.Any(d => d.Registrations.Any(r => r.ClubEditionId != null)))
+        {
+            throw new DomainValidationException("gameVersionId", "Remova os clubes escolhidos antes de trocar a versão do jogo.");
+        }
+
+        season.Update(input.ToData(season.Rules));
+        await EnsureUniqueNameAsync(season, ct);
+        await db.SaveChangesAsync(ct);
+        return ToDto(season);
+    }
+
+    public async Task<SeasonDto> SetRegistrationsAsync(Guid id, Guid divisionId, IReadOnlyList<RegistrationDto> registrations, CancellationToken ct)
+    {
+        var season = await LoadAsync(id, ct);
+        var participantIds = registrations.Select(r => r.ParticipantId).Distinct().ToList();
+        var participants = await db.Participants.AsNoTracking().Where(p => participantIds.Contains(p.Id)).ToListAsync(ct);
+        if (participants.Count != participantIds.Count)
+        {
+            throw new DomainValidationException("registrations", "Há participantes inexistentes.");
+        }
+
+        if (!season.IsDemo && participants.Any(p => p.IsDemo))
+        {
+            throw new DomainValidationException("registrations", "Participantes de demonstração só podem jogar campeonatos de demonstração.");
+        }
+
+        var platformIds = registrations.Select(r => r.PlatformId).Distinct().ToList();
+        if (await db.Platforms.CountAsync(p => platformIds.Contains(p.Id), ct) != platformIds.Count)
+        {
+            throw new DomainValidationException("registrations", "Há plataformas inexistentes.");
+        }
+
+        var clubIds = registrations.Where(r => r.ClubEditionId != null).Select(r => r.ClubEditionId!.Value).Distinct().ToList();
+        var validClubs = await db.ClubEditions.CountAsync(e => clubIds.Contains(e.Id) && e.GameVersionId == season.GameVersionId && e.IsActive, ct);
+        if (validClubs != clubIds.Count)
+        {
+            throw new DomainValidationException("registrations", "Há clubes que não pertencem à versão do jogo deste campeonato.");
+        }
+
+        season.SetRegistrations(divisionId, registrations.Select(r => new RegistrationData(r.ParticipantId, r.PlatformId, r.ClubEditionId)).ToList());
+        await db.SaveChangesAsync(ct);
+        return ToDto(season);
+    }
+
+    public async Task<SeasonDto> SetPlatformMergesAsync(Guid id, Guid divisionId, IReadOnlyList<PlatformMergeDto> merges, CancellationToken ct)
+    {
+        var season = await LoadAsync(id, ct);
+        season.SetPlatformMerges(divisionId, merges.Select(m => new PlatformMergeData(m.PlatformIds, m.PublicReason)).ToList());
+        await db.SaveChangesAsync(ct);
+        return ToDto(season);
+    }
+
+    public async Task<SeasonDto> OpenRegistrationAsync(Guid id, CancellationToken ct)
+    {
+        var season = await LoadAsync(id, ct);
+        season.OpenRegistration();
+        await db.SaveChangesAsync(ct);
+        return ToDto(season);
+    }
+
+    public async Task<SeasonDto> BackToDraftAsync(Guid id, CancellationToken ct)
+    {
+        var season = await LoadAsync(id, ct);
+        season.BackToDraft();
+        await db.SaveChangesAsync(ct);
+        return ToDto(season);
+    }
+
+    public async Task<SeasonDto> CloseAndFreezeAsync(Guid id, CancellationToken ct)
+    {
+        var season = await LoadAsync(id, ct);
+        var preview = await PreviewAsync(season, ct);
+        if (!preview.CanFreeze)
+        {
+            throw new DomainValidationException("preview", string.Join(" ", preview.Divisions.SelectMany(d => d.Issues)));
+        }
+
+        season.CloseRegistrationAndFreeze(clock.GetUtcNow());
+        await db.SaveChangesAsync(ct);
+        return ToDto(season);
+    }
+
+    public async Task<SeasonDto> CloneAsync(Guid id, CloneInput input, CancellationToken ct)
+    {
+        var source = await LoadAsync(id, ct, tracking: false);
+        var versionId = input.GameVersionId ?? source.GameVersionId;
+        await EnsureGameVersionAsync(versionId, ct);
+        var data = new SeasonData(input.Name, input.Edition, versionId, source.Description, null, null, source.IsDemo, source.Rules,
+            source.Divisions.OrderBy(d => d.Order).Select(d => new DivisionData(null, d.Name, d.Config)).ToList());
+        var clone = Season.Create(data, clock.GetUtcNow(), clonedFrom: source.Id);
+        await EnsureUniqueNameAsync(clone, ct);
+
+        if (input.IncludeRegistrations)
+        {
+            // Participants and platforms only. Clubs, results, statistics and validations are never copied.
+            var sourceDivisions = source.Divisions.OrderBy(d => d.Order).ToList();
+            var targetDivisions = clone.Divisions.OrderBy(d => d.Order).ToList();
+            for (var i = 0; i < sourceDivisions.Count; i++)
+            {
+                clone.SetRegistrations(targetDivisions[i].Id,
+                    sourceDivisions[i].Registrations.Select(r => new RegistrationData(r.ParticipantId, r.PlatformId, null)).ToList());
+            }
+        }
+
+        db.Seasons.Add(clone);
+        await db.SaveChangesAsync(ct);
+        return ToDto(clone);
+    }
+
+    public async Task<TemplateDto> SaveAsTemplateAsync(Guid id, string name, CancellationToken ct)
+    {
+        var season = await LoadAsync(id, ct, tracking: false);
+        var template = CompetitionTemplate.FromSeason(name, season, clock.GetUtcNow());
+        if (await db.CompetitionTemplates.AnyAsync(t => t.Name == template.Name, ct))
+        {
+            throw new DomainValidationException("name", "Já existe um modelo com este nome.");
+        }
+
+        db.CompetitionTemplates.Add(template);
+        await db.SaveChangesAsync(ct);
+        return ToDto(template);
+    }
+
+    public async Task<IReadOnlyList<TemplateDto>> ListTemplatesAsync(CancellationToken ct) =>
+        (await db.CompetitionTemplates.AsNoTracking().OrderBy(t => t.Name).ToListAsync(ct)).Select(ToDto).ToList();
+
+    public async Task<SeasonDto> CreateFromTemplateAsync(FromTemplateInput input, CancellationToken ct)
+    {
+        var template = await db.CompetitionTemplates.AsNoTracking().FirstOrDefaultAsync(t => t.Id == input.TemplateId, ct)
+            ?? throw new NotFoundException("Modelo não encontrado.");
+        await EnsureGameVersionAsync(input.GameVersionId, ct);
+        var data = new SeasonData(input.Name, input.Edition, input.GameVersionId, null, null, null, false, template.Rules,
+            template.Divisions.Select(d => new DivisionData(null, d.Name, d.Config)).ToList());
+        var season = Season.Create(data, clock.GetUtcNow());
+        await EnsureUniqueNameAsync(season, ct);
+        db.Seasons.Add(season);
+        await db.SaveChangesAsync(ct);
+        return ToDto(season);
+    }
+
+    public async Task<SeasonPreviewDto> PreviewAsync(Guid id, CancellationToken ct) => await PreviewAsync(await LoadAsync(id, ct, tracking: false), ct);
+
+    private async Task<SeasonPreviewDto> PreviewAsync(Season season, CancellationToken ct)
+    {
+        var platforms = await db.Platforms.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Name, ct);
+        var version = await db.GameVersions.AsNoTracking().FirstAsync(v => v.Id == season.GameVersionId, ct);
+        var compatibility = version.CompatibilityGroups.Select(g => (IReadOnlyCollection<Guid>)g.PlatformIds).ToList();
+        var catalog = await db.ClubEditions.AsNoTracking()
+            .Where(e => e.GameVersionId == season.GameVersionId && e.IsActive)
+            .Select(e => new ClubCandidate(e.Id, e.StarsTenths)).ToListAsync(ct);
+        string Names(IEnumerable<Guid> ids) => string.Join(", ", ids.Select(id => platforms.GetValueOrDefault(id, "?")));
+
+        var divisions = new List<DivisionPreviewDto>();
+        foreach (var division in season.Divisions.OrderBy(d => d.Order))
+        {
+            var config = division.Config;
+            var issues = new List<string>();
+            var entrants = division.Registrations.Select(r => new Entrant(r.ParticipantId, r.PlatformId)).ToList();
+            var merges = division.PlatformMerges.Select(m => (IReadOnlyCollection<Guid>)m.PlatformIds).ToList();
+            var groupSize = config.HasGroups ? config.TargetGroupSize : Math.Max(2, entrants.Count);
+            var plan = GroupPlanner.Plan(entrants, config.FirstStagePolicy, groupSize, compatibility, merges);
+
+            foreach (var issue in plan.Issues)
+            {
+                issues.Add(issue.Code switch
+                {
+                    PlanIssueCode.InsufficientEntrants =>
+                        $"{Names(issue.PlatformIds)}: jogadores insuficientes para a 1ª fase na mesma plataforma. Autorize unir a uma plataforma do grupo de crossplay (DP-02) ou mude a política da fase.",
+                    PlanIssueCode.MergeNotCompatible =>
+                        $"{Names(issue.PlatformIds)}: essas plataformas não têm crossplay nesta versão do jogo e não podem ser unidas.",
+                    _ => "Tamanho de grupo inválido.",
+                });
+            }
+
+            if (entrants.Count < 2)
+            {
+                issues.Add("Inscreva pelo menos 2 participantes.");
+            }
+
+            if (!config.HasGroups && plan.Pools.Count > 1)
+            {
+                issues.Add("Este formato tem uma única tabela/chave, mas a política da 1ª fase separa os inscritos por plataforma. Use \"plataformas compatíveis\" ou autorize a união.");
+            }
+
+            var groupMatches = 0;
+            var qualifiers = 0;
+            if (config.HasGroups)
+            {
+                foreach (var size in plan.Pools.SelectMany(p => p.GroupSizes))
+                {
+                    groupMatches += RoundRobin.MatchCount(size, config.HomeAndAway);
+                    qualifiers += Math.Min(config.QualifiersPerGroup, size);
+                }
+            }
+            else if (config.Format == CompetitionFormat.League)
+            {
+                groupMatches = RoundRobin.MatchCount(entrants.Count, config.HomeAndAway);
+            }
+
+            if (config.Format == CompetitionFormat.Knockout)
+            {
+                qualifiers = entrants.Count;
+            }
+
+            var knockoutMatches = 0;
+            var byes = 0;
+            if (config.HasKnockout && config.Format == CompetitionFormat.GroupsThenKnockout && plan.Pools.SelectMany(p => p.GroupSizes).Any(size => size <= config.QualifiersPerGroup))
+            {
+                issues.Add("Há grupos com menos jogadores do que classificados por grupo.");
+            }
+
+            if (config.HasKnockout && qualifiers >= 2)
+            {
+                var bracket = Knockout.Build(Enumerable.Range(0, qualifiers).Select(_ => Guid.NewGuid()).ToList(), config.Knockout);
+                knockoutMatches = bracket.Ties.Sum(t => t.Legs);
+                byes = bracket.Byes.Count;
+            }
+            else if (config.HasKnockout && entrants.Count >= 2)
+            {
+                issues.Add("O mata-mata precisa de pelo menos 2 classificados.");
+            }
+
+            ClubPoolPreviewDto? clubPool = null;
+            if (config.ClubAllocation == ClubAllocationMode.DrawFromStarPool && entrants.Count > 0)
+            {
+                var pool = ClubPoolBuilder.Build(catalog, entrants.Count, config.MinimumStarsTenths);
+                if (pool is null)
+                {
+                    issues.Add($"Catálogo insuficiente: {catalog.Count(c => c.StarsTenths >= config.MinimumStarsTenths)} clubes ativos em {version.ShortName} para {entrants.Count} inscritos.");
+                }
+                else
+                {
+                    clubPool = new ClubPoolPreviewDto(pool.Guaranteed.Count, pool.CutoffStarsTenths, pool.CutoffBand.Count, pool.CutoffSlots);
+                }
+            }
+            else if (config.ClubAllocation == ClubAllocationMode.Manual && division.Registrations.Any(r => r.ClubEditionId is null))
+            {
+                issues.Add("Modo manual: escolha o clube de todos os inscritos.");
+            }
+
+            divisions.Add(new DivisionPreviewDto(
+                division.Id,
+                division.Name,
+                entrants.Count,
+                entrants.GroupBy(e => e.PlatformId).Select(g => new PlatformCountDto(platforms.GetValueOrDefault(g.Key, "?"), g.Count())).OrderByDescending(p => p.Entrants).ToList(),
+                plan.Pools.Select(p => new PoolPreviewDto(p.PlatformIds.Select(id => platforms.GetValueOrDefault(id, "?")).ToList(), p.ParticipantIds.Count, p.GroupSizes)).ToList(),
+                groupMatches,
+                qualifiers,
+                knockoutMatches,
+                byes,
+                clubPool,
+                issues));
+        }
+
+        return new SeasonPreviewDto(divisions.All(d => d.Issues.Count == 0), divisions);
+    }
+
+    private async Task<Season> LoadAsync(Guid id, CancellationToken ct, bool tracking = true)
+    {
+        var query = tracking ? db.Seasons : db.Seasons.AsNoTracking();
+        return await query.FirstOrDefaultAsync(s => s.Id == id, ct) ?? throw new NotFoundException("Campeonato não encontrado.");
+    }
+
+    private async Task EnsureGameVersionAsync(Guid id, CancellationToken ct)
+    {
+        if (!await db.GameVersions.AnyAsync(v => v.Id == id, ct))
+        {
+            throw new DomainValidationException("gameVersionId", "Versão do jogo não encontrada.");
+        }
+    }
+
+    private async Task EnsureUniqueNameAsync(Season season, CancellationToken ct)
+    {
+        if (await db.Seasons.AnyAsync(s => s.Id != season.Id && s.Name == season.Name && s.Edition == season.Edition, ct))
+        {
+            throw new DomainValidationException("edition", "Já existe um campeonato com este nome e edição.");
+        }
+    }
+
+    private static SeasonDto ToDto(Season s) => new(
+        s.Id, s.Name, s.Edition, s.GameVersionId, s.Description, s.StartDate, s.EndDate, s.Status, s.IsDemo, s.Rules,
+        s.Divisions.OrderBy(d => d.Order).Select(d => new DivisionDto(
+            d.Id, d.Name, d.Order, d.Config,
+            d.Registrations.Select(r => new RegistrationDto(r.ParticipantId, r.PlatformId, r.ClubEditionId)).ToList(),
+            d.PlatformMerges.Select(m => new PlatformMergeDto(m.PlatformIds, m.PublicReason)).ToList())).ToList(),
+        s.FrozenAt, s.FrozenConfigHash, s.ClonedFromSeasonId);
+
+    private static TemplateDto ToDto(CompetitionTemplate t) => new(t.Id, t.Name, t.Rules, t.Divisions, t.CreatedAt);
+}

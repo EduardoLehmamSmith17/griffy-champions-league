@@ -2,8 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import {
   parseManifest,
   parseParticipants,
+  parseSeasons,
   type PublicManifest,
   type PublicParticipants,
+  type PublicSeasons,
 } from '@griffy/contracts';
 
 const dataUrl = import.meta.env.VITE_PUBLIC_DATA_URL as string;
@@ -54,4 +56,26 @@ export function useParticipants() {
     },
     retry,
   });
+}
+
+export function useSeasons() {
+  const manifest = useManifest();
+  const file = manifest.data?.files.seasons;
+  return useQuery<PublicSeasons>({
+    queryKey: ['seasons', file?.sha256],
+    enabled: manifest.isSuccess,
+    queryFn: async ({ signal }) => {
+      if (!file) return { schemaVersion: 1, generatedAt: manifest.data?.generatedAt ?? '', seasons: [] };
+      return parseSeasons(await fetchJson(file.path, signal));
+    },
+    retry,
+  });
+}
+
+/** The season the manifest marks as current (registration, draw or in progress). */
+export function useCurrentSeason() {
+  const manifest = useManifest();
+  const seasons = useSeasons();
+  const current = seasons.data?.seasons.find((s) => s.id === manifest.data?.currentSeason) ?? null;
+  return { manifest, seasons, current };
 }

@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128050301_Fc27CrossplayPlatforms";
+    public override string LastMigrationId => "20261128052207_Competitions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -258,6 +258,107 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Griffy.Domain.Competition.CompetitionTemplate", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Divisions")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)");
+
+                b.Property<string>("Rules")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("competition_templates", "griffy");
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Competition.Season", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("ClonedFromSeasonId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
+
+                b.Property<string>("Edition")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)");
+
+                b.Property<DateOnly?>("EndDate")
+                    .HasColumnType("date");
+
+                b.Property<DateTimeOffset?>("FrozenAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("FrozenConfig")
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("FrozenConfigHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character(64)")
+                    .IsFixedLength();
+
+                b.Property<Guid>("GameVersionId")
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("IsDemo")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)");
+
+                b.Property<string>("Rules")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateOnly?>("StartDate")
+                    .HasColumnType("date");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
+
+                b.Property<string>("TimeZone")
+                    .IsRequired()
+                    .HasMaxLength(60)
+                    .HasColumnType("character varying(60)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("GameVersionId");
+
+                b.HasIndex("Name", "Edition")
+                    .IsUnique();
+
+                b.ToTable("seasons", "griffy");
+            });
+
         modelBuilder.Entity("Griffy.Domain.Participants.Participant", b =>
             {
                 b.Property<Guid>("Id")
@@ -331,7 +432,6 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.OwnsMany("Griffy.Domain.Catalog.PlatformCompatibilityGroup", "CompatibilityGroups", b1 =>
                     {
                         b1.Property<Guid>("Id")
-                            .ValueGeneratedOnAdd()
                             .HasColumnType("uuid");
 
                         b1.Property<Guid>("GameVersionId")
@@ -359,6 +459,106 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("CompatibilityGroups");
             });
 
+        modelBuilder.Entity("Griffy.Domain.Competition.Season", b =>
+            {
+                b.HasOne("Griffy.Domain.Catalog.GameVersion", null)
+                    .WithMany()
+                    .HasForeignKey("GameVersionId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.OwnsMany("Griffy.Domain.Competition.Division", "Divisions", b1 =>
+                    {
+                        b1.Property<Guid>("Id")
+                            .HasColumnType("uuid");
+
+                        b1.Property<string>("Config")
+                            .IsRequired()
+                            .HasColumnType("jsonb");
+
+                        b1.Property<string>("Name")
+                            .IsRequired()
+                            .HasMaxLength(40)
+                            .HasColumnType("character varying(40)");
+
+                        b1.Property<int>("Order")
+                            .HasColumnType("integer");
+
+                        b1.Property<Guid>("SeasonId")
+                            .HasColumnType("uuid");
+
+                        b1.HasKey("Id");
+
+                        b1.HasIndex("SeasonId");
+
+                        b1.ToTable("season_divisions", "griffy");
+
+                        b1.WithOwner()
+                            .HasForeignKey("SeasonId");
+
+                        b1.OwnsMany("Griffy.Domain.Competition.PlatformMerge", "PlatformMerges", b2 =>
+                            {
+                                b2.Property<Guid>("Id")
+                                    .HasColumnType("uuid");
+
+                                b2.Property<Guid>("DivisionId")
+                                    .HasColumnType("uuid");
+
+                                b2.PrimitiveCollection<List<Guid>>("PlatformIds")
+                                    .IsRequired()
+                                    .HasColumnType("uuid[]");
+
+                                b2.Property<string>("PublicReason")
+                                    .IsRequired()
+                                    .HasMaxLength(500)
+                                    .HasColumnType("character varying(500)");
+
+                                b2.HasKey("Id");
+
+                                b2.HasIndex("DivisionId");
+
+                                b2.ToTable("platform_merges", "griffy");
+
+                                b2.WithOwner()
+                                    .HasForeignKey("DivisionId");
+                            });
+
+                        b1.OwnsMany("Griffy.Domain.Competition.Registration", "Registrations", b2 =>
+                            {
+                                b2.Property<Guid>("Id")
+                                    .HasColumnType("uuid");
+
+                                b2.Property<Guid?>("ClubEditionId")
+                                    .HasColumnType("uuid");
+
+                                b2.Property<Guid>("DivisionId")
+                                    .HasColumnType("uuid");
+
+                                b2.Property<Guid>("ParticipantId")
+                                    .HasColumnType("uuid");
+
+                                b2.Property<Guid>("PlatformId")
+                                    .HasColumnType("uuid");
+
+                                b2.HasKey("Id");
+
+                                b2.HasIndex("DivisionId", "ParticipantId")
+                                    .IsUnique();
+
+                                b2.ToTable("registrations", "griffy");
+
+                                b2.WithOwner()
+                                    .HasForeignKey("DivisionId");
+                            });
+
+                        b1.Navigation("PlatformMerges");
+
+                        b1.Navigation("Registrations");
+                    });
+
+                b.Navigation("Divisions");
+            });
+
         modelBuilder.Entity("Griffy.Domain.Participants.Participant", b =>
             {
                 b.HasOne("Griffy.Domain.Assets.Asset", null)
@@ -369,7 +569,6 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.OwnsMany("Griffy.Domain.Participants.PlatformIdentity", "Identities", b1 =>
                     {
                         b1.Property<Guid>("Id")
-                            .ValueGeneratedOnAdd()
                             .HasColumnType("uuid");
 
                         b1.Property<int>("Kind")

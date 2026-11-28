@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from './api';
-import type { Club, GameVersion, Participant, Platform } from './types';
+import type { Club, CompetitionTemplate, GameVersion, Participant, Platform, SeasonSummary } from './types';
 
 export const keys = {
   platforms: ['platforms'] as const,
@@ -17,6 +17,15 @@ export const useGameVersions = () =>
 
 export const useClubs = () =>
   useQuery({ queryKey: keys.clubs, queryFn: () => apiFetch<Club[]>('/api/clubs') });
+
+export const useSeasons = () =>
+  useQuery({ queryKey: ['seasons'], queryFn: () => apiFetch<SeasonSummary[]>('/api/seasons') });
+
+export const useTemplates = () =>
+  useQuery({
+    queryKey: ['competition-templates'],
+    queryFn: () => apiFetch<CompetitionTemplate[]>('/api/competition-templates'),
+  });
 
 export const useParticipants = () =>
   useQuery({ queryKey: keys.participants, queryFn: () => apiFetch<Participant[]>('/api/participants') });
