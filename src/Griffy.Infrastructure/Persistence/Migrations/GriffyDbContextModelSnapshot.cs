@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128042050_CatalogAndParticipants";
+    public override string LastMigrationId => "20261128050301_Fc27CrossplayPlatforms";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -244,13 +244,6 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     },
                     new
                     {
-                        Id = new Guid("0193a000-0000-7000-8000-000000000002"),
-                        Code = "PS4",
-                        IsActive = true,
-                        Name = "PlayStation 4"
-                    },
-                    new
-                    {
                         Id = new Guid("0193a000-0000-7000-8000-000000000003"),
                         Code = "XBOX_SERIES",
                         IsActive = true,
@@ -258,31 +251,10 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     },
                     new
                     {
-                        Id = new Guid("0193a000-0000-7000-8000-000000000004"),
-                        Code = "XBOX_ONE",
-                        IsActive = true,
-                        Name = "Xbox One"
-                    },
-                    new
-                    {
                         Id = new Guid("0193a000-0000-7000-8000-000000000005"),
                         Code = "PC",
                         IsActive = true,
                         Name = "PC"
-                    },
-                    new
-                    {
-                        Id = new Guid("0193a000-0000-7000-8000-000000000006"),
-                        Code = "SWITCH",
-                        IsActive = true,
-                        Name = "Nintendo Switch"
-                    },
-                    new
-                    {
-                        Id = new Guid("0193a000-0000-7000-8000-000000000007"),
-                        Code = "SWITCH_2",
-                        IsActive = true,
-                        Name = "Nintendo Switch 2"
                     });
             });
 

@@ -1,5 +1,5 @@
 import { identityKindLabels } from '@griffy/contracts';
-import { Avatar, Badge, Card, EmptyState, PageHeader } from '@griffy/ui';
+import { Avatar, Badge, Card, Emblem, EmptyState, PageHeader } from '@griffy/ui';
 import { DataNotPublishedError, imageUrl, useManifest, useParticipants } from './data';
 import type { PublicPage } from './navigation';
 
@@ -14,11 +14,18 @@ export function HomePage({ page }: { page: PublicPage }) {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Hub de competições EA SPORTS FC"
-        title="Griffy Champions League"
-        description={page.description}
-      />
+      <section className="mb-8 flex flex-col items-center gap-6 rounded-[var(--radius-card)] border border-charcoal-700 bg-[radial-gradient(ellipse_at_top,var(--color-charcoal-700),var(--color-charcoal-950))] px-6 py-10 text-center sm:flex-row sm:text-left">
+        <Emblem className="h-40 shrink-0 drop-shadow-[0_0_24px_rgba(201,164,92,0.25)]" />
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-500">
+            Hub de competições EA SPORTS FC
+          </p>
+          <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">
+            Griffy Champions League
+          </h1>
+          <p className="mt-2 max-w-xl text-sm text-charcoal-300">{page.description}</p>
+        </div>
+      </section>
       {manifest.isPending ? (
         <p className="text-sm text-charcoal-300" role="status">
           Carregando dados publicados…

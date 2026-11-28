@@ -20,10 +20,15 @@ public sealed class CatalogAndParticipantsTests(ApiWithDatabase api) : IClassFix
     private static Guid Code(IReadOnlyList<PlatformDto> platforms, string code) => platforms.Single(p => p.Code == code).Id;
 
     [Fact]
-    public async Task Seeded_platforms_follow_one_per_console()
+    public async Task Seeded_platforms_are_the_fc27_ps5_crossplay_group()
     {
-        var platforms = await PlatformsAsync(api.Client());
-        platforms.Select(p => p.Code).ShouldBe(["PC", "PS4", "PS5", "SWITCH", "SWITCH_2", "XBOX_ONE", "XBOX_SERIES"], ignoreOrder: true);
+        var client = api.Client();
+        var platforms = await PlatformsAsync(client);
+        platforms.Select(p => p.Code).ShouldBe(["PC", "PS5", "XBOX_SERIES"], ignoreOrder: true);
+
+        var versions = await api.ReadAsync<List<GameVersionDto>>(await client.GetAsync("/api/game-versions", Ct));
+        var fc27 = versions.Single(v => v.ShortName == "FC 27");
+        fc27.CompatibilityGroups.Single().PlatformIds.ShouldBe(platforms.Select(p => p.Id), ignoreOrder: true);
     }
 
     [Fact]
@@ -58,7 +63,7 @@ public sealed class CatalogAndParticipantsTests(ApiWithDatabase api) : IClassFix
     {
         var client = api.Client();
         var version = await api.ReadAsync<GameVersionDto>(await client.PostAsJsonAsync("/api/game-versions",
-            new GameVersionInput("EA SPORTS FC 27", "FC 27", 2026, GameVersionStatus.Active, []), ApiWithDatabase.Json, Ct));
+            new GameVersionInput("EA SPORTS FC 28", "FC 28", 2027, GameVersionStatus.Active, []), ApiWithDatabase.Json, Ct));
 
         const string bad = "nome;cor_principal;estrelas\nAlfa FC;#112233;5\nBeta FC;#445566;4,3\n";
         var rejected = await client.PostAsJsonAsync("/api/club-import/commit",

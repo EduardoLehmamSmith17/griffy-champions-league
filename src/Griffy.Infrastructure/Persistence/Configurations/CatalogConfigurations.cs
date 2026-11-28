@@ -7,16 +7,20 @@ namespace Griffy.Infrastructure.Persistence.Configurations;
 
 internal sealed class PlatformConfiguration : IEntityTypeConfiguration<Platform>
 {
-    /// <summary>Initial platforms (DP-04: one per console). Editable by the organizer afterwards.</summary>
+    // Declared before Seed: static fields initialize in textual order.
+    public static readonly Guid PlayStation5 = new("0193a000-0000-7000-8000-000000000001");
+    public static readonly Guid XboxSeries = new("0193a000-0000-7000-8000-000000000003");
+    public static readonly Guid Pc = new("0193a000-0000-7000-8000-000000000005");
+
+    /// <summary>
+    /// Initial platforms: only the consoles that cross-play with PS5 in EA SPORTS FC 27 (PS5, Xbox Series X|S, PC).
+    /// Organizer decision of 28/11/2026; PS4, Xbox One and Switch were removed. Editable afterwards.
+    /// </summary>
     public static readonly (Guid Id, string Code, string Name)[] Seed =
     [
-        (new Guid("0193a000-0000-7000-8000-000000000001"), "PS5", "PlayStation 5"),
-        (new Guid("0193a000-0000-7000-8000-000000000002"), "PS4", "PlayStation 4"),
-        (new Guid("0193a000-0000-7000-8000-000000000003"), "XBOX_SERIES", "Xbox Series X|S"),
-        (new Guid("0193a000-0000-7000-8000-000000000004"), "XBOX_ONE", "Xbox One"),
-        (new Guid("0193a000-0000-7000-8000-000000000005"), "PC", "PC"),
-        (new Guid("0193a000-0000-7000-8000-000000000006"), "SWITCH", "Nintendo Switch"),
-        (new Guid("0193a000-0000-7000-8000-000000000007"), "SWITCH_2", "Nintendo Switch 2"),
+        (PlayStation5, "PS5", "PlayStation 5"),
+        (XboxSeries, "XBOX_SERIES", "Xbox Series X|S"),
+        (Pc, "PC", "PC"),
     ];
 
     public void Configure(EntityTypeBuilder<Platform> builder)

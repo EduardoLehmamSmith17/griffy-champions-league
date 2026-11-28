@@ -59,7 +59,7 @@ Versão do EA SPORTS FC (D4).
 | CompatibilityGroups | PlatformCompatibilityGroup[] | Dados editáveis, não código |
 
 ### Platform
-Cada console é uma plataforma (DP-04, resolvida). Seed inicial: PS5, PS4, XBOX_SERIES, XBOX_ONE, PC, SWITCH, SWITCH_2. O cadastro é editável, e uma plataforma pode ser desativada mas não excluída.
+Cada console é uma plataforma (DP-04, resolvida). Seed inicial: só o grupo de crossplay do PS5 no FC 27, ou seja PS5, XBOX_SERIES (X|S) e PC. A decisão do organizador em 28/11/2026 removeu PS4, Xbox One e Switch. A versão FC 27 também vem cadastrada, com o grupo "Geração atual (crossplay)". O cadastro é editável, e uma plataforma pode ser desativada mas não excluída.
 
 | Campo | Tipo |
 |---|---|
