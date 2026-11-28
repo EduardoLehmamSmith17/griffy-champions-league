@@ -1,0 +1,168 @@
+import {
+  clubAllocationLabels,
+  formatLabels,
+  platformPolicyLabels,
+  seasonStatusLabels,
+  tieBreakerLabels,
+} from '@griffy/contracts';
+import { Badge, Card, EmptyState, PageHeader } from '@griffy/ui';
+import { useCurrentSeason } from './data';
+import type { PublicPage } from './navigation';
+
+const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'long',
+  timeStyle: 'short',
+  timeZone: 'America/Sao_Paulo',
+});
+
+export function CurrentSeasonPage({ page }: { page: PublicPage }) {
+  const { manifest, seasons, current } = useCurrentSeason();
+
+  if (manifest.isPending || (manifest.isSuccess && seasons.isPending)) {
+    return (
+      <>
+        <PageHeader title={page.label} description={page.description} />
+        <p className="text-sm text-charcoal-300" role="status">
+          Carregando campeonato…
+        </p>
+      </>
+    );
+  }
+
+  if (!current) {
+    return (
+      <>
+        <PageHeader title={page.label} description={page.description} />
+        <EmptyState
+          icon={page.icon}
+          title={seasons.isError ? 'Não foi possível carregar o campeonato' : page.emptyTitle}
+          description="Quando o organizador abrir as inscrições, o campeonato aparece aqui."
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <PageHeader
+        eyebrow={current.gameVersion}
+        title={`${current.name} · ${current.edition}`}
+        description={seasonStatusLabels[current.status]}
+      />
+      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+        <div className="flex flex-col gap-4">
+          {current.divisions.map((division) => (
+            <Card key={division.id} className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-semibold">{division.name}</h2>
+                <Badge>{formatLabels[division.format]}</Badge>
+              </div>
+              <dl className="grid gap-2 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-charcoal-400">Jogos</dt>
+                  <dd>{division.homeAndAway ? 'Ida e volta' : 'Turno único'}</dd>
+                </div>
+                <div>
+                  <dt className="text-charcoal-400">1ª fase</dt>
+                  <dd>{platformPolicyLabels[division.firstStagePolicy]}</dd>
+                </div>
+                {division.format === 'Groups' || division.format === 'GroupsThenKnockout' ? (
+                  <div>
+                    <dt className="text-charcoal-400">Grupos</dt>
+                    <dd>
+                      ~{division.targetGroupSize} por grupo
+                      {division.format === 'GroupsThenKnockout'
+                        ? `, ${division.qualifiersPerGroup} classificados`
+                        : ''}
+                    </dd>
+                  </div>
+                ) : null}
+                {division.format === 'Knockout' || division.format === 'GroupsThenKnockout' ? (
+                  <div>
+                    <dt className="text-charcoal-400">Mata-mata</dt>
+                    <dd>
+                      {division.twoLeggedKnockout ? 'Ida e volta' : 'Jogo único'}
+                      {division.singleLegFinal ? ', final em jogo único' : ''}
+                      {division.thirdPlaceMatch ? ', disputa de 3º lugar' : ''}
+                    </dd>
+                  </div>
+                ) : null}
+                <div>
+                  <dt className="text-charcoal-400">Clubes</dt>
+                  <dd>{clubAllocationLabels[division.clubAllocation]}</dd>
+                </div>
+              </dl>
+              {division.platformMerges.length > 0 ? (
+                <div className="rounded-lg border border-gold-700/60 bg-charcoal-900 p-3 text-sm">
+                  <p className="font-medium text-gold-300">Exceção de plataforma autorizada</p>
+                  {division.platformMerges.map((merge) => (
+                    <p key={merge.platforms.join('-')} className="mt-1 text-charcoal-300">
+                      {merge.platforms.join(' + ')}: {merge.publicReason}
+                    </p>
+                  ))}
+                </div>
+              ) : null}
+              <div>
+                <h3 className="mb-2 text-sm font-semibold text-charcoal-300">
+                  Inscritos ({division.entrants.length})
+                </h3>
+                <ul className="grid gap-2 sm:grid-cols-2" aria-label={`Inscritos em ${division.name}`}>
+                  {division.entrants.map((entrant) => (
+                    <li
+                      key={entrant.participantId}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-charcoal-900 px-3 py-2 text-sm"
+                    >
+                      <span className="truncate" data-testid="entrant-name">
+                        {entrant.displayName}
+                      </span>
+                      <span className="shrink-0 text-xs text-charcoal-400">
+                        {entrant.platform}
+                        {entrant.club ? ` · ${entrant.club}` : ''}
+                        {entrant.clubDefinedByOrganizer ? ' (definido pela organização)' : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </Card>
+          ))}
+        </div>
+        <Card className="h-fit">
+          <h2 className="font-display text-lg font-semibold">Regras do motor</h2>
+          <dl className="mt-3 space-y-2 text-sm">
+            <div className="flex justify-between gap-4">
+              <dt className="text-charcoal-400">Vitória / empate / derrota</dt>
+              <dd>
+                {current.rules.pointsWin} / {current.rules.pointsDraw} / {current.rules.pointsLoss}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-charcoal-400">WO</dt>
+              <dd>
+                {current.rules.walkoverWinnerGoals}×{current.rules.walkoverLoserGoals}
+              </dd>
+            </div>
+          </dl>
+          <h3 className="mt-4 text-sm font-semibold text-charcoal-300">Desempate (nesta ordem)</h3>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
+            {current.rules.tieBreakers.map((criterion) => (
+              <li key={criterion}>{tieBreakerLabels[criterion]}</li>
+            ))}
+          </ol>
+          {current.rulesHash && current.frozenAt ? (
+            <p className="mt-4 break-all text-xs text-charcoal-400">
+              Regras congeladas em {dateFormatter.format(new Date(current.frozenAt))}. Versão:{' '}
+              <code className="font-mono text-gold-300" data-testid="rules-hash">
+                {current.rulesHash.slice(0, 16)}
+              </code>
+            </p>
+          ) : (
+            <p className="mt-4 text-xs text-charcoal-400">
+              As regras ainda podem mudar até o fim das inscrições.
+            </p>
+          )}
+        </Card>
+      </div>
+    </>
+  );
+}

@@ -12,7 +12,8 @@
 | PROMPT 00 — Descoberta e plano técnico | Concluída (aguardando decisões pendentes) |
 | PROMPT 01 — Fundação | Concluída em 28/11/2026. O deploy no Pages está preparado e espera a conta Cloudflare |
 | PROMPT 02 — Versões, clubes e participantes | Concluída em 28/11/2026 |
-| PROMPT 03 — Campeonatos e motor | Não iniciada (precisa de DP-01, DP-02, DP-03, DP-05, DP-06, DP-16, DP-17 e DP-18) |
+| PROMPT 03 — Campeonatos e motor | Concluída em 28/11/2026 |
+| PROMPT 04 — Sorteio verificável | Não iniciada (decidir DP-T05 antes) |
 
 ## Decisões pendentes
 
@@ -22,12 +23,12 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 
 | ID | Decisão | Contexto / opções | Bloqueia |
 |---|---|---|---|
-| DP-01 | Formato exato da primeira edição | Quantidade de participantes, número de grupos, tamanho dos grupos, classificados por grupo e como os grupos alimentam o mata-mata (ex.: 1º A × 2º B; novo sorteio; por campanha). | 03 (teste de aceite), 05 |
-| DP-02 | Plataforma com jogadores insuficientes na 1ª fase | Ex.: um único jogador de Xbox. O sistema bloqueia e pede decisão; falta definir quais opções o admin oferece: unir com plataforma compatível, grupo misto só para essa plataforma, exceção formal por campeonato. | 03 |
-| DP-03 | Alocação de clubes da 1ª edição | (a) Modo: sorteio, automático ou escolha. (b) Todos com a mesma faixa de estrelas? (c) Se "automático por estrelas": qual regra determinística (ex.: ordem do sorteio de grupos, ranking)? | 03 |
+| DP-01 | ~~Formato da 1ª edição~~ **Resolvida em 28/11/2026** | **Grupos + mata-mata.** Fase de grupos na mesma plataforma (D1), depois mata-mata. A quantidade de jogadores, grupos e classificados é configurada no admin quando estiver definida. | — |
+| DP-02 | ~~Plataforma com jogadores insuficientes~~ **Resolvida em 28/11/2026** | **Unir ao grupo de crossplay.** O sistema bloqueia a configuração. O organizador pode autorizar, por campeonato e com motivo público auditado, que a plataforma jogue a 1ª fase com as plataformas do mesmo grupo de compatibilidade da versão do jogo. | — |
+| DP-03 | ~~Alocação de clubes da 1ª edição~~ **Resolvida em 28/11/2026** | **Sorteio por estrelas.** O pool começa nos clubes de 5★ e desce de 0,5 em 0,5 até cobrir todos os jogadores. Na faixa de corte, se houver mais clubes que vagas, a escolha é por sorteio. Mesma faixa para todos não é exigido. | — |
 | DP-04 | ~~Granularidade de plataforma~~ **Resolvida em 28/11/2026** | **Por console**: cada console é uma plataforma (PS5, PS4, Xbox Series, Xbox One, PC, Switch). PS5 × PS4 não conta como mesma plataforma. O cadastro de plataformas é editável. Qual plataforma enfrenta qual é definido pelos grupos de compatibilidade de cada versão do jogo. **Ajuste de 28/11:** o cadastro inicial tem só as plataformas que cruzam com o PS5 no FC 27 (PS5, Xbox Series X|S e PC). PS4 e Xbox One formam outro grupo de crossplay, e Switch e Switch 2 não têm crossplay. Pesquisa feita em sites de terceiros; não achei página oficial da EA específica do FC 27.  — |
-| DP-05 | Final e empate no agregado | Final em jogo único ou ida e volta. Critério no agregado: terceiro jogo, prorrogação + pênaltis no jogo de volta, só pênaltis. Gol fora não sugerido. | 03 |
-| DP-06 | Critérios de desempate completos | PRD §14: pontos, saldo, gols marcados, confronto direto, vitórias, partida de desempate. Falta: confronto direto com 3+ empatados (mini-tabela só entre eles, reaplicando critérios? ou pular o critério?); o confronto direto usa pontos, saldo ou ambos; incluir gols sofridos ou sorteio como último critério antes da partida extra? | 03 |
+| DP-05 | ~~Final e empate no agregado~~ **Resolvida em 28/11/2026** | **Final em jogo único**, e as demais fases do mata-mata em ida e volta. Empate no agregado ou na final é decidido com prorrogação e pênaltis jogados na partida decisiva. | — |
+| DP-06 | ~~Confronto direto com 3+ empatados~~ **Resolvida em 28/11/2026** | **Mini-tabela entre os empatados**: pontos, saldo e gols marcados só nos jogos entre eles, reaplicada enquanto separar alguém. Ordem completa: pontos, saldo, gols marcados, confronto direto, vitórias e partida de desempate. | — |
 | DP-07 | WO, atrasos, desistência, abandono, contestação | Tolerância de atraso; tentativas de contato; gols do WO (1×0) contam em artilharia/gols da carreira e em partidas disputadas? Desistência no meio: resultados anulados ou WO nos jogos restantes? Prazo de contestação após o lançamento. | 03 (parâmetros), 05 |
 | DP-08 | Prorrogação e pênaltis | Como registrar: placar do tempo normal + prorrogação + disputa de pênaltis separados? Gols da prorrogação contam nas estatísticas? Pênaltis nunca contam como gols (proposta)? Partida decidida nos pênaltis conta como empate em V/E/D da carreira? | 05 |
 | DP-09 | Gravações e evidências | Onde guardar (link externo do participante vs. upload), prazo de retenção, publicação de prints. | 05 |
@@ -37,9 +38,10 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-13 | Hall da Fama por categoria | Título de divisão inferior ou copa conta como "título" no ranking de maiores campeões, ou em ranking separado? | 07 |
 | DP-14 | Divisões a partir da 2ª edição | Critério de distribuição (classificação anterior, ranking histórico) e se haverá acesso/rebaixamento. | 07 (futuro) |
 | DP-15 | ~~Status "suspenso" público?~~ **Resolvida em 28/11/2026** | **Não mostrar**: o status (ativo, inativo, suspenso) fica só no admin. O perfil público mantém o histórico. | — |
-| DP-16 | "Melhor campanha" decide o mando do segundo jogo | Como comparar campanhas de grupos diferentes (tamanhos e plataformas distintos): pontos, aproveitamento, saldo? | 03 |
-| DP-17 | Disputa de terceiro lugar | Existe ou não. | 03 |
-| DP-18 | Mata-mata com número de classificados que não é potência de 2 | BYE para melhores campanhas, fase preliminar ou proibir a configuração. | 03 |
+| DP-16 | ~~"Melhor campanha"~~ **Resolvida em 28/11/2026** | **Aproveitamento** (pontos ÷ pontos possíveis), depois saldo por jogo, gols marcados por jogo e vitórias. Se ainda empatar, o caso fica marcado como empate não resolvido para o organizador decidir. | — |
+| DP-17 | ~~Disputa de terceiro lugar~~ **Resolvida em 28/11/2026** | **Sim**: jogo único entre os perdedores das semifinais. | — |
+| DP-18 | ~~Classificados que não fecham potência de 2~~ **Resolvida em 28/11/2026** | **BYE para as melhores campanhas**: elas avançam direto até fechar 2, 4, 8…, e os demais jogam uma fase preliminar. | — |
+| DP-03b | Regra do modo "automático por estrelas" | O PRD prevê distribuir o pool por uma regra determinística configurada, mas não define qual (ex.: ordem do sorteio de grupos, ranking histórico, campanha anterior). Hoje o modo é recusado pelo sistema até a regra ser definida. | Quando for usado |
 | DP-19 | ~~Fonte do catálogo inicial~~ **Resolvida em 28/11/2026** | **CSV preenchido pelo organizador**: modelo de CSV com validação e prévia antes de importar, registrando a fonte e a data da coleta. Sem raspagem automática de sites. | — |
 
 ### Técnicas e operacionais
@@ -117,7 +119,25 @@ Pendências que ficaram da etapa:
 - [C06] Participant, PlatformIdentity + CRUD — F04, DP-10, DP-15
 - [C07] Publicação de perfis públicos + teste de vazamento de campos privados — C06, F11
 
-### PROMPT 03 — Campeonatos e motor
+### PROMPT 03 — Campeonatos e motor (concluída)
+
+Itens M01 a M10 entregues:
+- Motor puro, sem I/O, em `Griffy.Domain/Competition/Engine`:
+  - classificação com desempates configuráveis, incluindo mini-tabela para confronto direto (DP-06);
+  - turno e returno com BYE para número ímpar;
+  - planejamento de grupos por política de plataforma, com bloqueio e exceção (DP-02);
+  - mata-mata com cabeças de chave, BYE (DP-18), final em jogo único (DP-05) e 3º lugar (DP-17);
+  - ranking de campanha por aproveitamento (DP-16);
+  - pool de clubes por estrelas (DP-03).
+- Campeonato (Season) com divisões, regras, inscrições por plataforma, exceções de plataforma com motivo público, ciclo de vida (rascunho, inscrições, congelado) e congelamento com hash SHA-256.
+- Modelos, clonagem e prévia de viabilidade.
+- Publicação de `seasons.json` e página pública "Campeonato atual". Tela de Campeonatos no admin.
+
+Pendências que ficaram da etapa:
+- [M11] Mudança auditada depois do congelamento (PROMPT 09). Hoje fica bloqueada.
+- [M12] Acesso e rebaixamento entre divisões (DP-14, futuro).
+- [M13] Regra do modo automático de clubes (DP-03b).
+
 
 - [M01] Season, Division, Registration, ciclo de vida — C06, C01
 - [M02] RuleSet/RuleSetVersion e congelamento — M01, DP-06, DP-07

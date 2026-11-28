@@ -36,6 +36,7 @@ app.UseLocalSecurity(localApi);
 app.MapSystemEndpoints();
 app.MapCatalogEndpoints();
 app.MapParticipantEndpoints();
+app.MapSeasonEndpoints();
 
 app.Run();
 

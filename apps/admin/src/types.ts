@@ -112,3 +112,128 @@ export function formatStars(tenths: number): string {
 }
 
 export const starOptions = Array.from({ length: 10 }, (_, i) => 50 - i * 5);
+
+// ---------------------------------------------------------------- Competitions (PROMPT 03)
+
+export type TieBreaker = 'Points' | 'GoalDifference' | 'GoalsFor' | 'HeadToHead' | 'Wins' | 'PlayoffMatch';
+export type SeasonStatus = 'Draft' | 'Registration' | 'Draw' | 'InProgress' | 'Finished' | 'Archived';
+export type CompetitionFormat = 'League' | 'Groups' | 'Knockout' | 'GroupsThenKnockout';
+export type PlatformPolicy = 'SamePlatform' | 'CompatiblePlatforms' | 'Free';
+export type ClubAllocationMode = 'DrawFromStarPool' | 'AutomaticByStars' | 'Manual';
+
+export interface ScoringRules {
+  pointsWin: number;
+  pointsDraw: number;
+  pointsLoss: number;
+  tieBreakers: TieBreaker[];
+  walkoverWinnerGoals: number;
+  walkoverLoserGoals: number;
+}
+
+export interface KnockoutConfig {
+  twoLeggedRounds: boolean;
+  singleLegFinal: boolean;
+  thirdPlaceMatch: boolean;
+}
+
+export interface DivisionConfig {
+  format: CompetitionFormat;
+  homeAndAway: boolean;
+  firstStagePolicy: PlatformPolicy;
+  targetGroupSize: number;
+  qualifiersPerGroup: number;
+  knockout: KnockoutConfig;
+  knockoutPolicy: PlatformPolicy;
+  clubAllocation: ClubAllocationMode;
+  minimumStarsTenths: number;
+  uniqueClubPerDivision: boolean;
+  roundDeadlineDays: number | null;
+}
+
+export interface Registration {
+  participantId: string;
+  platformId: string;
+  clubEditionId: string | null;
+}
+
+export interface PlatformMerge {
+  platformIds: string[];
+  publicReason: string;
+}
+
+export interface Division {
+  id: string;
+  name: string;
+  order: number;
+  config: DivisionConfig;
+  registrations: Registration[];
+  platformMerges: PlatformMerge[];
+}
+
+export interface Season {
+  id: string;
+  name: string;
+  edition: string;
+  gameVersionId: string;
+  description: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  status: SeasonStatus;
+  isDemo: boolean;
+  rules: ScoringRules;
+  divisions: Division[];
+  frozenAt: string | null;
+  frozenConfigHash: string | null;
+  clonedFromSeasonId: string | null;
+}
+
+export interface SeasonSummary {
+  id: string;
+  name: string;
+  edition: string;
+  gameVersionId: string;
+  gameVersionName: string;
+  status: SeasonStatus;
+  isDemo: boolean;
+  registrations: number;
+  frozenAt: string | null;
+}
+
+export interface DivisionPreview {
+  divisionId: string;
+  name: string;
+  entrants: number;
+  platforms: { platform: string; entrants: number }[];
+  pools: { platforms: string[]; entrants: number; groupSizes: number[] }[];
+  groupStageMatches: number;
+  knockoutQualifiers: number;
+  knockoutMatches: number;
+  byes: number;
+  clubPool: {
+    guaranteed: number;
+    cutoffStarsTenths: number | null;
+    cutoffBandSize: number;
+    cutoffSlots: number;
+  } | null;
+  issues: string[];
+}
+
+export interface SeasonPreview {
+  canFreeze: boolean;
+  divisions: DivisionPreview[];
+}
+
+export interface CompetitionTemplate {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
+export const seasonStatusLabels: Record<SeasonStatus, string> = {
+  Draft: 'Rascunho',
+  Registration: 'Inscrições abertas',
+  Draw: 'Congelado — aguardando sorteio',
+  InProgress: 'Em andamento',
+  Finished: 'Encerrado',
+  Archived: 'Arquivado',
+};

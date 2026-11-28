@@ -152,3 +152,47 @@ test('player names with XSS payloads are rendered as text (D10)', async ({ page 
   await expect(page.getByTestId('player-name')).toHaveText(payload);
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
 });
+
+const seasonsFixture = JSON.parse(
+  readFileSync(new URL('../../../packages/contracts/fixtures/seasons.example.json', import.meta.url), 'utf8'),
+) as { seasons: { id: string; divisions: { platformMerges: { publicReason: string }[] }[] }[] };
+
+async function serveSeason(page: Page, publicReason: string) {
+  const data = structuredClone(seasonsFixture);
+  const season = data.seasons[0];
+  const merge = season?.divisions[0]?.platformMerges[0];
+  if (!season || !merge) throw new Error('seasons fixture changed');
+  merge.publicReason = publicReason;
+  await serveManifest(page, {
+    ...manifest('Griffy Champions League'),
+    currentSeason: season.id,
+    files: { seasons: { path: 'seasons.json', sha256: 'b'.repeat(64) } },
+  });
+  await page.route('**/data/seasons.json', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) }),
+  );
+}
+
+test('current season shows frozen rules, platform exception and entrants', async ({ page }) => {
+  await serveSeason(page, 'Só um jogador de PC inscrito nesta edição.');
+  await page.goto('/campeonato');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Griffy Champions League · Temporada 1');
+  await expect(page.getByText('Só um jogador de PC inscrito nesta edição.')).toBeVisible();
+  await expect(page.getByTestId('rules-hash')).toHaveText('9f86d081884c7d65');
+  await expect(page.getByTestId('entrant-name')).toHaveText('Jogador Exemplo');
+  await expect(page.getByText('Confronto direto')).toBeVisible();
+});
+
+test('home shows the current season by name', async ({ page }) => {
+  await serveSeason(page, 'Motivo qualquer de teste.');
+  await page.goto('/');
+  await expect(page.getByTestId('current-season')).toHaveText('Griffy Champions League · Temporada 1');
+});
+
+test('public reasons with XSS payloads are rendered as text (D10)', async ({ page }) => {
+  const payload = '<img src=x onerror="window.__xss=1">';
+  await serveSeason(page, payload);
+  await page.goto('/campeonato');
+  await expect(page.getByText(payload, { exact: false })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+});

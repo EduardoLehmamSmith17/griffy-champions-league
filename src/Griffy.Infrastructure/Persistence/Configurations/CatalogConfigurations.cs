@@ -48,6 +48,7 @@ internal sealed class GameVersionConfiguration : IEntityTypeConfiguration<GameVe
             group.ToTable("platform_compatibility_groups");
             group.WithOwner().HasForeignKey(g => g.GameVersionId);
             group.HasKey(g => g.Id);
+            group.Property(g => g.Id).ValueGeneratedNever();
             group.Property(g => g.Name).HasMaxLength(60).IsRequired();
             group.Property(g => g.PlatformIds).IsRequired();
         });

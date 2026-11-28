@@ -1,0 +1,470 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Griffy.Domain.Common;
+using Griffy.Domain.Competition.Engine;
+
+namespace Griffy.Domain.Competition;
+
+public enum SeasonStatus
+{
+    Draft = 0,
+    Registration = 1,
+    Draw = 2,
+    InProgress = 3,
+    Finished = 4,
+    Archived = 5,
+}
+
+public enum CompetitionFormat
+{
+    League = 0,
+    Groups = 1,
+    Knockout = 2,
+    GroupsThenKnockout = 3,
+}
+
+public enum ClubAllocationMode
+{
+    /// <summary>DP-03: verifiable draw from the star pool (PROMPT 04).</summary>
+    DrawFromStarPool = 0,
+
+    /// <summary>Deterministic rule — not defined yet by the organizer (DP-03b); rejected by validation.</summary>
+    AutomaticByStars = 1,
+
+    /// <summary>Organizer picks; always published as "definido pela organização".</summary>
+    Manual = 2,
+}
+
+/// <summary>Engine parameters of one division (D5). Serialized as JSON and frozen with the season.</summary>
+public sealed record DivisionConfig(
+    CompetitionFormat Format,
+    bool HomeAndAway,
+    PlatformPolicy FirstStagePolicy,
+    int TargetGroupSize,
+    int QualifiersPerGroup,
+    KnockoutConfig Knockout,
+    PlatformPolicy KnockoutPolicy,
+    ClubAllocationMode ClubAllocation,
+    int MinimumStarsTenths,
+    bool UniqueClubPerDivision,
+    int? RoundDeadlineDays)
+{
+    /// <summary>First edition defaults: groups + knockout (DP-01), same platform in the first stage (D1), star-pool draw (DP-03).</summary>
+    public static DivisionConfig Default { get; } = new(
+        CompetitionFormat.GroupsThenKnockout,
+        HomeAndAway: true,
+        PlatformPolicy.SamePlatform,
+        TargetGroupSize: 4,
+        QualifiersPerGroup: 2,
+        KnockoutConfig.Default,
+        PlatformPolicy.CompatiblePlatforms,
+        ClubAllocationMode.DrawFromStarPool,
+        MinimumStarsTenths: 0,
+        UniqueClubPerDivision: true,
+        RoundDeadlineDays: 7);
+
+    public bool HasGroups => Format is CompetitionFormat.Groups or CompetitionFormat.GroupsThenKnockout;
+
+    public bool HasKnockout => Format is CompetitionFormat.Knockout or CompetitionFormat.GroupsThenKnockout;
+
+    public void Validate(Validator v, string prefix)
+    {
+        v.Require(Enum.IsDefined(Format), $"{prefix}.format", "Formato inválido.");
+        v.Require(Enum.IsDefined(FirstStagePolicy) && Enum.IsDefined(KnockoutPolicy), $"{prefix}.policy", "Política de plataforma inválida.");
+        if (HasGroups)
+        {
+            v.Require(TargetGroupSize is >= 2 and <= 16, $"{prefix}.targetGroupSize", "Tamanho de grupo deve ser de 2 a 16.");
+        }
+
+        if (Format == CompetitionFormat.GroupsThenKnockout)
+        {
+            v.Require(QualifiersPerGroup >= 1 && QualifiersPerGroup < TargetGroupSize, $"{prefix}.qualifiersPerGroup", "Classificados por grupo deve ser menor que o tamanho do grupo.");
+        }
+
+        v.Require(ClubAllocation != ClubAllocationMode.AutomaticByStars, $"{prefix}.clubAllocation",
+            "Alocação automática ainda não tem regra definida pelo organizador (DP-03b). Use sorteio ou escolha manual.");
+        v.Require(Enum.IsDefined(ClubAllocation), $"{prefix}.clubAllocation", "Modo de alocação inválido.");
+        v.Require(MinimumStarsTenths is 0 || ClubEdition_IsValidStars(MinimumStarsTenths), $"{prefix}.minimumStars", "Estrelas mínimas inválidas.");
+        v.Require(RoundDeadlineDays is null or >= 1 and <= 60, $"{prefix}.roundDeadlineDays", "Prazo por rodada deve ser de 1 a 60 dias.");
+    }
+
+    private static bool ClubEdition_IsValidStars(int tenths) => Catalog.ClubEdition.IsValidStars(tenths);
+}
+
+public sealed record RegistrationData(Guid ParticipantId, Guid PlatformId, Guid? ClubEditionId);
+
+/// <summary>DP-02 exception: platforms allowed to share the first stage, with a public, audited reason.</summary>
+public sealed record PlatformMergeData(IReadOnlyList<Guid> PlatformIds, string PublicReason);
+
+/// <summary>A championship edition (PRD §6). Belongs to exactly one game version (D4).</summary>
+public sealed class Season
+{
+    private static readonly JsonSerializerOptions ConfigJson = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+    private readonly List<Division> _divisions = [];
+
+    private Season()
+    {
+    }
+
+    public Guid Id { get; private set; }
+
+    public string Name { get; private set; } = string.Empty;
+
+    public string Edition { get; private set; } = string.Empty;
+
+    public Guid GameVersionId { get; private set; }
+
+    public string? Description { get; private set; }
+
+    public SeasonStatus Status { get; private set; }
+
+    public DateOnly? StartDate { get; private set; }
+
+    public DateOnly? EndDate { get; private set; }
+
+    public string TimeZone { get; private set; } = "America/Sao_Paulo";
+
+    public bool IsDemo { get; private set; }
+
+    public ScoringRules Rules { get; private set; } = ScoringRules.Default;
+
+    public Guid? ClonedFromSeasonId { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public DateTimeOffset? FrozenAt { get; private set; }
+
+    /// <summary>Snapshot of rules + divisions at freeze time and its SHA-256 (published as the rules version).</summary>
+    public string? FrozenConfig { get; private set; }
+
+    public string? FrozenConfigHash { get; private set; }
+
+    public IReadOnlyList<Division> Divisions => _divisions;
+
+    public bool IsFrozen => FrozenAt is not null;
+
+    public static Season Create(SeasonData data, DateTimeOffset now, Guid? clonedFrom = null)
+    {
+        var season = new Season { Id = Guid.CreateVersion7(), Status = SeasonStatus.Draft, CreatedAt = now, ClonedFromSeasonId = clonedFrom };
+        season.Update(data);
+        if (season._divisions.Count == 0)
+        {
+            season._divisions.Add(new Division(season.Id, "Divisão única", 1, DivisionConfig.Default));
+        }
+
+        return season;
+    }
+
+    public void Update(SeasonData data)
+    {
+        EnsureEditable();
+        var v = new Validator();
+        var name = v.Text(data.Name, "name", "Nome", 2, 80);
+        var edition = v.Text(data.Edition, "edition", "Edição", 1, 40);
+        var description = v.OptionalText(data.Description, "description", "Descrição", 2000);
+        v.Require(data.StartDate is null || data.EndDate is null || data.EndDate >= data.StartDate, "endDate", "Fim deve ser depois do início.");
+        v.Require(data.GameVersionId != Guid.Empty, "gameVersionId", "Escolha a versão do jogo.");
+        data.Rules.Validate();
+
+        var divisions = data.Divisions;
+        if (divisions is not null)
+        {
+            v.Require(divisions.Count is >= 1 and <= 8, "divisions", "Um campeonato tem de 1 a 8 divisões.");
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < divisions.Count; i++)
+            {
+                var divisionName = v.Text(divisions[i].Name, $"divisions[{i}].name", "Nome da divisão", 1, 40);
+                v.Require(names.Add(divisionName), $"divisions[{i}].name", "Nome de divisão repetido.");
+                divisions[i].Config.Validate(v, $"divisions[{i}]");
+            }
+        }
+
+        v.ThrowIfInvalid();
+
+        Name = name;
+        Edition = edition;
+        Description = description;
+        GameVersionId = data.GameVersionId;
+        StartDate = data.StartDate;
+        EndDate = data.EndDate;
+        IsDemo = data.IsDemo;
+        Rules = data.Rules;
+
+        if (divisions is not null)
+        {
+            // Keep existing divisions (and their registrations) by id; add new ones; remove the missing ones.
+            var keep = new List<Division>();
+            for (var i = 0; i < divisions.Count; i++)
+            {
+                var input = divisions[i];
+                var existing = input.Id is { } id ? _divisions.FirstOrDefault(d => d.Id == id) : null;
+                if (existing is null)
+                {
+                    keep.Add(new Division(Id, input.Name.Trim(), i + 1, input.Config));
+                }
+                else
+                {
+                    existing.Configure(input.Name.Trim(), i + 1, input.Config);
+                    keep.Add(existing);
+                }
+            }
+
+            _divisions.Clear();
+            _divisions.AddRange(keep);
+        }
+    }
+
+    public Division Division(Guid divisionId) =>
+        _divisions.FirstOrDefault(d => d.Id == divisionId) ?? throw new DomainValidationException("divisionId", "Divisão não encontrada.");
+
+    public void SetRegistrations(Guid divisionId, IReadOnlyList<RegistrationData> registrations)
+    {
+        EnsureEditable();
+        var others = _divisions.Where(d => d.Id != divisionId).SelectMany(d => d.Registrations).Select(r => r.ParticipantId).ToHashSet();
+        var v = new Validator();
+        for (var i = 0; i < registrations.Count; i++)
+        {
+            v.Require(!others.Contains(registrations[i].ParticipantId), $"registrations[{i}].participantId", "Participante já inscrito em outra divisão.");
+        }
+
+        v.ThrowIfInvalid();
+        Division(divisionId).SetRegistrations(registrations);
+    }
+
+    public void SetPlatformMerges(Guid divisionId, IReadOnlyList<PlatformMergeData> merges)
+    {
+        EnsureEditable();
+        Division(divisionId).SetPlatformMerges(merges);
+    }
+
+    public void OpenRegistration()
+    {
+        Require(SeasonStatus.Draft, "Só um rascunho pode abrir inscrições.");
+        Status = SeasonStatus.Registration;
+    }
+
+    public void BackToDraft()
+    {
+        Require(SeasonStatus.Registration, "Só é possível voltar ao rascunho durante as inscrições.");
+        Status = SeasonStatus.Draft;
+    }
+
+    /// <summary>
+    /// Leaving registration freezes the engine rules and structure (PRD §6 "Congelamento", D7).
+    /// The caller must have checked feasibility with the engine first.
+    /// </summary>
+    public void CloseRegistrationAndFreeze(DateTimeOffset now)
+    {
+        Require(SeasonStatus.Registration, "Só é possível congelar ao fechar as inscrições.");
+        if (_divisions.Any(d => d.Registrations.Count < 2))
+        {
+            throw new DomainValidationException("registrations", "Cada divisão precisa de pelo menos 2 inscritos.");
+        }
+
+        var snapshot = JsonSerializer.Serialize(
+            new
+            {
+                Id,
+                Name,
+                Edition,
+                GameVersionId,
+                Rules,
+                Divisions = _divisions.OrderBy(d => d.Order).Select(d => new
+                {
+                    d.Id,
+                    d.Name,
+                    d.Order,
+                    d.Config,
+                    Registrations = d.Registrations.OrderBy(r => r.ParticipantId).Select(r => new { r.ParticipantId, r.PlatformId, r.ClubEditionId }),
+                    PlatformMerges = d.PlatformMerges,
+                }),
+            },
+            ConfigJson);
+
+        FrozenConfig = snapshot;
+        FrozenConfigHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot)));
+        FrozenAt = now;
+        Status = SeasonStatus.Draw;
+    }
+
+    private void Require(SeasonStatus expected, string message)
+    {
+        if (Status != expected)
+        {
+            throw new DomainValidationException("status", message);
+        }
+    }
+
+    private void EnsureEditable()
+    {
+        if (Status is not (SeasonStatus.Draft or SeasonStatus.Registration))
+        {
+            throw new DomainValidationException("status", "Campeonato congelado: regras e inscrições não podem mais ser alteradas.");
+        }
+    }
+}
+
+public sealed record DivisionData(Guid? Id, string Name, DivisionConfig Config);
+
+public sealed record SeasonData(
+    string Name,
+    string Edition,
+    Guid GameVersionId,
+    string? Description,
+    DateOnly? StartDate,
+    DateOnly? EndDate,
+    bool IsDemo,
+    ScoringRules Rules,
+    IReadOnlyList<DivisionData>? Divisions);
+
+public sealed class Division
+{
+    private readonly List<Registration> _registrations = [];
+    private readonly List<PlatformMerge> _platformMerges = [];
+
+    private Division()
+    {
+    }
+
+    internal Division(Guid seasonId, string name, int order, DivisionConfig config)
+    {
+        Id = Guid.CreateVersion7();
+        SeasonId = seasonId;
+        Configure(name, order, config);
+    }
+
+    public Guid Id { get; private set; }
+
+    public Guid SeasonId { get; private set; }
+
+    public string Name { get; private set; } = string.Empty;
+
+    public int Order { get; private set; }
+
+    public DivisionConfig Config { get; private set; } = DivisionConfig.Default;
+
+    public IReadOnlyList<Registration> Registrations => _registrations;
+
+    public IReadOnlyList<PlatformMerge> PlatformMerges => _platformMerges;
+
+    internal void Configure(string name, int order, DivisionConfig config)
+    {
+        Name = name;
+        Order = order;
+        Config = config;
+        if (config.ClubAllocation != ClubAllocationMode.Manual)
+        {
+            foreach (var registration in _registrations)
+            {
+                registration.ClearClub();
+            }
+        }
+    }
+
+    internal void SetRegistrations(IReadOnlyList<RegistrationData> registrations)
+    {
+        var v = new Validator();
+        var participants = new HashSet<Guid>();
+        var clubs = new HashSet<Guid>();
+        for (var i = 0; i < registrations.Count; i++)
+        {
+            var r = registrations[i];
+            v.Require(participants.Add(r.ParticipantId), $"registrations[{i}].participantId", "Participante inscrito duas vezes.");
+            v.Require(r.PlatformId != Guid.Empty, $"registrations[{i}].platformId", "Informe a plataforma da edição.");
+            if (r.ClubEditionId is { } club)
+            {
+                v.Require(Config.ClubAllocation == ClubAllocationMode.Manual, $"registrations[{i}].clubEditionId", "Clube só é escolhido aqui no modo manual.");
+                v.Require(!Config.UniqueClubPerDivision || clubs.Add(club), $"registrations[{i}].clubEditionId", "Clube repetido na divisão.");
+            }
+        }
+
+        v.ThrowIfInvalid();
+
+        // Update in place (keeps row identity; avoids delete+insert clashes on the unique participant index).
+        var incoming = registrations.ToDictionary(r => r.ParticipantId);
+        _registrations.RemoveAll(r => !incoming.ContainsKey(r.ParticipantId));
+        foreach (var data in registrations)
+        {
+            var existing = _registrations.FirstOrDefault(r => r.ParticipantId == data.ParticipantId);
+            if (existing is null)
+            {
+                _registrations.Add(new Registration(data.ParticipantId, data.PlatformId, data.ClubEditionId));
+            }
+            else
+            {
+                existing.Update(data.PlatformId, data.ClubEditionId);
+            }
+        }
+    }
+
+    internal void SetPlatformMerges(IReadOnlyList<PlatformMergeData> merges)
+    {
+        var v = new Validator();
+        var result = new List<PlatformMerge>();
+        for (var i = 0; i < merges.Count; i++)
+        {
+            v.Require(merges[i].PlatformIds.Distinct().Count() >= 2, $"platformMerges[{i}].platformIds", "Informe pelo menos 2 plataformas.");
+            var reason = v.Text(merges[i].PublicReason, $"platformMerges[{i}].publicReason", "Motivo público", 10, 500);
+            result.Add(new PlatformMerge([.. merges[i].PlatformIds.Distinct()], reason));
+        }
+
+        v.ThrowIfInvalid();
+        _platformMerges.Clear();
+        _platformMerges.AddRange(result);
+    }
+}
+
+public sealed class Registration
+{
+    private Registration()
+    {
+    }
+
+    internal Registration(Guid participantId, Guid platformId, Guid? clubEditionId)
+    {
+        Id = Guid.CreateVersion7();
+        ParticipantId = participantId;
+        PlatformId = platformId;
+        ClubEditionId = clubEditionId;
+    }
+
+    public Guid Id { get; private set; }
+
+    public Guid ParticipantId { get; private set; }
+
+    /// <summary>Platform declared for this edition (D1).</summary>
+    public Guid PlatformId { get; private set; }
+
+    /// <summary>Only in manual mode: club chosen by the organizer (published as "definido pela organização").</summary>
+    public Guid? ClubEditionId { get; private set; }
+
+    internal void ClearClub() => ClubEditionId = null;
+
+    internal void Update(Guid platformId, Guid? clubEditionId)
+    {
+        PlatformId = platformId;
+        ClubEditionId = clubEditionId;
+    }
+}
+
+public sealed class PlatformMerge
+{
+    private PlatformMerge()
+    {
+    }
+
+    internal PlatformMerge(List<Guid> platformIds, string publicReason)
+    {
+        Id = Guid.CreateVersion7();
+        PlatformIds = platformIds;
+        PublicReason = publicReason;
+    }
+
+    public Guid Id { get; private set; }
+
+    public List<Guid> PlatformIds { get; private set; } = [];
+
+    public string PublicReason { get; private set; } = string.Empty;
+}

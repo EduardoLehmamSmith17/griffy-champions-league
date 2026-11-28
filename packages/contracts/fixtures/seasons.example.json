@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-28T12:00:00+00:00",
+  "seasons": [
+    {
+      "id": "0193a000-0000-7000-8000-0000000000c1",
+      "name": "Griffy Champions League",
+      "edition": "Temporada 1",
+      "gameVersion": "EA SPORTS FC 27",
+      "status": "Draw",
+      "frozenAt": "2026-11-28T12:00:00+00:00",
+      "rulesHash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "rules": {
+        "pointsWin": 3,
+        "pointsDraw": 1,
+        "pointsLoss": 0,
+        "tieBreakers": ["Points", "GoalDifference", "GoalsFor", "HeadToHead", "Wins", "PlayoffMatch"],
+        "walkoverWinnerGoals": 1,
+        "walkoverLoserGoals": 0
+      },
+      "divisions": [
+        {
+          "id": "0193a000-0000-7000-8000-0000000000d1",
+          "name": "Divisão única",
+          "format": "GroupsThenKnockout",
+          "homeAndAway": true,
+          "firstStagePolicy": "SamePlatform",
+          "targetGroupSize": 4,
+          "qualifiersPerGroup": 2,
+          "twoLeggedKnockout": true,
+          "singleLegFinal": true,
+          "thirdPlaceMatch": true,
+          "clubAllocation": "DrawFromStarPool",
+          "platformMerges": [
+            { "platforms": ["PS5", "PC"], "publicReason": "Só um jogador de PC inscrito nesta edição." }
+          ],
+          "entrants": [
+            {
+              "participantId": "0193a000-0000-7000-8000-0000000000aa",
+              "displayName": "Jogador Exemplo",
+              "platform": "PS5",
+              "club": null,
+              "clubDefinedByOrganizer": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

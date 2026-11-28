@@ -1,0 +1,92 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Griffy.Domain.Catalog;
+using Griffy.Domain.Competition;
+using Griffy.Domain.Competition.Engine;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace Griffy.Infrastructure.Persistence.Configurations;
+
+/// <summary>Engine parameters are stored as jsonb value objects (they are always read and replaced as a whole).</summary>
+internal static class JsonValue
+{
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
+    public static PropertyBuilder<T> AsJson<T>(this PropertyBuilder<T> property)
+        where T : class
+    {
+        var converter = new ValueConverter<T, string>(
+            v => JsonSerializer.Serialize(v, Options),
+            v => JsonSerializer.Deserialize<T>(v, Options)!);
+        var comparer = new ValueComparer<T>(
+            (a, b) => JsonSerializer.Serialize(a, Options) == JsonSerializer.Serialize(b, Options),
+            v => JsonSerializer.Serialize(v, Options).GetHashCode(StringComparison.Ordinal),
+            v => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(v, Options), Options)!);
+        return property.HasConversion(converter, comparer).HasColumnType("jsonb");
+    }
+}
+
+internal sealed class SeasonConfiguration : IEntityTypeConfiguration<Season>
+{
+    public void Configure(EntityTypeBuilder<Season> builder)
+    {
+        builder.ToTable("seasons");
+        builder.HasKey(s => s.Id);
+        builder.Property(s => s.Name).HasMaxLength(80).IsRequired();
+        builder.Property(s => s.Edition).HasMaxLength(40).IsRequired();
+        builder.Property(s => s.Description).HasMaxLength(2000);
+        builder.Property(s => s.TimeZone).HasMaxLength(60).IsRequired();
+        builder.Property(s => s.Rules).AsJson().IsRequired();
+        builder.Property(s => s.FrozenConfig).HasColumnType("jsonb");
+        builder.Property(s => s.FrozenConfigHash).HasMaxLength(64).IsFixedLength();
+        builder.HasIndex(s => new { s.Name, s.Edition }).IsUnique();
+        builder.HasOne<GameVersion>().WithMany().HasForeignKey(s => s.GameVersionId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.OwnsMany(s => s.Divisions, division =>
+        {
+            division.ToTable("season_divisions");
+            division.WithOwner().HasForeignKey(d => d.SeasonId);
+            division.HasKey(d => d.Id);
+            division.Property(d => d.Id).ValueGeneratedNever();
+            division.Property(d => d.Name).HasMaxLength(40).IsRequired();
+            division.Property(d => d.Config).AsJson().IsRequired();
+
+            division.OwnsMany(d => d.Registrations, registration =>
+            {
+                registration.ToTable("registrations");
+                registration.WithOwner().HasForeignKey("DivisionId");
+                registration.HasKey(r => r.Id);
+                registration.Property(r => r.Id).ValueGeneratedNever();
+                registration.HasIndex("DivisionId", nameof(Registration.ParticipantId)).IsUnique();
+            });
+            division.Navigation(d => d.Registrations).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+            division.OwnsMany(d => d.PlatformMerges, merge =>
+            {
+                merge.ToTable("platform_merges");
+                merge.WithOwner().HasForeignKey("DivisionId");
+                merge.HasKey(m => m.Id);
+                merge.Property(m => m.Id).ValueGeneratedNever();
+                merge.Property(m => m.PublicReason).HasMaxLength(500).IsRequired();
+            });
+            division.Navigation(d => d.PlatformMerges).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+        builder.Navigation(s => s.Divisions).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class CompetitionTemplateConfiguration : IEntityTypeConfiguration<CompetitionTemplate>
+{
+    public void Configure(EntityTypeBuilder<CompetitionTemplate> builder)
+    {
+        builder.ToTable("competition_templates");
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.Name).HasMaxLength(80).IsRequired();
+        builder.HasIndex(t => t.Name).IsUnique();
+        builder.Property(t => t.Rules).AsJson().IsRequired();
+        builder.Property(t => t.Divisions).AsJson().IsRequired();
+    }
+}

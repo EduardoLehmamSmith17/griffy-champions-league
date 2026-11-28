@@ -22,6 +22,7 @@ internal sealed class ParticipantConfiguration : IEntityTypeConfiguration<Partic
             identity.ToTable("participant_identities");
             identity.WithOwner().HasForeignKey("ParticipantId");
             identity.HasKey(i => i.Id);
+            identity.Property(i => i.Id).ValueGeneratedNever();
             identity.Property(i => i.Value).HasMaxLength(64).IsRequired();
         });
         builder.Navigation(p => p.Identities).UsePropertyAccessMode(PropertyAccessMode.Field);
