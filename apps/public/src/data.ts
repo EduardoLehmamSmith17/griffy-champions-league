@@ -1,16 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
 import {
+  parseDashboard,
   parseManifest,
   parseMatches,
   parseParticipants,
   parseSeasons,
   parseStandings,
+  parseStats,
   parseTransparency,
+  type PublicDashboard,
   type PublicManifest,
   type PublicMatches,
   type PublicParticipants,
   type PublicSeasons,
   type PublicStandings,
+  type PublicStats,
   type PublicTransparency,
 } from '@griffy/contracts';
 
@@ -99,6 +103,45 @@ export const useStandings = () =>
     generatedAt,
     tables: [],
   }));
+
+export const useStats = () =>
+  usePublishedFile<PublicStats>('stats', parseStats, (generatedAt) => ({
+    schemaVersion: 1,
+    generatedAt,
+    seasons: [],
+    career: {
+      players: [],
+      highlights: {
+        matches: 0,
+        goals: 0,
+        averageGoals: 0,
+        topScorer: null,
+        bestDefence: null,
+        mostWins: null,
+        mostPlayed: null,
+        bestCampaign: null,
+        longestWinStreak: null,
+        longestUnbeatenStreak: null,
+        biggestWin: null,
+      },
+    },
+    versions: [],
+  }));
+
+export const useDashboard = () =>
+  usePublishedFile<PublicDashboard>('dashboard', parseDashboard, (generatedAt) => ({
+    schemaVersion: 1,
+    generatedAt,
+    currentSeason: null,
+    announcements: [],
+  }));
+
+/** Public display names (participants.json); unknown ids show a neutral label. */
+export function useNames() {
+  const participants = useParticipants();
+  const names = new Map((participants.data?.participants ?? []).map((p) => [p.id, p.displayName]));
+  return (id: string) => names.get(id) ?? 'Jogador';
+}
 
 /** The season the manifest marks as current (registration, draw or in progress). */
 export function useCurrentSeason() {

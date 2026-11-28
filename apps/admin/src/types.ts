@@ -1,4 +1,4 @@
-import type { MatchState, ResultEventType } from '@griffy/contracts';
+import type { MatchState, PublicDashboard, PublicStats, ResultEventType } from '@griffy/contracts';
 
 /** DTOs of the local API (Griffy.Application). Enums travel as strings. */
 
@@ -358,4 +358,31 @@ export interface StandingTable {
   division: string;
   group: string | null;
   rows: StandingRow[];
+}
+
+export interface SeasonName {
+  id: string;
+  name: string;
+  isDemo: boolean;
+}
+
+export interface AdminStats {
+  stats: PublicStats;
+  names: Record<string, string>;
+  seasons: SeasonName[];
+}
+
+export interface AdminDashboard {
+  dashboard: PublicDashboard;
+  season: SeasonName | null;
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  expiresOn: string | null;
+  isDemo: boolean;
+  isActive: boolean;
+  createdAt: string;
 }

@@ -1,0 +1,141 @@
+using Griffy.Application.Common;
+using Griffy.Domain.Competition;
+using Griffy.Domain.Competition.Engine;
+using Griffy.Domain.Matches;
+using Microsoft.EntityFrameworkCore;
+
+namespace Griffy.Application.Publishing;
+
+/// <summary>
+/// Public statistics (stats.json): per season, career (all official championships, DP-12) and per game version.
+/// Every number comes from <see cref="StatsCalculator"/> over official results; the site only displays them.
+/// Contract: packages/contracts (stats schema) and fixtures/stats.example.json.
+/// </summary>
+public sealed record PublicStats(
+    int SchemaVersion,
+    DateTimeOffset GeneratedAt,
+    IReadOnlyList<PublicSeasonStats> Seasons,
+    PublicStatsBlock Career,
+    IReadOnlyList<PublicVersionStats> Versions)
+{
+    public const int CurrentSchemaVersion = 1;
+    public const string Key = "stats.json";
+}
+
+public sealed record PublicStatsBlock(IReadOnlyList<PublicPlayerStats> Players, PublicHighlights Highlights);
+
+public sealed record PublicSeasonStats(Guid SeasonId, IReadOnlyList<PublicPlayerStats> Players, PublicHighlights Highlights);
+
+public sealed record PublicVersionStats(string GameVersion, IReadOnlyList<PublicPlayerStats> Players, PublicHighlights Highlights);
+
+public sealed record PublicPlayerStats(
+    Guid ParticipantId,
+    int Played,
+    int Wins,
+    int Draws,
+    int Losses,
+    int GoalsFor,
+    int GoalsAgainst,
+    int GoalDifference,
+    int Points,
+    int PossiblePoints,
+    decimal PointsPercentage,
+    int LongestWinStreak,
+    int LongestUnbeatenStreak,
+    int LongestWinlessStreak,
+    IReadOnlyList<string> RecentForm,
+    PublicStatMatch? BiggestWin,
+    PublicStatMatch? BiggestLoss);
+
+public sealed record PublicStatMatch(Guid MatchId, Guid ParticipantId, Guid OpponentId, int GoalsFor, int GoalsAgainst);
+
+public sealed record PublicLeader(IReadOnlyList<Guid> ParticipantIds, int Value, int Played);
+
+public sealed record PublicHighlights(
+    int Matches,
+    int Goals,
+    decimal AverageGoals,
+    PublicLeader? TopScorer,
+    PublicLeader? BestDefence,
+    PublicLeader? MostWins,
+    PublicLeader? MostPlayed,
+    PublicLeader? BestCampaign,
+    PublicLeader? LongestWinStreak,
+    PublicLeader? LongestUnbeatenStreak,
+    PublicStatMatch? BiggestWin);
+
+public static class PublicStatsBuilder
+{
+    /// <summary>
+    /// Builds statistics. <paramref name="includeDemo"/> (admin only) adds demo seasons to the per-season list;
+    /// career and game-version totals always use real championships only.
+    /// </summary>
+    public static async Task<PublicStats> BuildAsync(IAppDbContext db, DateTimeOffset now, CancellationToken ct, bool includeDemo = false)
+    {
+        var seasons = await db.Seasons.AsNoTracking()
+            .Where(s => s.Status != SeasonStatus.Draft && (includeDemo || !s.IsDemo))
+            .OrderByDescending(s => s.CreatedAt)
+            .ToListAsync(ct);
+        var seasonIds = seasons.Select(s => s.Id).ToList();
+        var matches = await db.Matches.AsNoTracking().Where(m => seasonIds.Contains(m.SeasonId)).ToListAsync(ct);
+        var versions = await db.GameVersions.AsNoTracking().ToDictionaryAsync(v => v.Id, v => v.Name, ct);
+        var demoParticipants = includeDemo ? [] : await db.Participants.AsNoTracking().Where(p => p.IsDemo).Select(p => p.Id).ToHashSetAsync(ct);
+
+        var bySeason = seasons.ToDictionary(s => s.Id, s => ToStatMatches(s, matches.Where(m => m.SeasonId == s.Id), demoParticipants));
+        var real = seasons.Where(s => !s.IsDemo).ToList();
+
+        return new PublicStats(
+            PublicStats.CurrentSchemaVersion,
+            now,
+            seasons.Select(s => Block(bySeason[s.Id], (players, highlights) => new PublicSeasonStats(s.Id, players, highlights))).ToList(),
+            Block(real.SelectMany(s => bySeason[s.Id]), (players, highlights) => new PublicStatsBlock(players, highlights)),
+            real.GroupBy(s => s.GameVersionId)
+                .Select(g => Block(g.SelectMany(s => bySeason[s.Id]), (players, highlights) => new PublicVersionStats(versions.GetValueOrDefault(g.Key, "?"), players, highlights)))
+                .OrderBy(v => v.GameVersion, StringComparer.Ordinal)
+                .ToList());
+    }
+
+    /// <summary>Official results only (confirmed, corrected or walkover); voided and scheduled matches are ignored.</summary>
+    public static List<StatMatch> ToStatMatches(Season season, IEnumerable<Match> matches, IReadOnlySet<Guid> excluded) =>
+        matches
+            .Where(m => m.OfficialResult is not null && !excluded.Contains(m.HomeId) && !excluded.Contains(m.AwayId))
+            .Select(m => new StatMatch(
+                m.Id, m.HomeId, m.AwayId, m.OfficialResult!.HomeGoals, m.OfficialResult.AwayGoals, m.FirstRecordedAt!.Value,
+                season.Rules.PointsWin, season.Rules.PointsDraw, season.Rules.PointsLoss))
+            .ToList();
+
+    private static T Block<T>(IEnumerable<StatMatch> matches, Func<IReadOnlyList<PublicPlayerStats>, PublicHighlights, T> create)
+    {
+        var players = StatsCalculator.Players(matches);
+        var h = StatsCalculator.Highlight(players);
+        var ordered = players
+            .OrderByDescending(p => p.Points)
+            .ThenByDescending(p => p.GoalDifference)
+            .ThenByDescending(p => p.GoalsFor)
+            .ThenBy(p => p.ParticipantId)
+            .Select(ToPublic)
+            .ToList();
+        return create(ordered, new PublicHighlights(
+            h.Matches,
+            h.Goals,
+            h.Matches == 0 ? 0 : Math.Round((decimal)h.Goals / h.Matches, 2, MidpointRounding.AwayFromZero),
+            Leader(h.TopScorer),
+            Leader(h.BestDefence),
+            Leader(h.MostWins),
+            Leader(h.MostPlayed),
+            Leader(h.BestCampaign),
+            Leader(h.LongestWinStreak),
+            Leader(h.LongestUnbeatenStreak),
+            Match(h.BiggestWin)));
+    }
+
+    private static PublicPlayerStats ToPublic(PlayerStats p) => new(
+        p.ParticipantId, p.Played, p.Wins, p.Draws, p.Losses, p.GoalsFor, p.GoalsAgainst, p.GoalDifference, p.Points, p.PossiblePoints,
+        p.PointsPercentage, p.LongestWinStreak, p.LongestUnbeatenStreak, p.LongestWinlessStreak,
+        p.RecentForm.Select(o => o.ToString()).ToList(), Match(p.BiggestWin), Match(p.BiggestLoss));
+
+    private static PublicLeader? Leader(Leader? l) => l is null ? null : new PublicLeader(l.ParticipantIds, l.Value, l.Played);
+
+    private static PublicStatMatch? Match(PlayerMatch? m) =>
+        m is null ? null : new PublicStatMatch(m.MatchId, m.ParticipantId, m.OpponentId, m.GoalsFor, m.GoalsAgainst);
+}

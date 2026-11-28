@@ -324,7 +324,10 @@ Resultado oficial: o último evento, se for `Confirmed`, `Corrected` ou `Walkove
 **Priv** (DP-09). Foto do placar (PNG/JPEG/WebP validada pela assinatura e regravada em WebP sem EXIF, guardada no banco) ou link https da gravação. Retenção de 1 ano (`ExpiresAt`). Nunca publicada.
 
 ### MatchEvent
-Gols (autor), assistências, cartões — opcionais por campeonato `⚠ DP-11`. Vinculados ao `MatchResultEvent` que os registrou.
+Fora do MVP (DP-11): autor do gol, assistências e cartões não são registrados. Artilharia = gols do placar.
+
+### Announcement
+Aviso do organizador no painel: título (3 a 80), texto puro (1 a 500), validade opcional (`ExpiresOn`, inclusiva), demonstração (nunca publicado).
 
 ## 8. Derivados (projeções)
 
@@ -338,7 +341,7 @@ Gols (autor), assistências, cartões — opcionais por campeonato `⚠ DP-11`. 
 | Achievement | Encerramento | Prêmios configurados (artilheiro, melhor defesa, melhor campanha) |
 | HallOfFame | TitleRecord + PlayerStatistics | Rankings da PRD §11 com temporadas que compõem cada total |
 
-Aproveitamento em mata-mata `⚠ DP-12`. Escopo de "artilharia" `⚠ DP-11`.
+Implementado no PROMPT 06: `StatsCalculator` (motor puro) calcula `PlayerStatistics`, `Record` e os destaques (artilheiro, melhor defesa, melhor campanha, mais vitórias, mais jogos, sequências, maior goleada) a partir dos resultados oficiais, sem nada gravado. Regras: todas as partidas oficiais contam, mata-mata incluído (DP-12); pontos pela regra congelada de cada campeonato; pênaltis = empate (DP-08); WO conta (DP-07); artilharia = gols do placar (DP-11); jejum = jogos sem vencer; a ordem das sequências é a do primeiro lançamento do resultado (correções não mudam a posição). Empates nos destaques mostram todos os empatados.
 
 ## 9. Publicação e auditoria
 

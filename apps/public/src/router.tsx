@@ -1,10 +1,17 @@
+import { lazy, Suspense } from 'react';
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
 import { AppShell, EmptyState, PageHeader } from '@griffy/ui';
 import { publicPages, type PublicPage } from './navigation';
 import { HomePage, PlayersPage, SectionPage } from './pages';
-import { GamesPage, TablesPage } from './results-page';
-import { CurrentSeasonPage } from './season-page';
-import { TransparencyPage } from './transparency-page';
+
+// Pages other than the home are loaded on demand (code splitting keeps every chunk small).
+const PlayerPage = lazy(() => import('./player-page').then((m) => ({ default: m.PlayerPage })));
+const GamesPage = lazy(() => import('./results-page').then((m) => ({ default: m.GamesPage })));
+const TablesPage = lazy(() => import('./results-page').then((m) => ({ default: m.TablesPage })));
+const CurrentSeasonPage = lazy(() => import('./season-page').then((m) => ({ default: m.CurrentSeasonPage })));
+const TransparencyPage = lazy(() =>
+  import('./transparency-page').then((m) => ({ default: m.TransparencyPage })),
+);
 
 function RootLayout() {
   return (
@@ -24,7 +31,15 @@ function RootLayout() {
       )}
       footer="Dados oficiais publicados pelo organizador."
     >
-      <Outlet />
+      <Suspense
+        fallback={
+          <p className="text-sm text-charcoal-300" role="status">
+            Carregando…
+          </p>
+        }
+      >
+        <Outlet />
+      </Suspense>
     </AppShell>
   );
 }
@@ -58,4 +73,10 @@ const routes = publicPages.map((page) =>
   }),
 );
 
-export const router = createRouter({ routeTree: rootRoute.addChildren(routes) });
+const playerRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/jogadores/$participantId',
+  component: PlayerPage,
+});
+
+export const router = createRouter({ routeTree: rootRoute.addChildren([...routes, playerRoute]) });

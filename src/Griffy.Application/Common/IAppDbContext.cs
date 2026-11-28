@@ -1,3 +1,4 @@
+using Griffy.Domain.Announcements;
 using Griffy.Domain.Assets;
 using Griffy.Domain.Catalog;
 using Griffy.Domain.Competition;
@@ -32,6 +33,8 @@ public interface IAppDbContext
     DbSet<Match> Matches { get; }
 
     DbSet<MatchEvidence> MatchEvidence { get; }
+
+    DbSet<Announcement> Announcements { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

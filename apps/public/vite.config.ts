@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { localPublishedData } from '../../tools/vite/local-published-data.ts';
+import { vendorChunk } from '../../tools/vite/chunks.ts';
 import { buildHeadersFile, normalizeDataOrigin } from './security-headers.ts';
 
 /** Build only: writes dist/_headers (Cloudflare Pages) with the CSP and security headers. */
@@ -39,6 +40,7 @@ export default defineConfig(({ mode }) => {
       sourcemap: false,
       // No inline assets: keeps CSP strict (no data: scripts or styles).
       assetsInlineLimit: 0,
+      rolldownOptions: { output: { manualChunks: vendorChunk } },
     },
   };
 });

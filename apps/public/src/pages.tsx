@@ -1,6 +1,8 @@
+import { Link } from '@tanstack/react-router';
 import { identityKindLabels, seasonStatusLabels } from '@griffy/contracts';
 import { Avatar, Badge, Card, Emblem, EmptyState, PageHeader } from '@griffy/ui';
 import { DataNotPublishedError, imageUrl, useCurrentSeason, useManifest, useParticipants } from './data';
+import { HomePanel } from './home-panel';
 import type { PublicPage } from './navigation';
 
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
@@ -67,6 +69,9 @@ export function HomePage({ page }: { page: PublicPage }) {
               <p className="mt-2 text-sm text-charcoal-300">Nenhum campeonato em andamento.</p>
             )}
           </Card>
+          <div className="sm:col-span-2">
+            <HomePanel />
+          </div>
         </div>
       )}
     </>
@@ -113,9 +118,14 @@ export function PlayersPage({ page }: { page: PublicPage }) {
               <Card className="flex h-full items-start gap-4">
                 <Avatar name={player.displayName} src={imageUrl(player.photoPath)} className="size-14" />
                 <div className="min-w-0">
-                  <p className="truncate font-display text-lg font-semibold" data-testid="player-name">
+                  <Link
+                    to="/jogadores/$participantId"
+                    params={{ participantId: player.id }}
+                    className="block truncate font-display text-lg font-semibold hover:text-gold-300"
+                    data-testid="player-name"
+                  >
                     {player.displayName}
-                  </p>
+                  </Link>
                   {player.platforms.length > 0 ? (
                     <div className="mt-2 flex flex-wrap gap-1">
                       {player.platforms.map((platform) => (

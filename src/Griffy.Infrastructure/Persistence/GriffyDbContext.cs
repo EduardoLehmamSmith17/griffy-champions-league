@@ -1,4 +1,5 @@
 using Griffy.Application.Common;
+using Griffy.Domain.Announcements;
 using Griffy.Domain.Assets;
 using Griffy.Domain.Catalog;
 using Griffy.Domain.Competition;
@@ -34,6 +35,8 @@ public sealed class GriffyDbContext(DbContextOptions<GriffyDbContext> options) :
     public DbSet<Match> Matches => Set<Match>();
 
     public DbSet<MatchEvidence> MatchEvidence => Set<MatchEvidence>();
+
+    public DbSet<Announcement> Announcements => Set<Announcement>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

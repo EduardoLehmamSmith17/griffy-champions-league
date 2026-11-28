@@ -15,7 +15,8 @@
 | PROMPT 03 — Campeonatos e motor | Concluída em 28/11/2026 |
 | PROMPT 04 — Sorteio verificável | Concluída em 28/11/2026 (inclui o modelo de resposta e o leitor de placar beta) |
 | PROMPT 05 — Jogos, calendário, resultados e classificação | Concluída em 28/11/2026 (mata-mata a partir dos grupos espera DP-22) |
-| PROMPT 06 — Dashboard e estatísticas | Próxima |
+| PROMPT 06 — Dashboard, estatísticas e perfis | Concluída em 28/11/2026 |
+| PROMPT 07 — Rivalidades, freguesia e Hall da Fama | Próxima |
 
 ## Decisões pendentes
 
@@ -35,8 +36,8 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-08 | ~~Prorrogação e pênaltis~~ **Resolvida em 28/11/2026** | **Gols da prorrogação contam**: o placar registrado inclui a prorrogação; o vencedor nos pênaltis é registrado à parte; pênaltis nunca contam como gol. Nas estatísticas de carreira, decisão por pênaltis conta como empate. | — |
 | DP-09 | ~~Gravações e evidências~~ **Resolvida em 28/11/2026** | **Foto no sistema, vídeo por link**: a foto do placar é enviada ao sistema (privada, retenção de 1 ano). A gravação fica onde o jogador quiser e só o link é guardado. Nada disso aparece no site público. | — |
 | DP-10 | ~~IDs de plataforma públicos~~ **Resolvida em 28/11/2026** | **Só com consentimento**: o ID é privado por padrão. Cada identidade tem a marcação "autoriza publicar", e só as marcadas entram no JSON público. | — |
-| DP-11 | Estatísticas individuais obrigatórias | Gols por jogador do jogo (autor), assistências, cartões: obrigatórios, opcionais ou fora do MVP? "Artilharia" no PRD = gols marcados pelo participante (soma dos placares) — confirmar. | 05 |
-| DP-12 | Escopo das estatísticas de carreira | Partidas de mata-mata entram em aproveitamento (pontos possíveis)? Amistosos e copas entram nas estatísticas de carreira e no H2H, ou só competições principais? | 06 |
+| DP-11 | ~~Estatísticas individuais~~ **Resolvida em 28/11/2026** | **Gols do placar**: artilharia = gols marcados pelo participante, somando os placares oficiais das suas partidas (prorrogação conta, pênaltis não). Autor do gol dentro do jogo, assistências e cartões ficam fora do MVP. | — |
+| DP-12 | ~~Escopo das estatísticas de carreira~~ **Resolvida em 28/11/2026** | **Todas as partidas oficiais**: grupos, pontos corridos e mata-mata entram nas estatísticas e no aproveitamento (pontos da regra congelada de cada campeonato; decisão por pênaltis = empate, DP-08; WO conta, DP-07). Amistosos e copas, quando existirem (PROMPT 07), ficam fora da carreira principal, com filtro próprio. Também decidido: **jejum = maior sequência de jogos sem vencer** (par da invencibilidade = jogos sem perder); **avisos do organizador** entram no painel (título, texto curto, validade; texto puro). | — |
 | DP-13 | Hall da Fama por categoria | Título de divisão inferior ou copa conta como "título" no ranking de maiores campeões, ou em ranking separado? | 07 |
 | DP-14 | Divisões a partir da 2ª edição | Critério de distribuição (classificação anterior, ranking histórico) e se haverá acesso/rebaixamento. | 07 (futuro) |
 | DP-15 | ~~Status "suspenso" público?~~ **Resolvida em 28/11/2026** | **Não mostrar**: o status (ativo, inativo, suspenso) fica só no admin. O perfil público mantém o histórico. | — |
@@ -205,6 +206,7 @@ Entregue em 28/11/2026: R01, R02 (cards por rodada; filtros ficam para depois), 
 
 - [D01] Dashboard e página do campeonato (06) — R07
 - [D02] Estatísticas de temporada/carreira/versão e recordes (06) — R04, DP-12
+- Entregue em 28/11/2026 (PROMPT 06): D01 (painel no admin e no site, avisos do organizador, perfil do jogador) e D02. Filtros por plataforma e período ficam para depois. Banner do campeão espera o encerramento (PROMPT 07).
 - [H01] Rivalidades com rótulos transparentes (07) — R04
 - [H02] Encerramento de temporada, TitleRecord e Hall da Fama (07) — R04, DP-13
 - [H03] Importação de históricos (07) — H02

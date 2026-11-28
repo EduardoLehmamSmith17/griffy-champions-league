@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-28T18:00:00+00:00",
+  "seasons": [
+    {
+      "seasonId": "0193a000-0000-7000-8000-0000000000c1",
+      "players": [
+        {
+          "participantId": "0193a000-0000-7000-8000-0000000000aa",
+          "played": 1,
+          "wins": 1,
+          "draws": 0,
+          "losses": 0,
+          "goalsFor": 2,
+          "goalsAgainst": 1,
+          "goalDifference": 1,
+          "points": 3,
+          "possiblePoints": 3,
+          "pointsPercentage": 100.0,
+          "longestWinStreak": 1,
+          "longestUnbeatenStreak": 1,
+          "longestWinlessStreak": 0,
+          "recentForm": ["Win"],
+          "biggestWin": {
+            "matchId": "0196f3a0-0000-7000-8000-000000000101",
+            "participantId": "0193a000-0000-7000-8000-0000000000aa",
+            "opponentId": "0193a000-0000-7000-8000-0000000000ab",
+            "goalsFor": 2,
+            "goalsAgainst": 1
+          },
+          "biggestLoss": null
+        }
+      ],
+      "highlights": {
+        "matches": 1,
+        "goals": 3,
+        "averageGoals": 3.0,
+        "topScorer": {
+          "participantIds": ["0193a000-0000-7000-8000-0000000000aa"],
+          "value": 2,
+          "played": 1
+        },
+        "bestDefence": {
+          "participantIds": ["0193a000-0000-7000-8000-0000000000aa"],
+          "value": 1,
+          "played": 1
+        },
+        "mostWins": null,
+        "mostPlayed": null,
+        "bestCampaign": null,
+        "longestWinStreak": null,
+        "longestUnbeatenStreak": null,
+        "biggestWin": {
+          "matchId": "0196f3a0-0000-7000-8000-000000000101",
+          "participantId": "0193a000-0000-7000-8000-0000000000aa",
+          "opponentId": "0193a000-0000-7000-8000-0000000000ab",
+          "goalsFor": 2,
+          "goalsAgainst": 1
+        }
+      }
+    }
+  ],
+  "career": {
+    "players": [],
+    "highlights": {
+      "matches": 0,
+      "goals": 0,
+      "averageGoals": 0,
+      "topScorer": null,
+      "bestDefence": null,
+      "mostWins": null,
+      "mostPlayed": null,
+      "bestCampaign": null,
+      "longestWinStreak": null,
+      "longestUnbeatenStreak": null,
+      "biggestWin": null
+    }
+  },
+  "versions": []
+}

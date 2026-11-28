@@ -3,7 +3,7 @@ import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanst
 import { AppShell, EmptyState, PageHeader } from '@griffy/ui';
 import { Loading, PublicationFailedBanner } from './components';
 import { adminPages, type AdminPage } from './navigation';
-import { DashboardPage, SectionPage, SettingsPage } from './pages/general';
+import { SectionPage, SettingsPage } from './pages/general';
 
 type PageProps = { page: AdminPage };
 
@@ -14,6 +14,8 @@ const ParticipantsPage = lazy(() =>
 );
 const SeasonsPage = lazy(() => import('./pages/seasons').then((m) => ({ default: m.SeasonsPage })));
 const DrawPage = lazy(() => import('./pages/draw').then((m) => ({ default: m.DrawPage })));
+const DashboardPage = lazy(() => import('./pages/dashboard').then((m) => ({ default: m.DashboardPage })));
+const StatsPage = lazy(() => import('./pages/stats').then((m) => ({ default: m.StatsPage })));
 const CalendarPage = lazy(() => import('./pages/calendar').then((m) => ({ default: m.CalendarPage })));
 
 const pages: Record<string, ComponentType<PageProps>> = {
@@ -24,6 +26,7 @@ const pages: Record<string, ComponentType<PageProps>> = {
   '/campeonatos': SeasonsPage,
   '/sorteio': DrawPage,
   '/calendario': CalendarPage,
+  '/estatisticas': StatsPage,
 };
 
 function RootLayout() {
