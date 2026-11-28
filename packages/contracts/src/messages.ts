@@ -41,6 +41,10 @@ export const successMessages = {
   drawConfirmed: 'Sorteio confirmado: semente revelada e resultado publicado.',
   drawCancelled: 'Sorteio cancelado. O compromisso fica visível no histórico público.',
   seasonFrozen: 'Inscrições fechadas e regras congeladas.',
+  fixturesGenerated: 'Calendário gerado e publicado.',
+  resultSaved: 'Resultado salvo e publicado. A tabela já foi atualizada.',
+  walkoverApplied: 'WO aplicado e publicado com o motivo.',
+  matchVoided: 'Partida anulada. O motivo aparece no histórico público.',
 } as const;
 
 export type SuccessKey = keyof typeof successMessages;

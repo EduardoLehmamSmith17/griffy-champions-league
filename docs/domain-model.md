@@ -290,35 +290,38 @@ Passo determinístico do resultado (ordem de revelação): `Order`, `Kind` (part
 
 ## 7. Partidas e resultados
 
-### Round
-`Id, StageId, GroupId?, Number, Deadline`.
+Implementado no PROMPT 05 (`src/Griffy.Domain/Matches`). Rodada é um número na partida (sem entidade própria).
 
 ### Match
 
 | Campo | Notas |
 |---|---|
-| Id, StageId, RoundId, GroupId? | |
-| HomeRegistrationId, AwayRegistrationId | Mando |
-| Leg, TieId | Ida/volta agrupadas por TieId (confronto de mata-mata) |
-| ScheduledAt, Deadline | |
-| State (derivado) | `Scheduled`, `AwaitingResult`, `InValidation`, `Confirmed`, `Disputed`, `Walkover`, `Voided` |
+| Id, SeasonId, DivisionId | |
+| Stage | `Group`, `League`, `Knockout` (mata-mata gerado depois, pendente DP-22) |
+| GroupName, Round, Leg | Grupo do sorteio, número da rodada, turno (1 ida, 2 volta) |
+| HomeId, AwayId | Participantes (mandante e visitante) |
+| Deadline | Data de início + rodada × dias por rodada, quando configurados |
+| State (derivado) | `Scheduled`, `Confirmed`, `Walkover`, `Voided`: sempre o último evento |
 
-### MatchResultEvent (append-only, ADR-002)
+Calendário: `FixtureGenerator` usa o motor puro (`RoundRobin`) sobre os grupos do sorteio confirmado ou, em pontos corridos, sobre os inscritos.
+
+### ResultEvent (append-only, ADR-002)
 
 | Campo | Notas |
 |---|---|
-| Id, MatchId, Sequence | |
-| Type | `Reported`, `Confirmed`, `Corrected`, `Disputed`, `WalkoverApplied`, `Voided` |
-| HomeGoals, AwayGoals | Tempo regulamentar `⚠ DP-08` (prorrogação/pênaltis separados?) |
-| ExtraTime / Penalties | Opcional `⚠ DP-08` |
-| WalkoverWinner | Para WO |
-| PublicReason | **Pub** (obrigatório em `Corrected`, `WalkoverApplied`, `Voided`) |
-| PrivateNote | **Priv** |
-| PreviousEventId | Para correções |
-| RecordedAt, RecordedBy | |
+| Id, MatchId, Sequence | Sequência única por partida; o histórico nunca é reescrito |
+| Type | `Confirmed`, `Corrected`, `Walkover`, `Voided` |
+| HomeGoals, AwayGoals | Incluem a prorrogação (DP-08). 0 a 99 |
+| ShootoutWinnerId | Vencedor nos pênaltis, à parte; só com placar empatado; nunca vira gol |
+| WalkoverWinnerId | Para WO. O placar do WO vem das regras congeladas e conta em tudo (DP-07) |
+| PublicReason | **Pub**, obrigatório (5 a 500) em correção, WO e anulação |
+| PrivateNote | **Priv**, nunca publicada |
+| RecordedAt | |
+
+Resultado oficial: o último evento, se for `Confirmed`, `Corrected` ou `Walkover`. Anulação tira a partida da tabela.
 
 ### MatchEvidence
-Imagem do placar ou link de gravação. **Priv** até decisão de publicação. Upload validado (PNG/JPEG/WebP por assinatura, regravado). `⚠ DP-09` retenção.
+**Priv** (DP-09). Foto do placar (PNG/JPEG/WebP validada pela assinatura e regravada em WebP sem EXIF, guardada no banco) ou link https da gravação. Retenção de 1 ano (`ExpiresAt`). Nunca publicada.
 
 ### MatchEvent
 Gols (autor), assistências, cartões — opcionais por campeonato `⚠ DP-11`. Vinculados ao `MatchResultEvent` que os registrou.

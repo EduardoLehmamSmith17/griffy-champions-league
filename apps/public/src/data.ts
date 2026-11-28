@@ -1,12 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   parseManifest,
+  parseMatches,
   parseParticipants,
   parseSeasons,
+  parseStandings,
   parseTransparency,
   type PublicManifest,
+  type PublicMatches,
   type PublicParticipants,
   type PublicSeasons,
+  type PublicStandings,
   type PublicTransparency,
 } from '@griffy/contracts';
 
@@ -45,34 +49,56 @@ export function useManifest() {
   return useQuery({ queryKey: ['manifest'], queryFn: ({ signal }) => fetchManifest(signal), retry });
 }
 
-/** Files are only read when the manifest lists them, with the manifest's version hash as cache key. */
-export function useParticipants() {
+/**
+ * Reads one published file. Files are only read when the manifest lists them, with the manifest's version hash
+ * as cache key; a file not listed yet means "nothing published" (empty value), never an error.
+ */
+function usePublishedFile<T>(name: string, parse: (data: unknown) => T, empty: (generatedAt: string) => T) {
   const manifest = useManifest();
-  const file = manifest.data?.files.participants;
-  return useQuery<PublicParticipants>({
-    queryKey: ['participants', file?.sha256],
+  const file = manifest.data?.files[name];
+  return useQuery<T>({
+    queryKey: [name, file?.sha256],
     enabled: manifest.isSuccess,
-    queryFn: async ({ signal }) => {
-      if (!file) return { schemaVersion: 1, generatedAt: manifest.data?.generatedAt ?? '', participants: [] };
-      return parseParticipants(await fetchJson(file.path, signal));
-    },
+    queryFn: async ({ signal }) =>
+      file ? parse(await fetchJson(file.path, signal)) : empty(manifest.data?.generatedAt ?? ''),
     retry,
   });
 }
 
-export function useSeasons() {
-  const manifest = useManifest();
-  const file = manifest.data?.files.seasons;
-  return useQuery<PublicSeasons>({
-    queryKey: ['seasons', file?.sha256],
-    enabled: manifest.isSuccess,
-    queryFn: async ({ signal }) => {
-      if (!file) return { schemaVersion: 1, generatedAt: manifest.data?.generatedAt ?? '', seasons: [] };
-      return parseSeasons(await fetchJson(file.path, signal));
-    },
-    retry,
-  });
-}
+export const useParticipants = () =>
+  usePublishedFile<PublicParticipants>('participants', parseParticipants, (generatedAt) => ({
+    schemaVersion: 1,
+    generatedAt,
+    participants: [],
+  }));
+
+export const useSeasons = () =>
+  usePublishedFile<PublicSeasons>('seasons', parseSeasons, (generatedAt) => ({
+    schemaVersion: 1,
+    generatedAt,
+    seasons: [],
+  }));
+
+export const useTransparency = () =>
+  usePublishedFile<PublicTransparency>('transparency', parseTransparency, (generatedAt) => ({
+    schemaVersion: 1,
+    generatedAt,
+    draws: [],
+  }));
+
+export const useMatches = () =>
+  usePublishedFile<PublicMatches>('matches', parseMatches, (generatedAt) => ({
+    schemaVersion: 1,
+    generatedAt,
+    matches: [],
+  }));
+
+export const useStandings = () =>
+  usePublishedFile<PublicStandings>('standings', parseStandings, (generatedAt) => ({
+    schemaVersion: 1,
+    generatedAt,
+    tables: [],
+  }));
 
 /** The season the manifest marks as current (registration, draw or in progress). */
 export function useCurrentSeason() {
@@ -80,18 +106,4 @@ export function useCurrentSeason() {
   const seasons = useSeasons();
   const current = seasons.data?.seasons.find((s) => s.id === manifest.data?.currentSeason) ?? null;
   return { manifest, seasons, current };
-}
-
-export function useTransparency() {
-  const manifest = useManifest();
-  const file = manifest.data?.files.transparency;
-  return useQuery<PublicTransparency>({
-    queryKey: ['transparency', file?.sha256],
-    enabled: manifest.isSuccess,
-    queryFn: async ({ signal }) => {
-      if (!file) return { schemaVersion: 1, generatedAt: manifest.data?.generatedAt ?? '', draws: [] };
-      return parseTransparency(await fetchJson(file.path, signal));
-    },
-    retry,
-  });
 }

@@ -2,6 +2,7 @@ using Griffy.Domain.Assets;
 using Griffy.Domain.Catalog;
 using Griffy.Domain.Competition;
 using Griffy.Domain.Draw;
+using Griffy.Domain.Matches;
 using Griffy.Domain.Participants;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,6 +28,10 @@ public interface IAppDbContext
     DbSet<CompetitionTemplate> CompetitionTemplates { get; }
 
     DbSet<SeasonDraw> SeasonDraws { get; }
+
+    DbSet<Match> Matches { get; }
+
+    DbSet<MatchEvidence> MatchEvidence { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

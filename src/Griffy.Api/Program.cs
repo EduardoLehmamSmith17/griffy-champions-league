@@ -63,6 +63,7 @@ app.MapCatalogEndpoints();
 app.MapParticipantEndpoints();
 app.MapSeasonEndpoints();
 app.MapDrawEndpoints();
+app.MapMatchEndpoints();
 
 app.Run();
 

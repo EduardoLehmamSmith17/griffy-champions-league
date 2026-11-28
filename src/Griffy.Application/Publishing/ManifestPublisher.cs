@@ -29,6 +29,10 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
 
             var transparency = await PublicTransparencyBuilder.BuildAsync(db, now, cancellationToken);
             files["transparency"] = await PutJsonAsync(PublicTransparency.Key, transparency, cancellationToken);
+
+            var (matches, standings) = await PublicResultsBuilder.BuildAsync(db, now, cancellationToken);
+            files["matches"] = await PutJsonAsync(PublicMatches.Key, matches, cancellationToken);
+            files["standings"] = await PutJsonAsync(PublicStandings.Key, standings, cancellationToken);
         }
 
         var manifest = new PublicManifest(

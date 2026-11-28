@@ -1,213 +1,565 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { useMutation } from '@tanstack/react-query';
-import { ScanText, Trash2 } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, Field, PageHeader, TextInput } from '@griffy/ui';
-import { ErrorMessage } from '../components';
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarPlus, Camera, Link2, Pencil } from 'lucide-react';
+import { formatScore, matchStateLabels, resultEventLabels } from '@griffy/contracts';
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Hint,
+  PageHeader,
+  Select,
+  Tabs,
+  TextInput,
+} from '@griffy/ui';
+import { apiFetch, apiObjectUrl, fieldError, publicDataUrl, uploadFile } from '../api';
+import { ErrorMessage, Loading, Panel } from '../components';
 import type { AdminPage } from '../navigation';
-import type { ScoreCandidate } from '../ocr/parse-score';
-import { readScore, type CropRect } from '../ocr/score-reader';
+import { ScoreReader } from '../ocr/ScoreReader';
+import { useSeasons } from '../queries';
+import { seasonStatusLabels, type Match, type MatchSide, type Season, type StandingTable } from '../types';
 
+const matchesKey = (seasonId: string) => ['matches', seasonId] as const;
+const standingsKey = (seasonId: string) => ['standings', seasonId] as const;
+const dateTime = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'America/Sao_Paulo',
+});
+const dateOnly = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR');
+
+/**
+ * Calendar and results (PROMPT 05): fixtures from the confirmed draw, results as immutable events (launch,
+ * correct with public reason, WO, void), private evidence and standings always derived from official results.
+ */
 export function CalendarPage({ page }: { page: AdminPage }) {
+  const seasons = useSeasons();
+  const [seasonId, setSeasonId] = useState('');
+  const eligible = (seasons.data ?? []).filter((s) => ['InProgress', 'Finished'].includes(s.status));
+  const selected = seasonId || eligible[0]?.id || '';
+
   return (
     <>
       <PageHeader eyebrow="Administração" title={page.label} description={page.description} />
-      <div className="grid gap-6 xl:grid-cols-[1fr_28rem]">
+      {seasons.isPending ? <Loading what="campeonatos" /> : null}
+      <ErrorMessage error={seasons.error} />
+      {seasons.data && eligible.length === 0 ? (
         <EmptyState
           icon={page.icon}
           title={page.emptyTitle}
-          description="Partidas e rodadas chegam no PROMPT 05. O leitor de placar ao lado já pode ser testado."
+          description="O calendário é gerado depois do sorteio oficial confirmado (tela Sorteio)."
         />
-        <ScoreReader />
-      </div>
+      ) : null}
+      {eligible.length > 0 ? (
+        <>
+          <Field label="Campeonato" htmlFor="calendar-season" className="mb-6 max-w-md">
+            <Select id="calendar-season" value={selected} onChange={(e) => setSeasonId(e.target.value)}>
+              {eligible.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} · {s.edition} — {seasonStatusLabels[s.status]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {selected ? <SeasonCalendar key={selected} seasonId={selected} /> : null}
+        </>
+      ) : null}
     </>
   );
 }
 
-/**
- * Score reader (beta): reads the result from a photo of the end-of-match screen with local OCR (nothing is uploaded).
- * It only suggests; the organizer confirms. In PROMPT 05 it becomes part of the result form of each match.
- */
-export function ScoreReader() {
-  const [file, setFile] = useState<File | null>(null);
-  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
-  const [crop, setCrop] = useState<CropRect | null>(null);
-  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
-  const [home, setHome] = useState('');
-  const [away, setAway] = useState('');
-  const image = useRef<HTMLImageElement>(null);
+function SeasonCalendar({ seasonId }: { seasonId: string }) {
+  const queryClient = useQueryClient();
+  const season = useQuery({
+    queryKey: ['season', seasonId],
+    queryFn: () => apiFetch<Season>(`/api/seasons/${seasonId}`),
+  });
+  const matches = useQuery({
+    queryKey: matchesKey(seasonId),
+    queryFn: () => apiFetch<Match[]>(`/api/seasons/${seasonId}/matches`),
+  });
+  const [tab, setTab] = useState<'games' | 'table'>('games');
+  const [editing, setEditing] = useState<string | null>(null);
 
-  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview);
-    },
-    [preview],
-  );
-
-  const read = useMutation({
-    mutationFn: () => readScore(file as File, crop ?? undefined),
-    onSuccess: ({ candidates }) => {
-      const best = candidates[0];
-      if (best) {
-        setHome(String(best.home));
-        setAway(String(best.away));
-      }
+  const generate = useMutation({
+    meta: { success: 'fixturesGenerated' },
+    mutationFn: (divisionId: string) =>
+      apiFetch<Match[]>(`/api/seasons/${seasonId}/divisions/${divisionId}/fixtures`, { method: 'POST' }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: matchesKey(seasonId) });
+      await queryClient.invalidateQueries({ queryKey: standingsKey(seasonId) });
     },
   });
 
-  /** Pointer position in natural image pixels. */
-  const point = (event: PointerEvent<HTMLDivElement>) => {
-    const img = image.current;
-    if (!img) return { x: 0, y: 0 };
-    const rect = img.getBoundingClientRect();
-    const sx = img.naturalWidth / rect.width;
-    const sy = img.naturalHeight / rect.height;
-    return {
-      x: Math.max(0, Math.min(img.naturalWidth, (event.clientX - rect.left) * sx)),
-      y: Math.max(0, Math.min(img.naturalHeight, (event.clientY - rect.top) * sy)),
-    };
-  };
+  if (season.isPending || matches.isPending) return <Loading what="calendário" />;
+  if (season.isError) return <ErrorMessage error={season.error} />;
+  if (matches.isError) return <ErrorMessage error={matches.error} />;
 
-  const overlay =
-    crop && natural
-      ? {
-          left: `${(crop.x / natural.width) * 100}%`,
-          top: `${(crop.y / natural.height) * 100}%`,
-          width: `${(crop.width / natural.width) * 100}%`,
-          height: `${(crop.height / natural.height) * 100}%`,
-        }
-      : null;
+  const editable = season.data.status === 'InProgress';
+  const current = matches.data.find((m) => m.id === editing);
 
   return (
-    <Card className="flex h-fit flex-col gap-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-lg font-semibold">Leitor de placar por foto</h2>
-        <Badge>beta</Badge>
-      </div>
-      <p className="text-sm text-charcoal-300">
-        Envie a foto da tela de fim de jogo. A leitura acontece neste navegador (nada é enviado). Arraste
-        sobre a imagem para marcar só a área do placar e melhorar a leitura. O resultado é uma sugestão:
-        confira antes de usar.
-      </p>
-      <Field label="Foto do placar (PNG, JPEG ou WebP)" htmlFor="ocr-file">
-        <input
-          id="ocr-file"
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="text-sm text-charcoal-300 file:mr-3 file:rounded-lg file:border-0 file:bg-charcoal-700 file:px-3 file:py-1.5 file:text-ivory"
-          onChange={(e) => {
-            setFile(e.target.files?.[0] ?? null);
-            setCrop(null);
-            read.reset();
-            setHome('');
-            setAway('');
-          }}
-        />
-      </Field>
+    <div className="flex flex-col gap-6">
+      <Tabs
+        label="Calendário"
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'games', label: 'Jogos' },
+          { id: 'table', label: 'Tabela' },
+        ]}
+      />
+      {tab === 'table' ? <Standings seasonId={seasonId} /> : null}
+      {tab === 'games'
+        ? season.data.divisions.map((division) => {
+            const list = matches.data.filter((m) => m.divisionId === division.id);
+            return (
+              <section key={division.id} className="flex flex-col gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="font-display text-xl font-semibold">{division.name}</h2>
+                  {list.length === 0 && editable ? (
+                    <Button onClick={() => generate.mutate(division.id)} disabled={generate.isPending}>
+                      <CalendarPlus aria-hidden="true" className="size-4" /> Gerar calendário
+                    </Button>
+                  ) : null}
+                </div>
+                {list.length === 0 ? (
+                  <p className="text-sm text-charcoal-400">
+                    Sem partidas ainda. O calendário segue os grupos do sorteio (ou pontos corridos).
+                  </p>
+                ) : (
+                  <Rounds matches={list} onEdit={editable ? setEditing : undefined} />
+                )}
+              </section>
+            );
+          })
+        : null}
+      <ErrorMessage error={generate.error} />
+      {current ? (
+        <ResultForm key={current.id} seasonId={seasonId} match={current} onClose={() => setEditing(null)} />
+      ) : null}
+    </div>
+  );
+}
 
-      {preview ? (
-        <div
-          className="relative cursor-crosshair touch-none select-none overflow-hidden rounded-lg border border-charcoal-700"
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            setDrag(point(e));
-            setCrop(null);
-          }}
-          onPointerMove={(e) => {
-            if (!drag) return;
-            const p = point(e);
-            setCrop({
-              x: Math.min(drag.x, p.x),
-              y: Math.min(drag.y, p.y),
-              width: Math.abs(p.x - drag.x),
-              height: Math.abs(p.y - drag.y),
-            });
-          }}
-          onPointerUp={() => {
-            setDrag(null);
-            setCrop((c) => (c && c.width > 8 && c.height > 8 ? c : null));
-          }}
-        >
-          <img
-            ref={image}
-            src={preview}
-            alt="Foto enviada do placar"
-            className="block w-full"
-            draggable={false}
-            onLoad={(e) =>
-              setNatural({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })
+function Rounds({ matches, onEdit }: { matches: Match[]; onEdit: ((id: string) => void) | undefined }) {
+  const rounds = [...new Set(matches.map((m) => m.round))].sort((a, b) => a - b);
+  return (
+    <div className="flex flex-col gap-4">
+      {rounds.map((round) => {
+        const games = matches.filter((m) => m.round === round);
+        const deadline = games.find((g) => g.deadline)?.deadline;
+        return (
+          <Card key={round} className="flex flex-col gap-2">
+            <h3 className="flex flex-wrap items-baseline gap-2 text-sm font-semibold uppercase tracking-wider text-charcoal-300">
+              Rodada {round}
+              {deadline ? (
+                <span className="text-xs font-normal normal-case">prazo {dateOnly(deadline)}</span>
+              ) : null}
+            </h3>
+            <ul className="flex flex-col divide-y divide-charcoal-800">
+              {games.map((m) => (
+                <li key={m.id} className="flex flex-wrap items-center gap-3 py-2">
+                  {m.groupName ? <Badge>Grupo {m.groupName}</Badge> : null}
+                  <Side side={m.home} align="right" />
+                  <span className="min-w-20 text-center font-display text-lg font-bold text-gold-300">
+                    {formatScore({ ...m, homeId: m.home.participantId })}
+                  </span>
+                  <Side side={m.away} align="left" />
+                  <span className="ml-auto flex items-center gap-2">
+                    <Badge className={m.state === 'Scheduled' ? '' : 'border-gold-600 text-gold-300'}>
+                      {matchStateLabels[m.state]}
+                    </Badge>
+                    {m.evidence.length > 0 ? (
+                      <Camera aria-label="Tem evidência" className="size-4 text-charcoal-400" />
+                    ) : null}
+                    {onEdit ? (
+                      <Button
+                        variant="ghost"
+                        onClick={() => onEdit(m.id)}
+                        aria-label={`Resultado: ${m.home.name} x ${m.away.name}`}
+                      >
+                        <Pencil aria-hidden="true" className="size-4" />{' '}
+                        {m.state === 'Scheduled' ? 'Lançar' : 'Editar'}
+                      </Button>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+function Side({ side, align }: { side: MatchSide; align: 'left' | 'right' }) {
+  return (
+    <span
+      className={`flex min-w-40 flex-1 items-center gap-2 ${align === 'right' ? 'flex-row-reverse text-right' : ''}`}
+    >
+      <Avatar name={side.name} src={publicDataUrl(side.photoPath)} className="size-8 text-xs" />
+      <span className="flex flex-col leading-tight">
+        <span className="font-medium">{side.name}</span>
+        <span className="text-xs text-charcoal-400">
+          {side.club ?? 'sem clube'} · {side.platform}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+type Mode = 'score' | 'walkover' | 'void';
+
+/** One modal saves everything (result + evidence) and closes. Every change is a new event in the history. */
+function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Match; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const hasResult = match.state === 'Confirmed' || match.state === 'Walkover';
+  const [mode, setMode] = useState<Mode>('score');
+  const [home, setHome] = useState(match.homeGoals?.toString() ?? '');
+  const [away, setAway] = useState(match.awayGoals?.toString() ?? '');
+  const [shootout, setShootout] = useState(match.shootoutWinnerId ?? '');
+  const [reason, setReason] = useState('');
+  const [note, setNote] = useState('');
+  const [winner, setWinner] = useState(match.home.participantId);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [link, setLink] = useState('');
+  const level = home !== '' && home === away;
+  const knockout = match.stage === 'Knockout';
+  const needsReason = mode !== 'score' || hasResult;
+
+  const save = useMutation({
+    meta: {
+      success: mode === 'walkover' ? 'walkoverApplied' : mode === 'void' ? 'matchVoided' : 'resultSaved',
+    },
+    mutationFn: async () => {
+      const base = `/api/matches/${match.id}`;
+      if (mode === 'score') {
+        await apiFetch<Match>(`${base}/${hasResult ? 'correct' : 'confirm'}`, {
+          method: 'POST',
+          json: {
+            homeGoals: Number(home),
+            awayGoals: Number(away),
+            shootoutWinnerId: knockout && level && shootout ? shootout : null,
+            publicReason: hasResult ? reason : null,
+            privateNote: note.trim() || null,
+          },
+        });
+      } else if (mode === 'walkover') {
+        await apiFetch<Match>(`${base}/walkover`, {
+          method: 'POST',
+          json: { winnerId: winner, publicReason: reason },
+        });
+      } else {
+        await apiFetch<Match>(`${base}/void`, { method: 'POST', json: { publicReason: reason } });
+      }
+      if (photo) await uploadFile<Match>(`${base}/evidence/photo`, photo);
+      if (link.trim())
+        await apiFetch<Match>(`${base}/evidence/link`, { method: 'POST', json: { url: link.trim() } });
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: matchesKey(seasonId) }),
+        queryClient.invalidateQueries({ queryKey: standingsKey(seasonId) }),
+      ]);
+      onClose();
+    },
+  });
+
+  return (
+    <Panel title={`${match.home.name} x ${match.away.name}`} onClose={onClose} size="lg">
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <Tabs
+          label="Tipo de lançamento"
+          active={mode}
+          onChange={setMode}
+          tabs={[
+            { id: 'score', label: hasResult ? 'Corrigir placar' : 'Placar' },
+            { id: 'walkover', label: 'WO' },
+            { id: 'void', label: 'Anular' },
+          ]}
+        />
+
+        {mode === 'score' ? (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <Field
+                label={`${match.home.name} (mandante)`}
+                htmlFor="r-home"
+                error={fieldError(save.error, 'score')}
+              >
+                <TextInput
+                  id="r-home"
+                  inputMode="numeric"
+                  required
+                  value={home}
+                  onChange={(e) => setHome(e.target.value)}
+                />
+              </Field>
+              <Field label={`${match.away.name} (visitante)`} htmlFor="r-away">
+                <TextInput
+                  id="r-away"
+                  inputMode="numeric"
+                  required
+                  value={away}
+                  onChange={(e) => setAway(e.target.value)}
+                />
+              </Field>
+            </div>
+            <p className="text-xs text-charcoal-400">Gols da prorrogação contam. Pênaltis não são gols.</p>
+            {knockout && level ? (
+              <Field
+                label="Vencedor nos pênaltis"
+                htmlFor="r-shootout"
+                error={fieldError(save.error, 'shootoutWinner')}
+              >
+                <Select id="r-shootout" value={shootout} onChange={(e) => setShootout(e.target.value)}>
+                  <option value="">Sem disputa de pênaltis</option>
+                  <option value={match.home.participantId}>{match.home.name}</option>
+                  <option value={match.away.participantId}>{match.away.name}</option>
+                </Select>
+              </Field>
+            ) : null}
+            <Field
+              label="Observação interna (opcional, nunca publicada)"
+              htmlFor="r-note"
+              error={fieldError(save.error, 'privateNote')}
+            >
+              <TextInput id="r-note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+            </Field>
+          </>
+        ) : null}
+
+        {mode === 'walkover' ? (
+          <Field
+            label={
+              <Hint label="Vencedor do WO">
+                O placar do WO vem das regras congeladas e conta na tabela, nas estatísticas e na carreira.
+              </Hint>
             }
-          />
-          {overlay ? (
-            <div
-              className="pointer-events-none absolute border-2 border-gold-400 bg-gold-400/10"
-              style={overlay}
+            htmlFor="r-winner"
+          >
+            <Select id="r-winner" value={winner} onChange={(e) => setWinner(e.target.value)}>
+              <option value={match.home.participantId}>{match.home.name}</option>
+              <option value={match.away.participantId}>{match.away.name}</option>
+            </Select>
+          </Field>
+        ) : null}
+
+        {mode === 'void' ? (
+          <p className="text-sm text-charcoal-300">
+            A partida sai da tabela. O histórico continua visível com o motivo público.
+          </p>
+        ) : null}
+
+        {needsReason ? (
+          <Field
+            label="Motivo público (aparece no histórico do site)"
+            htmlFor="r-reason"
+            error={fieldError(save.error, 'publicReason')}
+          >
+            <TextInput
+              id="r-reason"
+              required
+              minLength={5}
+              maxLength={500}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Field>
+        ) : null}
+
+        <fieldset className="flex flex-col gap-3 rounded-lg border border-charcoal-700 p-3">
+          <legend className="px-1 text-sm font-medium">
+            <Hint label="Evidência (privada)">
+              Foto guardada por 1 ano, só no admin. Vídeo apenas por link. Nada disso é publicado.
+            </Hint>
+          </legend>
+          <Field label="Foto do placar (PNG, JPEG ou WebP)" htmlFor="r-photo">
+            <input
+              id="r-photo"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="text-sm text-charcoal-300 file:mr-3 file:rounded-lg file:border-0 file:bg-charcoal-700 file:px-3 file:py-1.5 file:text-ivory"
+              onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+            />
+          </Field>
+          {photo && mode === 'score' ? (
+            <ScoreReader
+              file={photo}
+              onScore={(h, a) => {
+                setHome(String(h));
+                setAway(String(a));
+              }}
             />
           ) : null}
-        </div>
-      ) : null}
+          <Field label="Link da gravação (https)" htmlFor="r-link" error={fieldError(save.error, 'url')}>
+            <TextInput
+              id="r-link"
+              type="url"
+              placeholder="https://"
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+            />
+          </Field>
+          <EvidenceList match={match} />
+        </fieldset>
 
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => read.mutate()} disabled={!file || read.isPending}>
-          <ScanText aria-hidden="true" className="size-4" />{' '}
-          {read.isPending ? 'Lendo… (a 1ª vez demora mais)' : 'Ler placar'}
-        </Button>
-        {crop ? (
-          <Button variant="ghost" onClick={() => setCrop(null)}>
-            <Trash2 aria-hidden="true" className="size-4" /> Limpar área
+        <History match={match} />
+        <ErrorMessage error={save.error} />
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
           </Button>
-        ) : null}
-      </div>
-      <ErrorMessage error={read.error} />
-
-      {read.isSuccess ? (
-        <div className="flex flex-col gap-3 rounded-lg bg-charcoal-900 p-3">
-          {read.data.candidates.length === 0 ? (
-            <p className="text-sm text-warning">
-              Não identificamos um placar. Marque só a área do placar na imagem e tente de novo, ou digite
-              manualmente.
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-2" aria-label="Sugestões de placar">
-              {read.data.candidates.map((c: ScoreCandidate) => (
-                <Button
-                  key={`${c.home}-${c.away}`}
-                  variant="outline"
-                  className="px-3 py-1"
-                  onClick={() => {
-                    setHome(String(c.home));
-                    setAway(String(c.away));
-                  }}
-                >
-                  {c.home} × {c.away} <span className="text-xs text-charcoal-400">({c.confidence}%)</span>
-                </Button>
-              ))}
-            </div>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Mandante (esquerda)" htmlFor="ocr-home">
-              <TextInput
-                id="ocr-home"
-                inputMode="numeric"
-                value={home}
-                onChange={(e) => setHome(e.target.value)}
-              />
-            </Field>
-            <Field label="Visitante (direita)" htmlFor="ocr-away">
-              <TextInput
-                id="ocr-away"
-                inputMode="numeric"
-                value={away}
-                onChange={(e) => setAway(e.target.value)}
-              />
-            </Field>
-          </div>
-          <p className="text-xs text-charcoal-400">
-            Confira com a imagem. No PROMPT 05 este placar confirmado vira o lançamento de resultado da
-            partida.
-          </p>
+          <Button type="submit" variant={mode === 'void' ? 'danger' : 'primary'} disabled={save.isPending}>
+            {save.isPending ? 'Salvando…' : mode === 'void' ? 'Anular partida' : 'Salvar'}
+          </Button>
         </div>
-      ) : null}
-    </Card>
+      </form>
+    </Panel>
+  );
+}
+
+function EvidenceList({ match }: { match: Match }) {
+  if (match.evidence.length === 0) return null;
+  return (
+    <ul className="flex flex-wrap gap-3">
+      {match.evidence.map((e) => (
+        <li key={e.id} className="text-xs text-charcoal-400">
+          {e.isPhoto ? (
+            <EvidencePhoto id={e.id} />
+          ) : (
+            <a
+              href={e.url ?? '#'}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 text-gold-300 underline"
+            >
+              <Link2 aria-hidden="true" className="size-3" /> gravação
+            </a>
+          )}
+          <span className="block">guardada até {dateTime.format(new Date(e.expiresAt))}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Private photo loaded with the local token (never a public URL). */
+function EvidencePhoto({ id }: { id: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let created: string | null = null;
+    let active = true;
+    void apiObjectUrl(`/api/evidence/${id}/image`).then((u) => {
+      created = u;
+      if (active) setUrl(u);
+      else URL.revokeObjectURL(u);
+    });
+    return () => {
+      active = false;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [id]);
+  return url ? (
+    <img src={url} alt="Evidência do placar" className="h-24 rounded border border-charcoal-700" />
+  ) : null;
+}
+
+function History({ match }: { match: Match }) {
+  if (match.events.length === 0) return null;
+  return (
+    <details className="rounded-lg border border-charcoal-700 p-3 text-sm">
+      <summary className="cursor-pointer font-medium">Histórico ({match.events.length})</summary>
+      <ol className="mt-2 flex flex-col gap-2">
+        {match.events.map((e) => (
+          <li key={e.sequence} className="text-charcoal-300">
+            <span className="font-medium text-ivory">{resultEventLabels[e.type]}</span>
+            {e.homeGoals != null ? ` · ${String(e.homeGoals)} x ${String(e.awayGoals)}` : ''} ·{' '}
+            {dateTime.format(new Date(e.recordedAt))}
+            {e.publicReason ? <span className="block text-xs">Motivo: {e.publicReason}</span> : null}
+            {e.privateNote ? (
+              <span className="block text-xs text-charcoal-400">Interno: {e.privateNote}</span>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+function Standings({ seasonId }: { seasonId: string }) {
+  const standings = useQuery({
+    queryKey: standingsKey(seasonId),
+    queryFn: () => apiFetch<StandingTable[]>(`/api/seasons/${seasonId}/standings`),
+  });
+  if (standings.isPending) return <Loading what="tabela" />;
+  if (standings.isError) return <ErrorMessage error={standings.error} />;
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      {standings.data.map((t) => (
+        <Card key={`${t.divisionId}-${t.group ?? ''}`} className="overflow-x-auto p-0">
+          <h3 className="px-4 pt-3 font-display font-semibold">
+            {t.division}
+            {t.group ? ` · Grupo ${t.group}` : ''}
+          </h3>
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs uppercase tracking-wider text-charcoal-400">
+              <tr>
+                <th className="px-3 py-2">#</th>
+                <th className="px-3 py-2">Jogador</th>
+                <th className="px-2 py-2 text-right">
+                  <Hint label="P">Pontos</Hint>
+                </th>
+                <th className="px-2 py-2 text-right">
+                  <Hint label="J">Jogos</Hint>
+                </th>
+                <th className="px-2 py-2 text-right">
+                  <Hint label="V">Vitórias</Hint>
+                </th>
+                <th className="px-2 py-2 text-right">
+                  <Hint label="E">Empates</Hint>
+                </th>
+                <th className="px-2 py-2 text-right">
+                  <Hint label="D">Derrotas</Hint>
+                </th>
+                <th className="px-2 py-2 text-right">
+                  <Hint label="SG">Saldo de gols</Hint>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {t.rows.map((r) => (
+                <tr key={r.participantId} className="border-t border-charcoal-800">
+                  <td className="px-3 py-2">{r.position}</td>
+                  <td className="px-3 py-2">
+                    {r.name}
+                    {r.unresolvedTie && r.played > 0 ? (
+                      <Badge className="ml-2 border-warning text-warning">empate</Badge>
+                    ) : null}
+                  </td>
+                  <td className="px-2 py-2 text-right font-semibold text-gold-300">{r.points}</td>
+                  <td className="px-2 py-2 text-right">{r.played}</td>
+                  <td className="px-2 py-2 text-right">{r.wins}</td>
+                  <td className="px-2 py-2 text-right">{r.draws}</td>
+                  <td className="px-2 py-2 text-right">{r.losses}</td>
+                  <td className="px-2 py-2 text-right">{r.goalDifference}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      ))}
+    </div>
   );
 }

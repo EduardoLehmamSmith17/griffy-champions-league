@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128060727_Draws";
+    public override string LastMigrationId => "20261128164307_Matches";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -429,6 +429,76 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("season_draws", "griffy");
             });
 
+        modelBuilder.Entity("Griffy.Domain.Matches.Match", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("AwayId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateOnly?>("Deadline")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("DivisionId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("GroupName")
+                    .HasMaxLength(4)
+                    .HasColumnType("character varying(4)");
+
+                b.Property<Guid>("HomeId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Leg")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Round")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("SeasonId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Stage")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SeasonId", "DivisionId", "Round");
+
+                b.ToTable("matches", "griffy");
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Matches.MatchEvidence", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<byte[]>("Image")
+                    .HasColumnType("bytea");
+
+                b.Property<Guid>("MatchId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Url")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("MatchId");
+
+                b.ToTable("match_evidence", "griffy");
+            });
+
         modelBuilder.Entity("Griffy.Domain.Participants.Participant", b =>
             {
                 b.Property<Guid>("Id")
@@ -645,6 +715,74 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("SeasonId")
                     .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Matches.Match", b =>
+            {
+                b.HasOne("Griffy.Domain.Competition.Season", null)
+                    .WithMany()
+                    .HasForeignKey("SeasonId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.OwnsMany("Griffy.Domain.Matches.ResultEvent", "Events", b1 =>
+                    {
+                        b1.Property<Guid>("Id")
+                            .HasColumnType("uuid");
+
+                        b1.Property<int?>("AwayGoals")
+                            .HasColumnType("integer");
+
+                        b1.Property<int?>("HomeGoals")
+                            .HasColumnType("integer");
+
+                        b1.Property<Guid>("MatchId")
+                            .HasColumnType("uuid");
+
+                        b1.Property<string>("PrivateNote")
+                            .HasMaxLength(500)
+                            .HasColumnType("character varying(500)");
+
+                        b1.Property<string>("PublicReason")
+                            .HasMaxLength(500)
+                            .HasColumnType("character varying(500)");
+
+                        b1.Property<DateTimeOffset>("RecordedAt")
+                            .HasColumnType("timestamp with time zone");
+
+                        b1.Property<int>("Sequence")
+                            .HasColumnType("integer");
+
+                        b1.Property<Guid?>("ShootoutWinnerId")
+                            .HasColumnType("uuid");
+
+                        b1.Property<int>("Type")
+                            .HasColumnType("integer");
+
+                        b1.Property<Guid?>("WalkoverWinnerId")
+                            .HasColumnType("uuid");
+
+                        b1.HasKey("Id");
+
+                        b1.HasIndex("MatchId", "Sequence")
+                            .IsUnique();
+
+                        b1.ToTable("match_result_events", "griffy");
+
+                        b1.WithOwner()
+                            .HasForeignKey("MatchId");
+                    });
+
+                b.Navigation("Events");
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Matches.MatchEvidence", b =>
+            {
+                b.HasOne("Griffy.Domain.Matches.Match", null)
+                    .WithMany()
+                    .HasForeignKey("MatchId")
+                    .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
 

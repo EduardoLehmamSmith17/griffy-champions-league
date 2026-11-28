@@ -1,3 +1,5 @@
+import type { MatchState, ResultEventType } from '@griffy/contracts';
+
 /** DTOs of the local API (Griffy.Application). Enums travel as strings. */
 
 export interface Platform {
@@ -284,3 +286,76 @@ export const drawStatusAdminLabels: Record<DrawStatus, string> = {
   Confirmed: 'Confirmado',
   Cancelled: 'Cancelado',
 };
+
+export type MatchStage = 'Group' | 'League' | 'Knockout';
+export type { MatchState, ResultEventType };
+
+export interface MatchSide {
+  participantId: string;
+  name: string;
+  platform: string;
+  photoPath: string | null;
+  club: string | null;
+  crestPath: string | null;
+}
+
+export interface ResultEvent {
+  sequence: number;
+  type: ResultEventType;
+  homeGoals: number | null;
+  awayGoals: number | null;
+  shootoutWinnerId: string | null;
+  walkoverWinnerId: string | null;
+  publicReason: string | null;
+  privateNote: string | null;
+  recordedAt: string;
+}
+
+export interface Evidence {
+  id: string;
+  isPhoto: boolean;
+  url: string | null;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface Match {
+  id: string;
+  divisionId: string;
+  stage: MatchStage;
+  groupName: string | null;
+  round: number;
+  leg: number;
+  deadline: string | null;
+  state: MatchState;
+  home: MatchSide;
+  away: MatchSide;
+  homeGoals: number | null;
+  awayGoals: number | null;
+  shootoutWinnerId: string | null;
+  events: ResultEvent[];
+  evidence: Evidence[];
+}
+
+export interface StandingRow {
+  position: number;
+  participantId: string;
+  name: string;
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  goalDifference: number;
+  points: number;
+  decidedBy: TieBreaker | null;
+  unresolvedTie: boolean;
+}
+
+export interface StandingTable {
+  divisionId: string;
+  division: string;
+  group: string | null;
+  rows: StandingRow[];
+}

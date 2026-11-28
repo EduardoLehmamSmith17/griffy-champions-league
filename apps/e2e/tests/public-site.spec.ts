@@ -239,3 +239,60 @@ test('transparency flags a tampered result', async ({ page }) => {
   await page.getByRole('button', { name: 'Verificar no meu navegador' }).click();
   await expect(page.getByTestId('verification').getByText('não confere', { exact: true })).toHaveCount(1);
 });
+
+const fixture = (name: string) =>
+  JSON.parse(
+    readFileSync(new URL(`../../../packages/contracts/fixtures/${name}`, import.meta.url), 'utf8'),
+  ) as Record<string, unknown>;
+
+/** Season + matches + standings from the shared contract fixtures (same files the C# tests use). */
+async function serveResults(page: Page, publicReason?: string) {
+  const matches = structuredClone(fixture('matches.example.json')) as {
+    matches: { history: { publicReason: string | null }[] }[];
+  };
+  const corrected = matches.matches[0]?.history[1];
+  if (publicReason && corrected) corrected.publicReason = publicReason;
+  const files = {
+    seasons: seasonsFixture,
+    matches,
+    standings: fixture('standings.example.json'),
+  };
+  await serveManifest(page, {
+    ...manifest('Griffy Champions League'),
+    currentSeason: seasonsFixture.seasons[0]?.id ?? null,
+    files: Object.fromEntries(
+      Object.keys(files).map((key, i) => [key, { path: `${key}.json`, sha256: String(i).repeat(64) }]),
+    ),
+  });
+  for (const [key, body] of Object.entries(files)) {
+    await page.route(`**/data/${key}.json`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
+    );
+  }
+}
+
+test('games page shows official results and the public correction reason', async ({ page }) => {
+  await serveResults(page);
+  await page.goto('/jogos');
+  await expect(page.getByTestId('game')).toHaveCount(2);
+  await expect(page.getByTestId('game').first()).toContainText('Jogador Exemplo');
+  await expect(page.getByTestId('game').first()).toContainText('2 x 1');
+  await page.getByText('Histórico público (1)').click();
+  await expect(page.getByText('Placar lançado errado; corrigido pela foto do jogo.')).toBeVisible();
+});
+
+test('tables page shows the derived standings', async ({ page }) => {
+  await serveResults(page);
+  await page.goto('/tabelas');
+  await expect(page.getByTestId('standing-row')).toHaveCount(2);
+  await expect(page.getByTestId('standing-row').first()).toContainText('Jogador Exemplo');
+});
+
+test('transparency lists corrections and renders XSS reasons as text (D10)', async ({ page }) => {
+  const payload = '<img src=x onerror="window.__xss=1">';
+  await serveResults(page, payload);
+  await page.route('**/data/transparency.json', (route) => route.fulfill({ status: 404, body: '' }));
+  await page.goto('/transparencia');
+  await expect(page.getByTestId('correction')).toContainText(payload);
+  expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+});

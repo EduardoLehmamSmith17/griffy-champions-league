@@ -15,8 +15,9 @@ Hub de campeonatos de EA SPORTS FC entre amigos: gestão, sorteios verificáveis
 | Campeonatos | Divisões, regras do motor (pontuação, desempates, WO), inscrições por plataforma, exceções de plataforma com motivo público, validação de viabilidade, congelamento com hash, modelos e clonagem |
 | Motor | Classificação com desempates (mini-tabela), turno/returno com BYE, grupos por plataforma, mata-mata com BYE, final única e 3º lugar, pool de clubes por estrelas |
 | Sorteio | Commit-reveal verificável (`griffy-draw/1`), modo apresentação em tela cheia, modo teste, verificador público no navegador |
-| Site público | Início, Campeonato atual, Jogadores e Transparência |
-| Ferramentas | Leitor de placar por foto (beta, OCR local) |
+| Jogos e resultados | Calendário gerado do sorteio (ou pontos corridos) com prazos, lançamento de placar com leitor por foto, correção com motivo público, WO que conta em tudo, anulação, evidências privadas (foto por 1 ano, vídeo por link), classificação derivada |
+| Site público | Início, Campeonato atual, Tabelas, Jogos, Jogadores e Transparência (sorteios e histórico de correções) |
+| Ferramentas | Leitor de placar por foto (beta, OCR local, dentro do lançamento de resultado) |
 
 ## Começando
 
