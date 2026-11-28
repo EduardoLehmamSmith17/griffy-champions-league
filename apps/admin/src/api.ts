@@ -88,7 +88,8 @@ async function readProblem(response: Response): Promise<Problem> {
   }
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+/** Sends an authenticated request and maps failures to the shared response model. */
+async function send(path: string, init: RequestInit & { json?: unknown } = {}): Promise<Response> {
   const token = getLocalToken();
   if (!token) {
     throw new ApiError(401, {
@@ -134,8 +135,19 @@ export async function apiFetch<T>(path: string, init: RequestInit & { json?: unk
     throw new ApiError(response.status, { ...problem, code });
   }
 
+  return response;
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+  const response = await send(path, init);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/** Private binary resource (e.g. evidence photo) as an object URL; the caller revokes it. */
+export async function apiObjectUrl(path: string): Promise<string> {
+  const response = await send(path);
+  return URL.createObjectURL(await response.blob());
 }
 
 export function uploadFile<T>(path: string, file: File): Promise<T> {

@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanst
 import { AppShell, EmptyState, PageHeader } from '@griffy/ui';
 import { publicPages, type PublicPage } from './navigation';
 import { HomePage, PlayersPage, SectionPage } from './pages';
+import { GamesPage, TablesPage } from './results-page';
 import { CurrentSeasonPage } from './season-page';
 import { TransparencyPage } from './transparency-page';
 
@@ -40,6 +41,8 @@ function NotFound() {
 function pageComponent(page: PublicPage) {
   if (page.to === '/') return () => <HomePage page={page} />;
   if (page.to === '/campeonato') return () => <CurrentSeasonPage page={page} />;
+  if (page.to === '/jogos') return () => <GamesPage page={page} />;
+  if (page.to === '/tabelas') return () => <TablesPage page={page} />;
   if (page.to === '/jogadores') return () => <PlayersPage page={page} />;
   if (page.to === '/transparencia') return () => <TransparencyPage page={page} />;
   return () => <SectionPage page={page} />;

@@ -10,6 +10,7 @@ import {
 import { Badge, Button, Card, EmptyState, PageHeader } from '@griffy/ui';
 import { useTransparency } from './data';
 import type { PublicPage } from './navigation';
+import { CorrectionsHistory } from './results-page';
 
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
@@ -59,6 +60,9 @@ export function TransparencyPage({ page }: { page: PublicPage }) {
           ))}
         </div>
       )}
+      <div className="mt-6">
+        <CorrectionsHistory />
+      </div>
     </>
   );
 }

@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-28T18:00:00+00:00",
+  "matches": [
+    {
+      "id": "0196f3a0-0000-7000-8000-000000000101",
+      "seasonId": "0193a000-0000-7000-8000-0000000000c1",
+      "divisionId": "0193a000-0000-7000-8000-0000000000d1",
+      "stage": "Group",
+      "group": "A",
+      "round": 1,
+      "leg": 1,
+      "deadline": "2026-12-07",
+      "homeId": "0193a000-0000-7000-8000-0000000000aa",
+      "awayId": "0193a000-0000-7000-8000-0000000000ab",
+      "state": "Confirmed",
+      "homeGoals": 2,
+      "awayGoals": 1,
+      "shootoutWinnerId": null,
+      "walkoverWinnerId": null,
+      "history": [
+        {
+          "sequence": 1,
+          "type": "Confirmed",
+          "homeGoals": 1,
+          "awayGoals": 1,
+          "shootoutWinnerId": null,
+          "publicReason": null,
+          "recordedAt": "2026-12-01T22:10:00+00:00"
+        },
+        {
+          "sequence": 2,
+          "type": "Corrected",
+          "homeGoals": 2,
+          "awayGoals": 1,
+          "shootoutWinnerId": null,
+          "publicReason": "Placar lançado errado; corrigido pela foto do jogo.",
+          "recordedAt": "2026-12-01T22:30:00+00:00"
+        }
+      ]
+    },
+    {
+      "id": "0196f3a0-0000-7000-8000-000000000102",
+      "seasonId": "0193a000-0000-7000-8000-0000000000c1",
+      "divisionId": "0193a000-0000-7000-8000-0000000000d1",
+      "stage": "Group",
+      "group": "A",
+      "round": 2,
+      "leg": 1,
+      "deadline": null,
+      "homeId": "0193a000-0000-7000-8000-0000000000ab",
+      "awayId": "0193a000-0000-7000-8000-0000000000aa",
+      "state": "Scheduled",
+      "homeGoals": null,
+      "awayGoals": null,
+      "shootoutWinnerId": null,
+      "walkoverWinnerId": null,
+      "history": []
+    }
+  ]
+}

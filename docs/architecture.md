@@ -186,6 +186,8 @@ Mecanismo adotado (PROMPT 01): o schema fica em `packages/contracts` (zod, objet
 
 ### 4.6 Lançar e validar resultado
 
+> Implementado no PROMPT 05 de forma simplificada: o organizador lança e o lançamento já é a confirmação (evento `Confirmed`); não há etapa de validação separada nem contestação no sistema. Correção, WO e anulação são eventos novos com motivo público. A classificação é calculada na hora a partir dos resultados oficiais (sem projeção gravada) e a publicação roda logo depois da mudança.
+
 1. Organizador seleciona partida, informa placar, eventos opcionais e evidências (upload validado).
 2. Gera evento `ResultReported` (partida em `InValidation`).
 3. Organizador confirma: evento `ResultConfirmed`. Transação única grava o evento, atualiza projeções e agenda publicação.
@@ -247,15 +249,15 @@ Eventos ──▶ EffectiveResult (por partida) ──▶ Motor (puro)
 | `dashboard.json` | Último campeão, resumo do campeonato ativo, destaques, avisos |
 | `seasons.json` (implementado no PROMPT 03) | Campeonatos que não são rascunho nem demonstração: regras, divisões, exceções de plataforma com motivo público, inscritos e hash das regras congeladas. O manifesto aponta o campeonato atual |
 | `competitions/{slug}/overview.json` | Configuração pública, divisões, regras congeladas |
-| `competitions/{slug}/standings.json` | Classificações por divisão/grupo |
-| `competitions/{slug}/matches.json` | Partidas, rodadas, estados, placares oficiais |
+| `standings.json` (implementado no PROMPT 05) | Classificação por divisão/grupo, derivada dos resultados oficiais com as regras congeladas (WO conta) |
+| `matches.json` (implementado no PROMPT 05) | Partidas, rodadas, prazos, estados, placares oficiais e histórico público (correções, WO e anulações com motivo). Sem observações internas nem evidências |
 | `competitions/{slug}/bracket.json` | Chaveamento |
 | `competitions/{slug}/stats.json` | Estatísticas e recordes da edição |
 | `participants.json` (implementado no PROMPT 02) | Perfis públicos: nome, foto, plataformas e identidades autorizadas. Estatísticas entram no PROMPT 06 |
 | `rivalries.json` | Pares com mínimo de confrontos e rótulos com números |
 | `hall-of-fame.json` | Rankings e temporadas que compõem cada total |
 | `transparency.json` (implementado no PROMPT 04) | Sorteios oficiais: entradas canônicas, hash das entradas, compromisso, semente (depois da confirmação), resultado, motivo de cancelamento |
-| `transparency/corrections.json` | Histórico público de correções |
+| Histórico de correções | Exibido na Transparência a partir do `history` de `matches.json` (sem arquivo separado) |
 | `regulations/{slug}/{version}.json` | Regulamento congelado (Markdown a ser sanitizado no cliente) |
 
 Nomes de arquivo versionados por hash (`*.{hash}.json`) com manifesto sem cache longo permitem cache agressivo na borda. Detalhar no PROMPT 01/11.

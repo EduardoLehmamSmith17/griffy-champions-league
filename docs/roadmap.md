@@ -14,7 +14,8 @@
 | PROMPT 02 — Versões, clubes e participantes | Concluída em 28/11/2026 |
 | PROMPT 03 — Campeonatos e motor | Concluída em 28/11/2026 |
 | PROMPT 04 — Sorteio verificável | Concluída em 28/11/2026 (inclui o modelo de resposta e o leitor de placar beta) |
-| PROMPT 05 — Jogos, calendário, resultados e classificação | Próxima (decisões DP-07, DP-08 e DP-09 tomadas) |
+| PROMPT 05 — Jogos, calendário, resultados e classificação | Concluída em 28/11/2026 (mata-mata a partir dos grupos espera DP-22) |
+| PROMPT 06 — Dashboard e estatísticas | Próxima |
 
 ## Decisões pendentes
 
@@ -45,7 +46,8 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-03b | Regra do modo "automático por estrelas" | O PRD prevê distribuir o pool por uma regra determinística configurada, mas não define qual (ex.: ordem do sorteio de grupos, ranking histórico, campanha anterior). Hoje o modo é recusado pelo sistema até a regra ser definida. | Quando for usado |
 | DP-19 | ~~Fonte do catálogo inicial~~ **Resolvida em 28/11/2026** | **CSV preenchido pelo organizador**: modelo de CSV com validação e prévia antes de importar, registrando a fonte e a data da coleta. Sem raspagem automática de sites. | — |
 | DP-20 | Potes e cabeças de chave no sorteio de grupos | O PRD cita potes e cabeças de chave, mas não define o critério (ranking histórico, campanha anterior, sorteio puro). Hoje o sorteio distribui aleatoriamente dentro de cada pote de plataforma (D1), sem cabeças de chave. | Antes do 1º sorteio oficial, se quiser cabeças de chave |
-| DP-21 | Leitor de placar por foto | Funcionalidade nova pedida em 28/11/2026. OCR local no admin (tesseract.js), que só sugere o placar; o organizador confirma. Falta validar a precisão com fotos reais da tela de fim de jogo do FC 27. No PROMPT 05 entra no formulário de resultado. | PROMPT 05 |
+| DP-21 | Leitor de placar por foto | OCR local no admin (tesseract.js), que só sugere o placar; o organizador confirma. Desde o PROMPT 05 fica dentro do formulário de resultado, junto da foto de evidência. Falta validar a precisão com fotos reais da tela de fim de jogo do FC 27. | Com fotos reais |
+| DP-22 | Cruzamento dos grupos para o mata-mata | Como os classificados dos grupos se enfrentam (1º A x 2º B? sorteio entre 1ºs e 2ºs? melhores campanhas gerais?) e se jogadores do mesmo grupo podem se cruzar logo na primeira rodada. Sem isso o sistema não gera o mata-mata (nem o mata-mata direto sem grupos). | Antes do fim da fase de grupos |
 
 ### Técnicas e operacionais
 
@@ -196,6 +198,8 @@ Pendências que ficaram da etapa:
 - [R06] Evidências (upload/link) — C04, DP-09
 - [R07] Outbox de publicação e read models da temporada — R04, F11
 - [R08] Testes de integração (Testcontainers) do ciclo de resultado — R04, R05
+
+Entregue em 28/11/2026: R01, R02 (cards por rodada; filtros ficam para depois), R03, R05, R06, R08. R04 e R07 simplificados: a classificação é derivada na hora (sem projeção gravada) e a publicação roda logo após cada mudança, sem outbox. Leitor de placar dentro do lançamento. Pendente: mata-mata a partir dos grupos (DP-22).
 
 ### PROMPT 06 a 11
 

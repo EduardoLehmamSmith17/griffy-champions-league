@@ -1,0 +1,121 @@
+import { z } from 'zod';
+import { tieBreakerSchema } from './seasons';
+
+/**
+ * Public fixtures/results (matches.json) and standings (standings.json). Mirror of
+ * Griffy.Application.Publishing.PublicMatches / PublicStandings (C#), checked against
+ * fixtures/matches.example.json and fixtures/standings.example.json.
+ * Private notes and evidence (photos, links) never appear here (DP-09).
+ */
+export const MATCHES_SCHEMA_VERSION = 1;
+export const STANDINGS_SCHEMA_VERSION = 1;
+
+const goals = z.number().int().min(0).max(99);
+const datetime = z.iso.datetime({ offset: true });
+
+export const matchStateSchema = z.enum(['Scheduled', 'Confirmed', 'Walkover', 'Voided']);
+export const resultEventTypeSchema = z.enum(['Confirmed', 'Corrected', 'Walkover', 'Voided']);
+
+export const publicResultEventSchema = z.strictObject({
+  sequence: z.number().int().min(1),
+  type: resultEventTypeSchema,
+  homeGoals: goals.nullable(),
+  awayGoals: goals.nullable(),
+  shootoutWinnerId: z.uuid().nullable(),
+  publicReason: z.string().min(1).max(500).nullable(),
+  recordedAt: datetime,
+});
+
+export const publicMatchSchema = z.strictObject({
+  id: z.uuid(),
+  seasonId: z.uuid(),
+  divisionId: z.uuid(),
+  stage: z.enum(['Group', 'League', 'Knockout']),
+  group: z.string().min(1).max(4).nullable(),
+  round: z.number().int().min(1),
+  leg: z.number().int().min(1),
+  deadline: z.iso.date().nullable(),
+  homeId: z.uuid(),
+  awayId: z.uuid(),
+  state: matchStateSchema,
+  homeGoals: goals.nullable(),
+  awayGoals: goals.nullable(),
+  shootoutWinnerId: z.uuid().nullable(),
+  walkoverWinnerId: z.uuid().nullable(),
+  history: z.array(publicResultEventSchema),
+});
+
+export const publicMatchesSchema = z.strictObject({
+  schemaVersion: z.literal(MATCHES_SCHEMA_VERSION),
+  generatedAt: datetime,
+  matches: z.array(publicMatchSchema),
+});
+
+export const publicStandingRowSchema = z.strictObject({
+  position: z.number().int().min(1),
+  participantId: z.uuid(),
+  played: z.number().int().min(0),
+  wins: z.number().int().min(0),
+  draws: z.number().int().min(0),
+  losses: z.number().int().min(0),
+  goalsFor: z.number().int().min(0),
+  goalsAgainst: z.number().int().min(0),
+  goalDifference: z.number().int(),
+  points: z.number().int(),
+  decidedBy: tieBreakerSchema.nullable(),
+  unresolvedTie: z.boolean(),
+});
+
+export const publicStandingsSchema = z.strictObject({
+  schemaVersion: z.literal(STANDINGS_SCHEMA_VERSION),
+  generatedAt: datetime,
+  tables: z.array(
+    z.strictObject({
+      seasonId: z.uuid(),
+      divisionId: z.uuid(),
+      group: z.string().min(1).max(4).nullable(),
+      rows: z.array(publicStandingRowSchema),
+    }),
+  ),
+});
+
+export type PublicMatch = z.infer<typeof publicMatchSchema>;
+export type PublicMatches = z.infer<typeof publicMatchesSchema>;
+export type PublicResultEvent = z.infer<typeof publicResultEventSchema>;
+export type PublicStandings = z.infer<typeof publicStandingsSchema>;
+export type PublicStandingTable = PublicStandings['tables'][number];
+export type MatchState = z.infer<typeof matchStateSchema>;
+export type ResultEventType = z.infer<typeof resultEventTypeSchema>;
+
+export function parseMatches(data: unknown): PublicMatches {
+  return publicMatchesSchema.parse(data);
+}
+
+export function parseStandings(data: unknown): PublicStandings {
+  return publicStandingsSchema.parse(data);
+}
+
+/** Labels shared by admin and public site. */
+export const matchStateLabels: Record<MatchState, string> = {
+  Scheduled: 'A jogar',
+  Confirmed: 'Encerrado',
+  Walkover: 'WO',
+  Voided: 'Anulado',
+};
+
+export const resultEventLabels: Record<ResultEventType, string> = {
+  Confirmed: 'Resultado lançado',
+  Corrected: 'Resultado corrigido',
+  Walkover: 'WO aplicado',
+  Voided: 'Partida anulada',
+};
+
+/** "2 x 1" or "1 x 1 (pên.)" — shootouts are never goals (DP-08). */
+export function formatScore(
+  match: Pick<PublicMatch, 'homeGoals' | 'awayGoals' | 'shootoutWinnerId' | 'homeId'>,
+): string {
+  if (match.homeGoals == null || match.awayGoals == null) return '–';
+  const base = `${String(match.homeGoals)} x ${String(match.awayGoals)}`;
+  if (!match.shootoutWinnerId) return base;
+  return `${base} (pên. ${match.shootoutWinnerId === match.homeId ? 'mandante' : 'visitante'})`;
+}

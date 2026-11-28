@@ -1,0 +1,252 @@
+using Griffy.Domain.Common;
+using Griffy.Domain.Competition.Engine;
+
+namespace Griffy.Domain.Matches;
+
+public enum MatchStage
+{
+    Group = 0,
+    League = 1,
+    Knockout = 2,
+}
+
+/// <summary>Derived from the event history (never stored as a mutable column).</summary>
+public enum MatchState
+{
+    Scheduled = 0,
+    Confirmed = 1,
+    Walkover = 2,
+    Voided = 3,
+}
+
+public enum ResultEventType
+{
+    Confirmed = 0,
+    Corrected = 1,
+    Walkover = 2,
+    Voided = 3,
+}
+
+/// <summary>
+/// A fixture. Its result is the append-only list of <see cref="ResultEvent"/> (ADR-002): nothing is ever updated or
+/// deleted; corrections, walkovers and voids are new events with a public reason (D7).
+/// </summary>
+public sealed class Match
+{
+    private readonly List<ResultEvent> _events = [];
+
+    private Match()
+    {
+    }
+
+    public Guid Id { get; private set; }
+
+    public Guid SeasonId { get; private set; }
+
+    public Guid DivisionId { get; private set; }
+
+    public MatchStage Stage { get; private set; }
+
+    public string? GroupName { get; private set; }
+
+    public int Round { get; private set; }
+
+    public int Leg { get; private set; }
+
+    public Guid HomeId { get; private set; }
+
+    public Guid AwayId { get; private set; }
+
+    public DateOnly? Deadline { get; private set; }
+
+    /// <summary>History in recording order. The database does not guarantee load order, so always sort by sequence.</summary>
+    public IReadOnlyList<ResultEvent> Events => [.. _events.OrderBy(e => e.Sequence)];
+
+    public static Match Schedule(Guid seasonId, Guid divisionId, MatchStage stage, string? group, int round, int leg, Guid home, Guid away, DateOnly? deadline)
+    {
+        if (home == away)
+        {
+            throw new DomainValidationException("match", "Um jogador não pode enfrentar a si mesmo.");
+        }
+
+        return new Match
+        {
+            Id = Guid.CreateVersion7(),
+            SeasonId = seasonId,
+            DivisionId = divisionId,
+            Stage = stage,
+            GroupName = group,
+            Round = round,
+            Leg = leg,
+            HomeId = home,
+            AwayId = away,
+            Deadline = deadline,
+        };
+    }
+
+    /// <summary>The last event that defines the result (a void after it cancels everything).</summary>
+    public ResultEvent? Current => _events.MaxBy(e => e.Sequence);
+
+    public MatchState State => Current?.Type switch
+    {
+        null => MatchState.Scheduled,
+        ResultEventType.Voided => MatchState.Voided,
+        ResultEventType.Walkover => MatchState.Walkover,
+        _ => MatchState.Confirmed,
+    };
+
+    /// <summary>Official result for the engine, or null when the match has no valid result.</summary>
+    public MatchResult? OfficialResult => State is MatchState.Confirmed or MatchState.Walkover && Current is { } e
+        ? new MatchResult(HomeId, AwayId, e.HomeGoals!.Value, e.AwayGoals!.Value)
+        : null;
+
+    public ResultEvent Confirm(int homeGoals, int awayGoals, Guid? shootoutWinner, string? privateNote, DateTimeOffset now)
+    {
+        Require(State == MatchState.Scheduled, "Esta partida já tem resultado. Use Corrigir.");
+        return Append(ResultEventType.Confirmed, homeGoals, awayGoals, shootoutWinner, null, null, privateNote, now);
+    }
+
+    public ResultEvent Correct(int homeGoals, int awayGoals, Guid? shootoutWinner, string publicReason, string? privateNote, DateTimeOffset now)
+    {
+        Require(State is MatchState.Confirmed or MatchState.Walkover, "Só é possível corrigir uma partida com resultado.");
+        return Append(ResultEventType.Corrected, homeGoals, awayGoals, shootoutWinner, null, RequireReason(publicReason), privateNote, now);
+    }
+
+    /// <summary>DP-07: the walkover score (rules) counts everywhere, like a normal result.</summary>
+    public ResultEvent Walkover(Guid winner, ScoringRules rules, string publicReason, DateTimeOffset now)
+    {
+        Require(State != MatchState.Voided, "Partida anulada não recebe WO.");
+        Require(winner == HomeId || winner == AwayId, "O vencedor do WO precisa ser um dos jogadores da partida.");
+        var homeWins = winner == HomeId;
+        return Append(
+            ResultEventType.Walkover,
+            homeWins ? rules.WalkoverWinnerGoals : rules.WalkoverLoserGoals,
+            homeWins ? rules.WalkoverLoserGoals : rules.WalkoverWinnerGoals,
+            null,
+            winner,
+            RequireReason(publicReason),
+            null,
+            now);
+    }
+
+    public ResultEvent Void(string publicReason, DateTimeOffset now)
+    {
+        Require(State != MatchState.Voided, "A partida já está anulada.");
+        return Append(ResultEventType.Voided, null, null, null, null, RequireReason(publicReason), null, now);
+    }
+
+    private ResultEvent Append(
+        ResultEventType type, int? home, int? away, Guid? shootoutWinner, Guid? walkoverWinner, string? publicReason, string? privateNote, DateTimeOffset now)
+    {
+        var v = new Validator();
+        if (type != ResultEventType.Voided)
+        {
+            v.Require(home is >= 0 and <= 99 && away is >= 0 and <= 99, "score", "Placar deve ter de 0 a 99 gols por lado.");
+        }
+
+        v.Require(shootoutWinner is null || shootoutWinner == HomeId || shootoutWinner == AwayId, "shootoutWinner", "Vencedor nos pênaltis inválido.");
+        v.Require(shootoutWinner is null || home == away, "shootoutWinner", "Pênaltis só existem quando o placar terminou empatado.");
+        var note = v.OptionalText(privateNote, "privateNote", "Observação", 500);
+        v.ThrowIfInvalid();
+
+        var e = new ResultEvent(Id, _events.Count + 1, type, home, away, shootoutWinner, walkoverWinner, publicReason, note, now);
+        _events.Add(e);
+        return e;
+    }
+
+    private static string RequireReason(string reason)
+    {
+        var v = new Validator();
+        var text = v.Text(reason, "publicReason", "Motivo público", 5, 500);
+        v.ThrowIfInvalid();
+        return text;
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition)
+        {
+            throw new DomainValidationException("match", message);
+        }
+    }
+}
+
+/// <summary>Immutable result event. Public reason is published in the corrections history; private note never is.</summary>
+public sealed class ResultEvent
+{
+    private ResultEvent()
+    {
+    }
+
+    internal ResultEvent(Guid matchId, int sequence, ResultEventType type, int? homeGoals, int? awayGoals, Guid? shootoutWinner, Guid? walkoverWinner, string? publicReason, string? privateNote, DateTimeOffset recordedAt)
+    {
+        Id = Guid.CreateVersion7();
+        MatchId = matchId;
+        Sequence = sequence;
+        Type = type;
+        HomeGoals = homeGoals;
+        AwayGoals = awayGoals;
+        ShootoutWinnerId = shootoutWinner;
+        WalkoverWinnerId = walkoverWinner;
+        PublicReason = publicReason;
+        PrivateNote = privateNote;
+        RecordedAt = recordedAt;
+    }
+
+    public Guid Id { get; private set; }
+
+    public Guid MatchId { get; private set; }
+
+    public int Sequence { get; private set; }
+
+    public ResultEventType Type { get; private set; }
+
+    /// <summary>Includes extra time (DP-08). Penalty shootouts are never goals.</summary>
+    public int? HomeGoals { get; private set; }
+
+    public int? AwayGoals { get; private set; }
+
+    public Guid? ShootoutWinnerId { get; private set; }
+
+    public Guid? WalkoverWinnerId { get; private set; }
+
+    public string? PublicReason { get; private set; }
+
+    public string? PrivateNote { get; private set; }
+
+    public DateTimeOffset RecordedAt { get; private set; }
+}
+
+/// <summary>Private evidence of a result (DP-09): score photo stored privately, or a link to the recording.</summary>
+public sealed class MatchEvidence
+{
+    private MatchEvidence()
+    {
+    }
+
+    public Guid Id { get; private set; }
+
+    public Guid MatchId { get; private set; }
+
+    public string? Url { get; private set; }
+
+    public byte[]? Image { get; private set; }
+
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>DP-09: photos are kept for one year.</summary>
+    public DateTimeOffset ExpiresAt { get; private set; }
+
+    public static MatchEvidence Photo(Guid matchId, byte[] webp, DateTimeOffset now) =>
+        new() { Id = Guid.CreateVersion7(), MatchId = matchId, Image = webp, CreatedAt = now, ExpiresAt = now.AddYears(1) };
+
+    public static MatchEvidence Link(Guid matchId, string url, DateTimeOffset now)
+    {
+        if (!Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || url!.Length > 500)
+        {
+            throw new DomainValidationException("url", "Informe um link https válido para a gravação.");
+        }
+
+        return new() { Id = Guid.CreateVersion7(), MatchId = matchId, Url = uri.ToString(), CreatedAt = now, ExpiresAt = now.AddYears(1) };
+    }
+}

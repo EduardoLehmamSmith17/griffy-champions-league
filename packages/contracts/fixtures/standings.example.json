@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-28T18:00:00+00:00",
+  "tables": [
+    {
+      "seasonId": "0193a000-0000-7000-8000-0000000000c1",
+      "divisionId": "0193a000-0000-7000-8000-0000000000d1",
+      "group": "A",
+      "rows": [
+        {
+          "position": 1,
+          "participantId": "0193a000-0000-7000-8000-0000000000aa",
+          "played": 1,
+          "wins": 1,
+          "draws": 0,
+          "losses": 0,
+          "goalsFor": 2,
+          "goalsAgainst": 1,
+          "goalDifference": 1,
+          "points": 3,
+          "decidedBy": "Points",
+          "unresolvedTie": false
+        },
+        {
+          "position": 2,
+          "participantId": "0193a000-0000-7000-8000-0000000000ab",
+          "played": 1,
+          "wins": 0,
+          "draws": 0,
+          "losses": 1,
+          "goalsFor": 1,
+          "goalsAgainst": 2,
+          "goalDifference": -1,
+          "points": 0,
+          "decidedBy": "Points",
+          "unresolvedTie": false
+        }
+      ]
+    }
+  ]
+}

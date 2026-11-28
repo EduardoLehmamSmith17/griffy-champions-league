@@ -1,0 +1,238 @@
+using Griffy.Application.Assets;
+using Griffy.Application.Common;
+using Griffy.Domain.Assets;
+using Griffy.Domain.Common;
+using Griffy.Domain.Competition;
+using Griffy.Domain.Competition.Engine;
+using Griffy.Domain.Matches;
+using Microsoft.EntityFrameworkCore;
+
+namespace Griffy.Application.Matches;
+
+public sealed record MatchSideDto(Guid ParticipantId, string Name, string Platform, string? PhotoPath, string? Club, string? CrestPath);
+
+public sealed record ResultEventDto(
+    int Sequence,
+    ResultEventType Type,
+    int? HomeGoals,
+    int? AwayGoals,
+    Guid? ShootoutWinnerId,
+    Guid? WalkoverWinnerId,
+    string? PublicReason,
+    string? PrivateNote,
+    DateTimeOffset RecordedAt);
+
+public sealed record EvidenceDto(Guid Id, bool IsPhoto, string? Url, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt);
+
+public sealed record MatchDto(
+    Guid Id,
+    Guid DivisionId,
+    MatchStage Stage,
+    string? GroupName,
+    int Round,
+    int Leg,
+    DateOnly? Deadline,
+    MatchState State,
+    MatchSideDto Home,
+    MatchSideDto Away,
+    int? HomeGoals,
+    int? AwayGoals,
+    Guid? ShootoutWinnerId,
+    IReadOnlyList<ResultEventDto> Events,
+    IReadOnlyList<EvidenceDto> Evidence);
+
+public sealed record StandingTableDto(Guid DivisionId, string Division, string? Group, IReadOnlyList<StandingRowDto> Rows);
+
+public sealed record StandingRowDto(
+    int Position,
+    Guid ParticipantId,
+    string Name,
+    int Played,
+    int Wins,
+    int Draws,
+    int Losses,
+    int GoalsFor,
+    int GoalsAgainst,
+    int GoalDifference,
+    int Points,
+    TieBreaker? DecidedBy,
+    bool UnresolvedTie);
+
+public sealed record ScoreInput(int HomeGoals, int AwayGoals, Guid? ShootoutWinnerId, string? PublicReason, string? PrivateNote);
+
+public sealed record WalkoverInput(Guid WinnerId, string PublicReason);
+
+public sealed record VoidInput(string PublicReason);
+
+public sealed record EvidenceLinkInput(string Url);
+
+/// <summary>
+/// Fixtures, results and standings (PRD §8). Results are append-only events (ADR-002); standings are always derived
+/// from official results with the season's frozen rules. Each change is published automatically.
+/// </summary>
+public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeProvider clock)
+{
+    public async Task<IReadOnlyList<MatchDto>> GenerateFixturesAsync(Guid seasonId, Guid divisionId, CancellationToken ct)
+    {
+        var season = await LoadSeasonAsync(seasonId, ct);
+        if (season.Status != SeasonStatus.InProgress)
+        {
+            throw new DomainValidationException("status", "O calendário é gerado depois do sorteio oficial confirmado.");
+        }
+
+        var division = season.Division(divisionId);
+        if (await db.Matches.AnyAsync(m => m.DivisionId == divisionId, ct))
+        {
+            throw new DomainValidationException("fixtures", "Esta divisão já tem calendário.");
+        }
+
+        db.Matches.AddRange(FixtureGenerator.FirstStage(season, division));
+        await db.SaveChangesAsync(ct);
+        return await ListAsync(seasonId, ct);
+    }
+
+    public async Task<IReadOnlyList<MatchDto>> ListAsync(Guid seasonId, CancellationToken ct)
+    {
+        var season = await LoadSeasonAsync(seasonId, ct);
+        var matches = await db.Matches.AsNoTracking().Where(m => m.SeasonId == seasonId)
+            .OrderBy(m => m.Round).ThenBy(m => m.GroupName).ToListAsync(ct);
+        return await ToDtosAsync(season, matches, ct);
+    }
+
+    public async Task<MatchDto> ConfirmAsync(Guid matchId, ScoreInput input, CancellationToken ct) =>
+        await MutateAsync(matchId, (m, _) => m.Confirm(input.HomeGoals, input.AwayGoals, input.ShootoutWinnerId, input.PrivateNote, clock.GetUtcNow()), ct);
+
+    public async Task<MatchDto> CorrectAsync(Guid matchId, ScoreInput input, CancellationToken ct) =>
+        await MutateAsync(matchId, (m, _) => m.Correct(input.HomeGoals, input.AwayGoals, input.ShootoutWinnerId, input.PublicReason ?? string.Empty, input.PrivateNote, clock.GetUtcNow()), ct);
+
+    public async Task<MatchDto> WalkoverAsync(Guid matchId, WalkoverInput input, CancellationToken ct) =>
+        await MutateAsync(matchId, (m, season) => m.Walkover(input.WinnerId, season.Rules, input.PublicReason, clock.GetUtcNow()), ct);
+
+    public async Task<MatchDto> VoidAsync(Guid matchId, VoidInput input, CancellationToken ct) =>
+        await MutateAsync(matchId, (m, _) => m.Void(input.PublicReason, clock.GetUtcNow()), ct);
+
+    public async Task<MatchDto> AddPhotoAsync(Guid matchId, Stream content, CancellationToken ct)
+    {
+        var match = await db.Matches.AsNoTracking().FirstOrDefaultAsync(m => m.Id == matchId, ct) ?? throw new NotFoundException("Partida não encontrada.");
+        var processed = await images.ProcessAsync(content, AssetKind.ParticipantPhoto, ct);
+        db.MatchEvidence.Add(MatchEvidence.Photo(matchId, processed.Content, clock.GetUtcNow()));
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(match.SeasonId, matchId, ct);
+    }
+
+    public async Task<MatchDto> AddLinkAsync(Guid matchId, EvidenceLinkInput input, CancellationToken ct)
+    {
+        var match = await db.Matches.AsNoTracking().FirstOrDefaultAsync(m => m.Id == matchId, ct) ?? throw new NotFoundException("Partida não encontrada.");
+        db.MatchEvidence.Add(MatchEvidence.Link(matchId, input.Url, clock.GetUtcNow()));
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(match.SeasonId, matchId, ct);
+    }
+
+    /// <summary>Private evidence image (admin only; never published).</summary>
+    public async Task<byte[]> EvidenceImageAsync(Guid evidenceId, CancellationToken ct) =>
+        await db.MatchEvidence.AsNoTracking().Where(e => e.Id == evidenceId && e.Image != null).Select(e => e.Image!).FirstOrDefaultAsync(ct)
+        ?? throw new NotFoundException("Evidência não encontrada.");
+
+    public async Task<IReadOnlyList<StandingTableDto>> StandingsAsync(Guid seasonId, CancellationToken ct)
+    {
+        var season = await LoadSeasonAsync(seasonId, ct);
+        var matches = await db.Matches.AsNoTracking().Where(m => m.SeasonId == seasonId && m.Stage != MatchStage.Knockout).ToListAsync(ct);
+        var names = await NamesAsync(season, ct);
+        return BuildStandings(season, matches, names);
+    }
+
+    public static IReadOnlyList<StandingTableDto> BuildStandings(Season season, IReadOnlyList<Match> matches, IReadOnlyDictionary<Guid, string> names)
+    {
+        var tables = new List<StandingTableDto>();
+        foreach (var division in season.Divisions.OrderBy(d => d.Order))
+        {
+            IEnumerable<(string? Group, IReadOnlyCollection<Guid> Members)> sets = division.Config.HasGroups
+                ? division.Groups.Select(g => ((string?)g.Name, (IReadOnlyCollection<Guid>)g.ParticipantIds))
+                : [(null, division.Registrations.Select(r => r.ParticipantId).ToList())];
+
+            foreach (var (group, members) in sets)
+            {
+                var results = matches.Where(m => m.DivisionId == division.Id && m.GroupName == group)
+                    .Select(m => m.OfficialResult).OfType<MatchResult>().ToList();
+                var rows = StandingsCalculator.Calculate(members, results, season.Rules).Select(r => new StandingRowDto(
+                    r.Position, r.ParticipantId, names.GetValueOrDefault(r.ParticipantId, "?"), r.Played, r.Wins, r.Draws, r.Losses,
+                    r.GoalsFor, r.GoalsAgainst, r.GoalDifference, r.Points, r.DecidedBy, r.UnresolvedTie)).ToList();
+                tables.Add(new StandingTableDto(division.Id, division.Name, group, rows));
+            }
+        }
+
+        return tables;
+    }
+
+    private async Task<MatchDto> MutateAsync(Guid matchId, Action<Match, Season> change, CancellationToken ct)
+    {
+        var match = await db.Matches.FirstOrDefaultAsync(m => m.Id == matchId, ct) ?? throw new NotFoundException("Partida não encontrada.");
+        var season = await LoadSeasonAsync(match.SeasonId, ct);
+        if (season.Status != SeasonStatus.InProgress)
+        {
+            throw new DomainValidationException("status", "Campeonato encerrado: resultados só mudam por ação auditada.");
+        }
+
+        change(match, season);
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(season.Id, matchId, ct);
+    }
+
+    private async Task<MatchDto> GetAsync(Guid seasonId, Guid matchId, CancellationToken ct)
+    {
+        var season = await LoadSeasonAsync(seasonId, ct);
+        var match = await db.Matches.AsNoTracking().FirstAsync(m => m.Id == matchId, ct);
+        return (await ToDtosAsync(season, [match], ct))[0];
+    }
+
+    private async Task<Season> LoadSeasonAsync(Guid seasonId, CancellationToken ct) =>
+        await db.Seasons.AsNoTracking().FirstOrDefaultAsync(s => s.Id == seasonId, ct) ?? throw new NotFoundException("Campeonato não encontrado.");
+
+    private async Task<Dictionary<Guid, string>> NamesAsync(Season season, CancellationToken ct)
+    {
+        var ids = season.Divisions.SelectMany(d => d.Registrations).Select(r => r.ParticipantId).ToList();
+        return await db.Participants.AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.DisplayName, ct);
+    }
+
+    private async Task<IReadOnlyList<MatchDto>> ToDtosAsync(Season season, IReadOnlyList<Match> matches, CancellationToken ct)
+    {
+        var registrations = season.Divisions.SelectMany(d => d.Registrations).ToDictionary(r => r.ParticipantId);
+        var ids = registrations.Keys.ToList();
+        var people = await db.Participants.AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+        var photoIds = people.Values.Where(p => p.PhotoAssetId != null).Select(p => p.PhotoAssetId!.Value).ToList();
+        var editionIds = registrations.Values.Where(r => r.ClubEditionId != null).Select(r => r.ClubEditionId!.Value).ToList();
+        var clubs = await db.ClubEditions.AsNoTracking().Where(e => editionIds.Contains(e.Id))
+            .Join(db.Clubs.AsNoTracking(), e => e.ClubId, c => c.Id, (e, c) => new { e.Id, c.Name, c.CrestAssetId })
+            .ToDictionaryAsync(x => x.Id, ct);
+        var assetIds = photoIds.Concat(clubs.Values.Where(c => c.CrestAssetId != null).Select(c => c.CrestAssetId!.Value)).ToList();
+        var assets = await db.Assets.AsNoTracking().Where(a => assetIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.StorageKey, ct);
+        var platforms = await db.Platforms.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Code, ct);
+        var matchIds = matches.Select(m => m.Id).ToList();
+        var evidence = await db.MatchEvidence.AsNoTracking().Where(e => matchIds.Contains(e.MatchId))
+            .Select(e => new { e.Id, e.MatchId, IsPhoto = e.Image != null, e.Url, e.CreatedAt, e.ExpiresAt }).ToListAsync(ct);
+
+        MatchSideDto Side(Guid id)
+        {
+            var person = people.GetValueOrDefault(id);
+            var registration = registrations.GetValueOrDefault(id);
+            var club = registration?.ClubEditionId is { } edition ? clubs.GetValueOrDefault(edition) : null;
+            return new MatchSideDto(
+                id,
+                person?.DisplayName ?? "?",
+                registration is null ? "?" : platforms.GetValueOrDefault(registration.PlatformId, "?"),
+                person?.PhotoAssetId is { } photo ? assets.GetValueOrDefault(photo) : null,
+                club?.Name,
+                club?.CrestAssetId is { } crest ? assets.GetValueOrDefault(crest) : null);
+        }
+
+        return matches.Select(m =>
+        {
+            var current = m.State is MatchState.Confirmed or MatchState.Walkover ? m.Current : null;
+            return new MatchDto(
+                m.Id, m.DivisionId, m.Stage, m.GroupName, m.Round, m.Leg, m.Deadline, m.State, Side(m.HomeId), Side(m.AwayId),
+                current?.HomeGoals, current?.AwayGoals, current?.ShootoutWinnerId,
+                m.Events.Select(e => new ResultEventDto(e.Sequence, e.Type, e.HomeGoals, e.AwayGoals, e.ShootoutWinnerId, e.WalkoverWinnerId, e.PublicReason, e.PrivateNote, e.RecordedAt)).ToList(),
+                evidence.Where(e => e.MatchId == m.Id).Select(e => new EvidenceDto(e.Id, e.IsPhoto, e.Url, e.CreatedAt, e.ExpiresAt)).ToList());
+        }).ToList();
+    }
+}
