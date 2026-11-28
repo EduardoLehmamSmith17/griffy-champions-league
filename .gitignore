@@ -4,13 +4,32 @@
 !.env.example
 *.pfx
 *.key
+*.pem
 secrets.json
 
 # Ferramentas locais da máquina (fora do repositório)
 ferramentas/
 
+# Dados locais (publicação em pasta, uploads de desenvolvimento)
+.data/
+
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+
+# Node
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+playwright-report/
+test-results/
+.vite/
+
 # Sistema / editores
 .DS_Store
 Thumbs.db
 .vs/
-*.user
+.idea/

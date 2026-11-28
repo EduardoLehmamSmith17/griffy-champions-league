@@ -137,7 +137,7 @@ A solução .NET é um **monólito modular** em Clean Architecture pragmática. 
 
 Os read models públicos são definidos uma vez em `packages/contracts` (fonte da verdade dos schemas). O backend gera os JSONs e valida contra o schema antes do envio. O site público valida na leitura. O teste de privacidade verifica que nenhuma chave privada aparece em nenhum JSON (lista negativa de campos + lista positiva do schema).
 
-Mecanismo proposto para manter C# e TS alinhados: JSON Schema gerado a partir dos tipos TS e usado em teste de contrato no lado .NET. Detalhe decidido no PROMPT 01.
+Mecanismo adotado (PROMPT 01): o schema fica em `packages/contracts` (zod, objetos estritos que recusam campos extras) e há fixtures compartilhadas em `packages/contracts/fixtures/`. O Vitest valida cada fixture com o schema. No .NET, um teste compara a forma do JSON gerado (caminhos e tipos) com a mesma fixture. Divergência quebra o CI.
 
 ## 4. Fluxos principais
 
@@ -289,7 +289,7 @@ Resumo das camadas; requisitos completos no PRD §16. Cada controle tem teste ob
 | Cadeia de dependências | Lockfiles (`pnpm-lock.yaml`, `packages.lock.json` com `RestoreLockedMode` no CI); `nuget.config` só nuget.org com `<clear/>`; scripts de instalação bloqueados no pnpm (`onlyBuiltDependencies`); `pnpm audit`, `dotnet list package --vulnerable`; gitleaks; Dependabot; Actions fixadas por SHA com `permissions` mínimas | 01 |
 | Integridade | Commit-reveal; eventos imutáveis; auditoria pública de correções; teste de vazamento de campos privados e de dados de demonstração | 04, 05 |
 
-Risco específico do token local: o token chega ao admin (React) por um mecanismo que não exponha o valor a outras origens. Proposta: a API serve o build do admin na mesma origem e injeta o token via cookie `HttpOnly; SameSite=Strict` emitido em uma rota de bootstrap protegida por Host, ou o admin lê o token de um arquivo de configuração local gerado na instalação. Decisão técnica no PROMPT 01 (ver ADR a criar).
+Entrega do token local ao admin: o organizador cola o token uma vez, ele fica no `localStorage` da origem do admin e vai no cabeçalho `X-Griffy-Token`, que exige preflight CORS. Decisão e alternativas rejeitadas no ADR-005.
 
 ## 8. Riscos
 

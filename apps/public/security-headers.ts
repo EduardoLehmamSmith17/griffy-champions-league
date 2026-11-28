@@ -1,0 +1,55 @@
+/**
+ * Security headers for the public site (Cloudflare Pages `_headers` file), D10.
+ * Generated at build time so the CSP can allow exactly one extra origin: the R2 public data origin.
+ */
+export interface SecurityHeadersOptions {
+  /** Origin of the published JSON/images (R2 public bucket). Undefined = same origin only. */
+  dataOrigin?: string | undefined;
+}
+
+export function normalizeDataOrigin(value: string | undefined): string | undefined {
+  if (value === undefined || value.trim() === '') return undefined;
+  const url = new URL(value);
+  if (url.protocol !== 'https:') {
+    throw new Error(`PUBLIC_DATA_ORIGIN must use https: ${value}`);
+  }
+  return url.origin;
+}
+
+export function buildContentSecurityPolicy({ dataOrigin }: SecurityHeadersOptions = {}): string {
+  const data = dataOrigin ? ` ${dataOrigin}` : '';
+  return [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self'",
+    `img-src 'self' data:${data}`,
+    "font-src 'self'",
+    `connect-src 'self'${data}`,
+    "manifest-src 'self'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    'upgrade-insecure-requests',
+  ].join('; ');
+}
+
+export function buildHeadersFile(options: SecurityHeadersOptions = {}): string {
+  const headers: Record<string, string> = {
+    'Content-Security-Policy': buildContentSecurityPolicy(options),
+    'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy':
+      'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), browsing-topics=()',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+  };
+
+  const lines = ['/*', ...Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`)];
+  // Hashed build assets can be cached forever; HTML must always be revalidated.
+  lines.push('', '/assets/*', '  Cache-Control: public, max-age=31536000, immutable');
+  lines.push('', '/index.html', '  Cache-Control: no-cache');
+  return `${lines.join('\n')}\n`;
+}

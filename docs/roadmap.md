@@ -10,7 +10,8 @@
 | Preparação do repositório (git, GitHub privado) | Concluída |
 | Proteção da branch `main` | Concluída (ruleset `protect-main`); exigência de CI verde entra no PROMPT 01 |
 | PROMPT 00 — Descoberta e plano técnico | Concluída (aguardando decisões pendentes) |
-| PROMPT 01 — Fundação | Não iniciada |
+| PROMPT 01 — Fundação | Concluída em 28/11/2026. O deploy no Pages está preparado e espera a conta Cloudflare |
+| PROMPT 02 — Versões, clubes e participantes | Não iniciada (precisa de DP-04, DP-10, DP-15 e DP-19) |
 
 ## Decisões pendentes
 
@@ -63,7 +64,16 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 
 Notação: `[ID] tarefa — depende de`.
 
-### PROMPT 01 — Fundação
+### PROMPT 01 — Fundação (concluída)
+
+Itens entregues: F01 a F14 e F16. F15 (deploy no Pages) está preparado e desligado por variável até a conta Cloudflare existir. Detalhes em `docs/setup-local.md`.
+
+Pendências que ficaram da etapa:
+- [F15b] Criar contas Cloudflare e Neon com 2FA, o bucket R2 e o projeto Pages, e ligar `CLOUDFLARE_PAGES_ENABLED`.
+- [F17] Ainda não há CSP no admin, porque o dev server do Vite injeta script inline de HMR. Avaliar CSP no build do admin quando ele passar a ser servido pela API.
+- [F18] Usuário de migrations separado do usuário da aplicação no Neon (F15b).
+
+Itens planejados:
 
 - [F01] Fixar versões: `global.json`, `.nvmrc`, `package.json` (`packageManager`, `engines`), `pnpm-workspace.yaml` — DP-T02
 - [F02] `nuget.config` (só nuget.org), `Directory.Build.props` (nullable, warnings as errors, analyzers), `Directory.Packages.props`, lock files — F01

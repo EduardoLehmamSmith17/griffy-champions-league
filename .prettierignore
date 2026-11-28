@@ -1,0 +1,11 @@
+pnpm-lock.yaml
+**/dist
+**/bin
+**/obj
+**/packages.lock.json
+.data
+docs
+*.md
+**/Migrations
+playwright-report
+test-results

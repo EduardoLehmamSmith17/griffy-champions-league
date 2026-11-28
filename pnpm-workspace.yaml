@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Supply chain (D10): exact versions, no dependency install scripts unless explicitly approved,
+# and new releases only after a day on the registry.
+saveExact: true
+strictDepBuilds: true
+minimumReleaseAge: 1440
+engineStrict: true
