@@ -6,7 +6,7 @@ function builtCsp(): string {
   const headers = readFileSync(new URL('../../public/dist/_headers', import.meta.url), 'utf8');
   const line = headers.split('\n').find((l) => l.trim().startsWith('Content-Security-Policy:'));
   if (!line) throw new Error('Content-Security-Policy missing from dist/_headers');
-  return line.split('Content-Security-Policy:')[1]!.trim();
+  return (line.split('Content-Security-Policy:')[1] ?? '').trim();
 }
 
 const manifest = (leagueName: string) => ({
