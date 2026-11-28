@@ -1,0 +1,16 @@
+# Segredos — nunca versionar
+.env
+.env.*
+!.env.example
+*.pfx
+*.key
+secrets.json
+
+# Ferramentas locais da máquina (fora do repositório)
+ferramentas/
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.vs/
+*.user
