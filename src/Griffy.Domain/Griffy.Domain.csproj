@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure domain and competition engine: no I/O, no framework dependencies. -->
+</Project>

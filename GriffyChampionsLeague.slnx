@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Griffy.Api/Griffy.Api.csproj" />
+    <Project Path="src/Griffy.Application/Griffy.Application.csproj" />
+    <Project Path="src/Griffy.Domain/Griffy.Domain.csproj" />
+    <Project Path="src/Griffy.Infrastructure/Griffy.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Griffy.Api.Tests/Griffy.Api.Tests.csproj" />
+    <Project Path="tests/Griffy.Domain.Tests/Griffy.Domain.Tests.csproj" />
+    <Project Path="tests/Griffy.IntegrationTests/Griffy.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

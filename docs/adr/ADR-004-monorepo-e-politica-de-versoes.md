@@ -49,6 +49,16 @@ Ponto de atenção: confirmar no PROMPT 01 a licença vigente de cada biblioteca
 - Lockfiles versionados: `pnpm-lock.yaml` e `packages.lock.json` (restore em modo travado no CI).
 - Atualização deliberada via Dependabot; majors só com build e testes verdes.
 
+## Ajustes na implementação (PROMPT 01, 28/11/2026)
+
+- **TypeScript 6.0.3**, não 7.0: o typescript-eslint 8.74 aceita só `typescript <6.1`. Subir para 7.x quando o typescript-eslint suportar.
+- **Shouldly** no lugar de FluentAssertions: FluentAssertions 8 tem licença comercial, o que conflita com D3.
+- **xUnit v3 com Microsoft.Testing.Platform**: `global.json` define `test.runner`, e os testes rodam com `dotnet test --solution`.
+- **Solução em `.slnx`**: é o formato padrão do .NET 11.
+- **PostgreSQL 19.0** (`postgres:19.0-alpine3.24`). O projeto no Neon deve ser criado em 19, porque o padrão do Neon ainda é 18.
+- **Dependências npm**: o pnpm exige 24 h de publicação (`minimumReleaseAge`), aplica `strictDepBuilds` e `engineStrict`. O primeiro install recusou eslint 10.16.0 e lucide-react 1.82.0, ambos com menos de um dia, e o projeto ficou com 10.15.0 e 1.81.0.
+- **gitleaks no CI**: binário oficial com SHA-256 conferido, em vez da action.
+
 ## Consequências
 
 - Um único CI cobre .NET e frontends.

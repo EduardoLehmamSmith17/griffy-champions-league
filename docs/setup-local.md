@@ -1,0 +1,82 @@
+# Setup local — Griffy Champions League
+
+Guia para rodar o projeto na máquina do organizador (Windows 11). Versões fixadas no repositório: `global.json`, `.nvmrc`, `package.json` (`packageManager`, `engines`), `docker-compose.yml`.
+
+## 1. Pré-requisitos
+
+| Ferramenta | Versão | Conferir |
+|---|---|---|
+| .NET SDK | 11.0.100 | `dotnet --version` |
+| Node.js | 26.13.1 LTS (nvm-windows) | `node --version` |
+| pnpm | 12.23.0 | `pnpm --version` |
+| Docker Desktop | 29.x com WSL 2 | `docker info` |
+| dotnet-ef | 11.0.0 | `dotnet ef --version` |
+
+O `pnpm install` recusa outra versão de Node (`engineStrict`).
+
+## 2. Primeira execução
+
+```powershell
+# Gera .env (senha do Postgres local) e user-secrets da API (token local + connection string). Mostra o token uma vez.
+powershell -ExecutionPolicy Bypass -File tools\setup-local.ps1
+
+docker compose up -d --wait          # Postgres 19 em 127.0.0.1:55432
+pnpm install                          # dependências JS (lockfile, sem scripts de instalação)
+pnpm --filter @griffy/e2e install-browsers   # Chromium do Playwright (só para E2E)
+```
+
+## 3. Rodar
+
+```powershell
+dotnet run --project src/Griffy.Api --launch-profile Development   # API em http://127.0.0.1:5080 (aplica migrations no Postgres local)
+pnpm dev                                                            # admin em http://localhost:5173 e site público em http://localhost:5174
+```
+
+No admin, abra **Configurações**, cole o token local e clique em **Publicar agora**. O manifesto vai para `.data/public/` (fora do Git), que o site público de desenvolvimento serve em `/data`.
+
+## 4. Verificações (as mesmas do CI)
+
+```powershell
+dotnet build GriffyChampionsLeague.slnx
+dotnet format GriffyChampionsLeague.slnx --verify-no-changes
+dotnet test --solution GriffyChampionsLeague.slnx      # requer Docker (Testcontainers)
+pnpm lint
+pnpm format:check
+pnpm typecheck
+pnpm build
+pnpm test
+pnpm test:e2e                                          # requer pnpm build antes
+```
+
+## 5. Segredos
+
+| Onde | O quê |
+|---|---|
+| `.env` (raiz, fora do Git) | `POSTGRES_PASSWORD`, `POSTGRES_PORT` do Docker local |
+| user-secrets `griffy-champions-league-api` (Development) | `Api:LocalToken`, `ConnectionStrings:Griffy` (Postgres local) |
+| user-secrets `griffy-champions-league-api-production` (Production) | `Api:LocalToken`, `ConnectionStrings:Griffy` (Neon, `SSL Mode=VerifyFull`), `Publishing:Provider=R2`, `Publishing:R2:AccountId`, `Publishing:R2:Bucket`, `Publishing:R2:AccessKeyId`, `Publishing:R2:SecretAccessKey` |
+| GitHub Secrets | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (deploy do site) |
+| GitHub Variables | `CLOUDFLARE_PAGES_ENABLED=true`, `CLOUDFLARE_PAGES_PROJECT`, `PUBLIC_DATA_ORIGIN` (URL pública do bucket R2) |
+
+Exemplo para Production (rodar em terminal próprio; nunca colar segredos em arquivos versionados):
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:Griffy" "<connection string do Neon>" --id griffy-champions-league-api-production
+```
+
+Rotacionar o token local: `tools\setup-local.ps1 -RotateToken` e colar o novo valor no admin.
+
+## 6. Produção (preparado, ainda não ativo)
+
+Pendente da criação das contas Cloudflare e Neon (com 2FA):
+
+1. Neon: criar projeto **Postgres 19**, região mais próxima do Brasil (DP-T04); usuário de migrations separado do usuário da aplicação.
+2. R2: bucket público somente leitura para os read models e token de API restrito ao bucket; configurar CORS do bucket para a origem do site.
+3. Pages: criar o projeto e preencher secrets/variables acima. O workflow `deploy-public.yml` só roda com `CLOUDFLARE_PAGES_ENABLED=true`.
+4. Rodar a API com `--launch-profile Production`.
+
+## 7. Problemas comuns
+
+- **`ERR_PNPM_UNSUPPORTED_ENGINE`**: Node errado ativo. Ver DP-T02 no roadmap.
+- **`ERR_PNPM_NO_MATURE_MATCHING_VERSION`**: a versão pedida foi publicada há menos de 24 h (`minimumReleaseAge`). Use a anterior ou espere.
+- **API: `Api:LocalToken is missing`**: rode `tools\setup-local.ps1` e use `--launch-profile Development`.

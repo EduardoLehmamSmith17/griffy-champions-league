@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Griffy.Domain\Griffy.Domain.csproj" />
+  </ItemGroup>
+</Project>
