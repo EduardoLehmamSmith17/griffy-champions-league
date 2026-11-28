@@ -1,5 +1,6 @@
-import { Badge, Card, EmptyState, PageHeader } from '@griffy/ui';
-import { DataNotPublishedError, useManifest } from './data';
+import { identityKindLabels } from '@griffy/contracts';
+import { Avatar, Badge, Card, EmptyState, PageHeader } from '@griffy/ui';
+import { DataNotPublishedError, imageUrl, useManifest, useParticipants } from './data';
 import type { PublicPage } from './navigation';
 
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
@@ -69,6 +70,69 @@ export function SectionPage({ page }: { page: PublicPage }) {
         title={page.emptyTitle}
         description="Conteúdo disponível quando o organizador publicar."
       />
+    </>
+  );
+}
+
+export function PlayersPage({ page }: { page: PublicPage }) {
+  const players = useParticipants();
+  const manifest = useManifest();
+
+  return (
+    <>
+      <PageHeader title={page.label} description={page.description} />
+      {manifest.isPending || (manifest.isSuccess && players.isPending) ? (
+        <p className="text-sm text-charcoal-300" role="status">
+          Carregando jogadores…
+        </p>
+      ) : manifest.isError || players.isError ? (
+        <EmptyState
+          icon={page.icon}
+          title={
+            manifest.error instanceof DataNotPublishedError
+              ? page.emptyTitle
+              : 'Não foi possível carregar os jogadores'
+          }
+        />
+      ) : players.data && players.data.participants.length > 0 ? (
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Jogadores">
+          {players.data.participants.map((player) => (
+            <li key={player.id}>
+              <Card className="flex h-full items-start gap-4">
+                <Avatar name={player.displayName} src={imageUrl(player.photoPath)} className="size-14" />
+                <div className="min-w-0">
+                  <p className="truncate font-display text-lg font-semibold" data-testid="player-name">
+                    {player.displayName}
+                  </p>
+                  {player.platforms.length > 0 ? (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {player.platforms.map((platform) => (
+                        <Badge key={platform.code}>{platform.name}</Badge>
+                      ))}
+                    </div>
+                  ) : null}
+                  {player.identities.length > 0 ? (
+                    <dl className="mt-3 space-y-1 text-xs text-charcoal-300">
+                      {player.identities.map((identity) => (
+                        <div key={`${identity.kind}-${identity.value}`} className="flex gap-2">
+                          <dt className="text-charcoal-400">{identityKindLabels[identity.kind]}</dt>
+                          <dd className="truncate font-mono text-ivory">{identity.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : null}
+                </div>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState
+          icon={page.icon}
+          title={page.emptyTitle}
+          description="Conteúdo disponível quando o organizador publicar."
+        />
+      )}
     </>
   );
 }

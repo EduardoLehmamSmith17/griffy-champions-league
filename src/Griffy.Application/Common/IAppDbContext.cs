@@ -1,0 +1,24 @@
+using Griffy.Domain.Assets;
+using Griffy.Domain.Catalog;
+using Griffy.Domain.Participants;
+using Microsoft.EntityFrameworkCore;
+
+namespace Griffy.Application.Common;
+
+/// <summary>Persistence seam used by use cases. Implemented by the EF Core context in Infrastructure.</summary>
+public interface IAppDbContext
+{
+    DbSet<Platform> Platforms { get; }
+
+    DbSet<GameVersion> GameVersions { get; }
+
+    DbSet<Club> Clubs { get; }
+
+    DbSet<ClubEdition> ClubEditions { get; }
+
+    DbSet<Participant> Participants { get; }
+
+    DbSet<Asset> Assets { get; }
+
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}

@@ -100,3 +100,55 @@ test('every public section is reachable from the navigation', async ({ page, isM
     await expect(page.getByRole('heading', { level: 1, name: section })).toBeVisible();
   }
 });
+
+const participantsFile = (participants: unknown[]) => ({
+  schemaVersion: 1,
+  generatedAt: '2026-11-28T12:00:00+00:00',
+  participants,
+});
+
+const player = (displayName: string, extra: Record<string, unknown> = {}) => ({
+  id: '0193a000-0000-7000-8000-0000000000aa',
+  displayName,
+  photoPath: null,
+  platforms: [{ code: 'PS5', name: 'PlayStation 5' }],
+  identities: [{ kind: 'Psn', value: 'psn-publica' }],
+  ...extra,
+});
+
+async function servePlayers(page: Page, participants: unknown[]) {
+  await serveManifest(page, {
+    ...manifest('Griffy Champions League'),
+    files: { participants: { path: 'participants.json', sha256: 'a'.repeat(64) } },
+  });
+  await page.route('**/data/participants.json', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(participantsFile(participants)),
+    }),
+  );
+}
+
+test('players page lists published profiles with consented identities', async ({ page }) => {
+  await servePlayers(page, [player('Craque')]);
+  await page.goto('/jogadores');
+  await expect(page.getByTestId('player-name')).toHaveText('Craque');
+  await expect(page.getByText('PlayStation 5')).toBeVisible();
+  await expect(page.getByText('psn-publica')).toBeVisible();
+});
+
+test('players page refuses a file that carries private fields', async ({ page }) => {
+  await servePlayers(page, [player('Craque', { fullName: 'Nome Secreto' })]);
+  await page.goto('/jogadores');
+  await expect(page.getByRole('heading', { name: 'Não foi possível carregar os jogadores' })).toBeVisible();
+  await expect(page.getByText('Nome Secreto')).toHaveCount(0);
+});
+
+test('player names with XSS payloads are rendered as text (D10)', async ({ page }) => {
+  const payload = '<img src=x onerror="window.__xss=1">';
+  await servePlayers(page, [player(payload)]);
+  await page.goto('/jogadores');
+  await expect(page.getByTestId('player-name')).toHaveText(payload);
+  expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+});

@@ -11,7 +11,8 @@
 | Proteção da branch `main` | Concluída (ruleset `protect-main`); exigência de CI verde entra no PROMPT 01 |
 | PROMPT 00 — Descoberta e plano técnico | Concluída (aguardando decisões pendentes) |
 | PROMPT 01 — Fundação | Concluída em 28/11/2026. O deploy no Pages está preparado e espera a conta Cloudflare |
-| PROMPT 02 — Versões, clubes e participantes | Não iniciada (precisa de DP-04, DP-10, DP-15 e DP-19) |
+| PROMPT 02 — Versões, clubes e participantes | Concluída em 28/11/2026 |
+| PROMPT 03 — Campeonatos e motor | Não iniciada (precisa de DP-01, DP-02, DP-03, DP-05, DP-06, DP-16, DP-17 e DP-18) |
 
 ## Decisões pendentes
 
@@ -24,22 +25,22 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-01 | Formato exato da primeira edição | Quantidade de participantes, número de grupos, tamanho dos grupos, classificados por grupo e como os grupos alimentam o mata-mata (ex.: 1º A × 2º B; novo sorteio; por campanha). | 03 (teste de aceite), 05 |
 | DP-02 | Plataforma com jogadores insuficientes na 1ª fase | Ex.: um único jogador de Xbox. O sistema bloqueia e pede decisão; falta definir quais opções o admin oferece: unir com plataforma compatível, grupo misto só para essa plataforma, exceção formal por campeonato. | 03 |
 | DP-03 | Alocação de clubes da 1ª edição | (a) Modo: sorteio, automático ou escolha. (b) Todos com a mesma faixa de estrelas? (c) Se "automático por estrelas": qual regra determinística (ex.: ordem do sorteio de grupos, ranking)? | 03 |
-| DP-04 | Granularidade de plataforma | "Mesma plataforma" significa PS5 × PS5 ou PlayStation (PS4/PS5) × PlayStation? PS4 e Xbox One existem para a versão? | 02 |
+| DP-04 | ~~Granularidade de plataforma~~ **Resolvida em 28/11/2026** | **Por console**: cada console é uma plataforma (PS5, PS4, Xbox Series, Xbox One, PC, Switch). PS5 × PS4 não conta como mesma plataforma. O cadastro de plataformas é editável. Qual plataforma enfrenta qual é definido pelos grupos de compatibilidade de cada versão do jogo. | — |
 | DP-05 | Final e empate no agregado | Final em jogo único ou ida e volta. Critério no agregado: terceiro jogo, prorrogação + pênaltis no jogo de volta, só pênaltis. Gol fora não sugerido. | 03 |
 | DP-06 | Critérios de desempate completos | PRD §14: pontos, saldo, gols marcados, confronto direto, vitórias, partida de desempate. Falta: confronto direto com 3+ empatados (mini-tabela só entre eles, reaplicando critérios? ou pular o critério?); o confronto direto usa pontos, saldo ou ambos; incluir gols sofridos ou sorteio como último critério antes da partida extra? | 03 |
 | DP-07 | WO, atrasos, desistência, abandono, contestação | Tolerância de atraso; tentativas de contato; gols do WO (1×0) contam em artilharia/gols da carreira e em partidas disputadas? Desistência no meio: resultados anulados ou WO nos jogos restantes? Prazo de contestação após o lançamento. | 03 (parâmetros), 05 |
 | DP-08 | Prorrogação e pênaltis | Como registrar: placar do tempo normal + prorrogação + disputa de pênaltis separados? Gols da prorrogação contam nas estatísticas? Pênaltis nunca contam como gols (proposta)? Partida decidida nos pênaltis conta como empate em V/E/D da carreira? | 05 |
 | DP-09 | Gravações e evidências | Onde guardar (link externo do participante vs. upload), prazo de retenção, publicação de prints. | 05 |
-| DP-10 | IDs de plataforma públicos | Publicar PSN/Gamertag/EA ID com consentimento individual ou nunca publicar no MVP. | 02 |
+| DP-10 | ~~IDs de plataforma públicos~~ **Resolvida em 28/11/2026** | **Só com consentimento**: o ID é privado por padrão. Cada identidade tem a marcação "autoriza publicar", e só as marcadas entram no JSON público. | — |
 | DP-11 | Estatísticas individuais obrigatórias | Gols por jogador do jogo (autor), assistências, cartões: obrigatórios, opcionais ou fora do MVP? "Artilharia" no PRD = gols marcados pelo participante (soma dos placares) — confirmar. | 05 |
 | DP-12 | Escopo das estatísticas de carreira | Partidas de mata-mata entram em aproveitamento (pontos possíveis)? Amistosos e copas entram nas estatísticas de carreira e no H2H, ou só competições principais? | 06 |
 | DP-13 | Hall da Fama por categoria | Título de divisão inferior ou copa conta como "título" no ranking de maiores campeões, ou em ranking separado? | 07 |
 | DP-14 | Divisões a partir da 2ª edição | Critério de distribuição (classificação anterior, ranking histórico) e se haverá acesso/rebaixamento. | 07 (futuro) |
-| DP-15 | Status "suspenso" público? | Mostrar suspensão no perfil público ou só ocultar o participante. | 02 |
+| DP-15 | ~~Status "suspenso" público?~~ **Resolvida em 28/11/2026** | **Não mostrar**: o status (ativo, inativo, suspenso) fica só no admin. O perfil público mantém o histórico. | — |
 | DP-16 | "Melhor campanha" decide o mando do segundo jogo | Como comparar campanhas de grupos diferentes (tamanhos e plataformas distintos): pontos, aproveitamento, saldo? | 03 |
 | DP-17 | Disputa de terceiro lugar | Existe ou não. | 03 |
 | DP-18 | Mata-mata com número de classificados que não é potência de 2 | BYE para melhores campanhas, fase preliminar ou proibir a configuração. | 03 |
-| DP-19 | Fonte do catálogo inicial de clubes e estrelas | Qual fonte para cada versão (site oficial da EA, base comunitária, digitação manual), e quem faz a coleta. | 02 |
+| DP-19 | ~~Fonte do catálogo inicial~~ **Resolvida em 28/11/2026** | **CSV preenchido pelo organizador**: modelo de CSV com validação e prévia antes de importar, registrando a fonte e a data da coleta. Sem raspagem automática de sites. | — |
 
 ### Técnicas e operacionais
 
@@ -92,7 +93,21 @@ Itens planejados:
 - [F15] Deploy do `apps/public` no Cloudflare Pages (workflow preparado; segredos só no GitHub Secrets) — F14
 - [F16] Documentação: setup local, ADR do token local — todas
 
-### PROMPT 02 — Versões, clubes e participantes
+### PROMPT 02 — Versões, clubes e participantes (concluída)
+
+Itens C01 a C07 entregues:
+- Versões do jogo e grupos de compatibilidade de plataforma.
+- 7 plataformas iniciais (seed), uma por console.
+- Clubes e estrelas por versão (ClubEdition).
+- Importação de CSV em duas etapas: prévia e importação. Só importa se não houver nenhum erro.
+- Upload seguro de escudo e foto, com monograma quando não há escudo.
+- Participantes com identidades e consentimento.
+- Publicação automática de `participants.json` e página pública Jogadores.
+
+Pendências que ficaram da etapa:
+- [C08] O catálogo de clubes ainda não é publicado no site. Vai entrar quando a alocação de clubes for exibida (PROMPT 03/04).
+- [C09] Imagens antigas que ninguém usa continuam no storage. Criar uma limpeza administrativa quando o volume justificar.
+
 
 - [C01] Entidades GameVersion, Platform, PlatformCompatibilityGroup + CRUD — F04, DP-04
 - [C02] Club, ClubEdition + CRUD — C01

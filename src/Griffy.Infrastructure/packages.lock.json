@@ -48,6 +48,15 @@
           "Npgsql": "11.0.0"
         }
       },
+      "SixLabors.ImageSharp": {
+        "type": "Direct",
+        "requested": "[4.1.4, )",
+        "resolved": "4.1.4",
+        "contentHash": "AEqFUiwql3qAwCg9jSRThU7ObOxvLYvAwKtctRuB/bIH/xMf10b2X+sVK5bwSHEafIp1AdDM4l71nzr/EJIcow==",
+        "dependencies": {
+          "System.IO.Hashing": "8.0.0"
+        }
+      },
       "AWSSDK.Core": {
         "type": "Transitive",
         "resolved": "4.1.1.1",
@@ -241,7 +250,8 @@
       "griffy.application": {
         "type": "Project",
         "dependencies": {
-          "Griffy.Domain": "[1.0.0, )"
+          "Griffy.Domain": "[1.0.0, )",
+          "Microsoft.EntityFrameworkCore": "[11.0.0, )"
         }
       },
       "griffy.domain": {

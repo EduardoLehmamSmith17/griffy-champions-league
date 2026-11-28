@@ -1,7 +1,7 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
 import { AppShell, EmptyState, PageHeader } from '@griffy/ui';
 import { publicPages } from './navigation';
-import { HomePage, SectionPage } from './pages';
+import { HomePage, PlayersPage, SectionPage } from './pages';
 
 function RootLayout() {
   return (
@@ -41,7 +41,12 @@ const routes = publicPages.map((page) =>
   createRoute({
     getParentRoute: () => rootRoute,
     path: page.to,
-    component: page.to === '/' ? () => <HomePage page={page} /> : () => <SectionPage page={page} />,
+    component:
+      page.to === '/'
+        ? () => <HomePage page={page} />
+        : page.to === '/jogadores'
+          ? () => <PlayersPage page={page} />
+          : () => <SectionPage page={page} />,
   }),
 );
 

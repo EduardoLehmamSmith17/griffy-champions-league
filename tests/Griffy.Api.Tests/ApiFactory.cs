@@ -1,5 +1,9 @@
+using Griffy.Application.Publishing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Griffy.Api.Tests;
 
@@ -17,6 +21,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Api:AdminOrigin", AdminOrigin);
         builder.UseSetting("Publishing:Provider", "Local");
         builder.UseSetting("Publishing:LocalPath", PublishRoot);
+
+        // These tests run without a database: publish only the manifest. Full publication with Postgres is
+        // covered by Griffy.IntegrationTests.
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ManifestPublisher>();
+            services.AddScoped(sp => new ManifestPublisher(sp.GetRequiredService<IObjectStorage>(), TimeProvider.System));
+        });
     }
 
     public HttpClient CreateAuthorizedClient()

@@ -1,10 +1,26 @@
+using Griffy.Application.Common;
+using Griffy.Domain.Assets;
+using Griffy.Domain.Catalog;
+using Griffy.Domain.Participants;
 using Microsoft.EntityFrameworkCore;
 
 namespace Griffy.Infrastructure.Persistence;
 
-public sealed class GriffyDbContext(DbContextOptions<GriffyDbContext> options) : DbContext(options)
+public sealed class GriffyDbContext(DbContextOptions<GriffyDbContext> options) : DbContext(options), IAppDbContext
 {
     public const string Schema = "griffy";
+
+    public DbSet<Platform> Platforms => Set<Platform>();
+
+    public DbSet<GameVersion> GameVersions => Set<GameVersion>();
+
+    public DbSet<Club> Clubs => Set<Club>();
+
+    public DbSet<ClubEdition> ClubEditions => Set<ClubEdition>();
+
+    public DbSet<Participant> Participants => Set<Participant>();
+
+    public DbSet<Asset> Assets => Set<Asset>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

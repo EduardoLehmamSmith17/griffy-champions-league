@@ -1,5 +1,7 @@
+using System.Text.Json.Serialization;
 using Griffy.Api;
 using Griffy.Api.Endpoints;
+using Griffy.Api.Errors;
 using Griffy.Api.Security;
 using Griffy.Infrastructure;
 
@@ -14,6 +16,8 @@ if (builder.Environment.IsProduction())
 
 var localApi = builder.AddLocalSecurity();
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddGriffyInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
 
 var app = builder.Build();
@@ -30,6 +34,8 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseLocalSecurity(localApi);
 app.MapSystemEndpoints();
+app.MapCatalogEndpoints();
+app.MapParticipantEndpoints();
 
 app.Run();
 

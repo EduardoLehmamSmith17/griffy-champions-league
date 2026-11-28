@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, CircleAlert, Upload } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, PageHeader } from '@griffy/ui';
-import { apiFetch, getLocalToken, setLocalToken } from './api';
-import type { AdminPage } from './navigation';
+import { apiFetch, getLocalToken, setLocalToken } from '../api';
+import type { AdminPage } from '../navigation';
 
 function useApiHealth() {
   return useQuery({
