@@ -254,11 +254,30 @@ Eventos ──▶ EffectiveResult (por partida) ──▶ Motor (puro)
 | `participants.json` (implementado no PROMPT 02) | Perfis públicos: nome, foto, plataformas e identidades autorizadas. Estatísticas entram no PROMPT 06 |
 | `rivalries.json` | Pares com mínimo de confrontos e rótulos com números |
 | `hall-of-fame.json` | Rankings e temporadas que compõem cada total |
-| `transparency/draws/{id}.json` | Compromisso, entradas, semente revelada, resultado, versão do algoritmo |
+| `transparency.json` (implementado no PROMPT 04) | Sorteios oficiais: entradas canônicas, hash das entradas, compromisso, semente (depois da confirmação), resultado, motivo de cancelamento |
 | `transparency/corrections.json` | Histórico público de correções |
 | `regulations/{slug}/{version}.json` | Regulamento congelado (Markdown a ser sanitizado no cliente) |
 
 Nomes de arquivo versionados por hash (`*.{hash}.json`) com manifesto sem cache longo permitem cache agressivo na borda. Detalhar no PROMPT 01/11.
+
+## 5.4 Modelo de resposta (sucesso e erro)
+
+- **API:** todo erro vira ProblemDetails com `title` amigável em pt-BR, `detail` com orientação, `code` estável (`validation_failed`, `not_found`, `conflict`, `bad_request`, `unauthorized`, `unexpected_error`) e `reference` (`GCL-XXXXXXXX`). Erros inesperados dizem para contatar o suporte informando a referência. Exceção, stack e SQL nunca vão para o cliente.
+- **Log de auditoria:** `Griffy.Infrastructure/Logging/JsonFileLoggerProvider` grava JSON por linha em `.data/logs/`, fora do Git. Cada linha guarda o detalhe completo e a mesma referência.
+- **Front:** `packages/contracts/src/messages.ts` reúne os códigos e as mensagens de sucesso. Um teste .NET confere que os códigos dos dois lados são os mesmos. O admin mostra erros no campo (validação) ou em toast com a orientação, e sucesso em toast (`meta.success` da mutation, tratamento global em `main.tsx`).
+
+## 5.5 Reuso entre apps e camadas
+
+| O quê | Onde | Quem usa |
+|---|---|---|
+| Componentes visuais (AppShell, Card, Field, Tabs, ClubCrest, Avatar, Toaster, Emblem) | `packages/ui` | admin e site |
+| Schemas dos JSONs públicos, rótulos, mensagens, formatação (`formatStars`), verificador do sorteio | `packages/contracts` | admin, site e testes .NET (via fixtures e vetores) |
+| Plugins de dev/build (dados publicados locais, assets do OCR) | `tools/vite` | admin e site |
+| Regras e cálculos | `Griffy.Domain` (motor puro) | API e testes |
+| Validação de entrada | `Griffy.Domain.Common.Validator` | todas as entidades |
+| Publicação automática | `Griffy.Api/Endpoints/Publication` | todos os endpoints que mudam dado público |
+
+C# e TypeScript não compartilham código diretamente. O que garante que não divergem são os contratos compartilhados: fixtures JSON, vetores de teste e o catálogo de mensagens, cada um conferido por testes dos dois lados.
 
 ## 6. Hospedagem e limites gratuitos
 

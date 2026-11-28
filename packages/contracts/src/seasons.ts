@@ -57,6 +57,13 @@ export const publicSeasonSchema = z.strictObject({
           publicReason: z.string().min(1).max(500),
         }),
       ),
+      groups: z.array(
+        z.strictObject({
+          name: z.string().min(1).max(4),
+          platforms: z.array(z.string().min(1).max(20)),
+          participantIds: z.array(z.uuid()),
+        }),
+      ),
       entrants: z.array(
         z.strictObject({
           participantId: z.uuid(),

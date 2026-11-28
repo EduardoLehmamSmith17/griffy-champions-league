@@ -4,6 +4,7 @@ using Griffy.Application.Assets;
 using Griffy.Application.Catalog;
 using Griffy.Application.Common;
 using Griffy.Application.Competitions;
+using Griffy.Application.Draws;
 using Griffy.Application.Participants;
 using Griffy.Application.Publishing;
 using Griffy.Infrastructure.Images;
@@ -40,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<ClubImportService>();
         services.AddScoped<ParticipantService>();
         services.AddScoped<SeasonService>();
+        services.AddScoped<DrawService>();
         return services;
     }
 

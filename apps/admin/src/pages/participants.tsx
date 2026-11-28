@@ -127,6 +127,7 @@ function ParticipantForm({
   const [identities, setIdentities] = useState<PlatformIdentity[]>(participant?.identities ?? []);
 
   const save = useMutation({
+    meta: { success: 'saved' },
     mutationFn: () => {
       const json = {
         displayName,
@@ -148,6 +149,7 @@ function ParticipantForm({
   });
 
   const photo = useMutation({
+    meta: { success: 'uploaded' },
     mutationFn: (file: File | null) =>
       file
         ? uploadFile<Participant>(`/api/participants/${participant?.id}/photo`, file)

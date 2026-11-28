@@ -196,3 +196,46 @@ test('public reasons with XSS payloads are rendered as text (D10)', async ({ pag
   await expect(page.getByText(payload, { exact: false })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
 });
+
+interface TransparencyFixture {
+  draws: { status: string; result: { groups: { participantIds: string[] }[] } | null }[];
+}
+
+const transparencyFixture = JSON.parse(
+  readFileSync(
+    new URL('../../../packages/contracts/fixtures/transparency.example.json', import.meta.url),
+    'utf8',
+  ),
+) as TransparencyFixture;
+
+async function serveTransparency(page: Page, data: TransparencyFixture) {
+  await serveManifest(page, {
+    ...manifest('Griffy Champions League'),
+    files: { transparency: { path: 'transparency.json', sha256: 'c'.repeat(64) } },
+  });
+  await page.route('**/data/transparency.json', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) }),
+  );
+}
+
+test('transparency verifies a genuine draw in the browser', async ({ page }) => {
+  await serveTransparency(page, transparencyFixture);
+  await page.goto('/transparencia');
+  await expect(page.getByTestId('draw-card')).toHaveCount(2);
+  await expect(page.getByText('Queda de energia durante a transmissão do sorteio.')).toBeVisible();
+  await page.getByRole('button', { name: 'Verificar no meu navegador' }).click();
+  const checks = page.getByTestId('verification');
+  await expect(checks.getByText('confere', { exact: true })).toHaveCount(3);
+});
+
+test('transparency flags a tampered result', async ({ page }) => {
+  const tampered = structuredClone(transparencyFixture);
+  const groups = tampered.draws.find((d) => d.status === 'Confirmed')?.result?.groups;
+  const [a, b] = [groups?.[0]?.participantIds, groups?.[1]?.participantIds];
+  if (!a || !b) throw new Error('fixture needs two groups');
+  [a[0], b[0]] = [b[0] as string, a[0] as string];
+  await serveTransparency(page, tampered);
+  await page.goto('/transparencia');
+  await page.getByRole('button', { name: 'Verificar no meu navegador' }).click();
+  await expect(page.getByTestId('verification').getByText('não confere', { exact: true })).toHaveCount(1);
+});

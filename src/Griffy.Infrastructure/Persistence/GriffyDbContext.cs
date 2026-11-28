@@ -2,6 +2,7 @@ using Griffy.Application.Common;
 using Griffy.Domain.Assets;
 using Griffy.Domain.Catalog;
 using Griffy.Domain.Competition;
+using Griffy.Domain.Draw;
 using Griffy.Domain.Participants;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,6 +27,8 @@ public sealed class GriffyDbContext(DbContextOptions<GriffyDbContext> options) :
     public DbSet<Season> Seasons => Set<Season>();
 
     public DbSet<CompetitionTemplate> CompetitionTemplates => Set<CompetitionTemplate>();
+
+    public DbSet<SeasonDraw> SeasonDraws => Set<SeasonDraw>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

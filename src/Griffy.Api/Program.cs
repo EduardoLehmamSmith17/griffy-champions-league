@@ -4,6 +4,7 @@ using Griffy.Api.Endpoints;
 using Griffy.Api.Errors;
 using Griffy.Api.Security;
 using Griffy.Infrastructure;
+using Griffy.Infrastructure.Logging;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,7 +16,31 @@ if (builder.Environment.IsProduction())
 }
 
 var localApi = builder.AddLocalSecurity();
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
+{
+    // Every problem response carries a stable code and a reference the user can report (see ErrorCatalog).
+    var extensions = context.ProblemDetails.Extensions;
+    extensions.TryAdd("reference", ErrorReference.For(context.HttpContext));
+    extensions.TryAdd("code", context.ProblemDetails.Status switch
+    {
+        StatusCodes.Status404NotFound => ErrorCatalog.NotFound,
+        StatusCodes.Status401Unauthorized => ErrorCatalog.Unauthorized,
+        >= 500 => ErrorCatalog.Unexpected,
+        _ => ErrorCatalog.BadRequest,
+    });
+    if (context.ProblemDetails.Status == StatusCodes.Status404NotFound && context.ProblemDetails.Title == "Not Found")
+    {
+        context.ProblemDetails.Title = "Recurso não encontrado.";
+        context.ProblemDetails.Detail = ErrorCatalog.NotFoundDetail;
+    }
+});
+
+// Detailed audit log (JSON lines) in the local data folder; never versioned (.gitignore: .data/).
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    var logDirectory = Path.Combine(builder.Environment.ContentRootPath, builder.Configuration["Logging:FileDirectory"] ?? "../../.data/logs");
+    builder.Logging.AddProvider(new JsonFileLoggerProvider(logDirectory));
+}
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddGriffyInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
@@ -37,6 +62,7 @@ app.MapSystemEndpoints();
 app.MapCatalogEndpoints();
 app.MapParticipantEndpoints();
 app.MapSeasonEndpoints();
+app.MapDrawEndpoints();
 
 app.Run();
 

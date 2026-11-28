@@ -106,12 +106,8 @@ export interface Participant {
   identities: PlatformIdentity[];
 }
 
-/** 45 → "4,5". Stars are integers in tenths everywhere (ADR-003). */
-export function formatStars(tenths: number): string {
-  return (tenths / 10).toLocaleString('pt-BR', { minimumFractionDigits: tenths % 10 === 0 ? 0 : 1 });
-}
-
-export const starOptions = Array.from({ length: 10 }, (_, i) => 50 - i * 5);
+/** Shared with the public site: see packages/contracts/src/format.ts. */
+export { formatStars, starOptions } from '@griffy/contracts';
 
 // ---------------------------------------------------------------- Competitions (PROMPT 03)
 
@@ -236,4 +232,55 @@ export const seasonStatusLabels: Record<SeasonStatus, string> = {
   InProgress: 'Em andamento',
   Finished: 'Encerrado',
   Archived: 'Arquivado',
+};
+
+// ---------------------------------------------------------------- Draws (PROMPT 04)
+
+export type DrawStatus = 'Committed' | 'Confirmed' | 'Cancelled';
+
+export interface DrawSummary {
+  id: string;
+  seasonId: string;
+  divisionId: string;
+  divisionName: string;
+  isTest: boolean;
+  status: DrawStatus;
+  commitment: string;
+  inputsHash: string;
+  createdAt: string;
+  confirmedAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+}
+
+export interface DrawPresentation {
+  draw: DrawSummary;
+  season: string;
+  edition: string;
+  gameVersion: string;
+  entrants: { id: string; name: string; platform: string; photoPath: string | null }[];
+  clubs: {
+    id: string;
+    name: string;
+    shortName: string | null;
+    starsTenths: number;
+    crestPath: string | null;
+    primaryColor: string;
+    secondaryColor: string | null;
+  }[];
+  groups: { name: string; platforms: string[]; participantIds: string[] }[];
+  steps: {
+    order: number;
+    kind: 'group' | 'club';
+    participantId: string;
+    group: string | null;
+    clubId: string | null;
+  }[];
+  seed: string | null;
+}
+
+export const drawStatusAdminLabels: Record<DrawStatus, string> = {
+  Committed: 'Preparado (compromisso publicado)',
+  Confirmed: 'Confirmado',
+  Cancelled: 'Cancelado',
 };

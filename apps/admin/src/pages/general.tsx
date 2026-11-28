@@ -55,6 +55,7 @@ export function SettingsPage({ page }: { page: AdminPage }) {
   const [saved, setSaved] = useState(false);
 
   const publish = useMutation({
+    meta: { success: 'published' },
     mutationFn: () => apiFetch<{ publishedAt: string }>('/api/publication/manifest', { method: 'POST' }),
   });
 

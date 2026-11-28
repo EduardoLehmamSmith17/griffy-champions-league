@@ -12,5 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\packages\contracts\fixtures\**\*.json" Link="fixtures\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\packages\contracts\src\messages.ts" Link="messages.ts" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\packages\contracts\test-vectors\**\*.json" Link="test-vectors\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

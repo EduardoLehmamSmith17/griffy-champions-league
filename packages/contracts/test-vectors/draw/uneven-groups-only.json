@@ -1,0 +1,82 @@
+{
+  "name": "uneven-groups-only",
+  "inputsCanonical": "{\"algorithm\":\"griffy-draw/1\",\"seasonId\":\"00000000-0000-4000-8000-000000000902\",\"divisionId\":\"00000000-0000-4000-8000-000000000903\",\"season\":\"Liga Teste\",\"division\":\"Série A\",\"pools\":[{\"platforms\":[\"PS5\"],\"entrants\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Jogador 1\",\"platform\":\"PS5\"},{\"id\":\"00000000-0000-4000-8000-000000000002\",\"name\":\"Jogador 2\",\"platform\":\"PS5\"},{\"id\":\"00000000-0000-4000-8000-000000000003\",\"name\":\"Jogador 3\",\"platform\":\"PS5\"},{\"id\":\"00000000-0000-4000-8000-000000000004\",\"name\":\"Jogador 4\",\"platform\":\"PS5\"},{\"id\":\"00000000-0000-4000-8000-000000000005\",\"name\":\"Jogador 5\",\"platform\":\"PS5\"},{\"id\":\"00000000-0000-4000-8000-000000000006\",\"name\":\"Jogador 6\",\"platform\":\"PS5\"},{\"id\":\"00000000-0000-4000-8000-000000000007\",\"name\":\"Jogador 7\",\"platform\":\"PS5\"}],\"groupSizes\":[4,3]}],\"clubs\":null}",
+  "inputsHash": "200daacba8fd8db4a55ad5deff37bb45eb3e2ff71fd643af40366609c054a9b9",
+  "seed": "6f1d2a9c4b7e8f00112233445566778899aabbccddeeff00112233445566770f",
+  "commitment": "94f8b1a4464b8d2865fe74ba7b8231d5d0fff755cef8c99e5b01ba112f98bfd2",
+  "expected": {
+    "groups": [
+      {
+        "name": "A",
+        "platforms": ["PS5"],
+        "participantIds": [
+          "00000000-0000-4000-8000-000000000007",
+          "00000000-0000-4000-8000-000000000003",
+          "00000000-0000-4000-8000-000000000004",
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      {
+        "name": "B",
+        "platforms": ["PS5"],
+        "participantIds": [
+          "00000000-0000-4000-8000-000000000005",
+          "00000000-0000-4000-8000-000000000002",
+          "00000000-0000-4000-8000-000000000006"
+        ]
+      }
+    ],
+    "clubs": [],
+    "steps": [
+      {
+        "order": 1,
+        "kind": "group",
+        "participantId": "00000000-0000-4000-8000-000000000007",
+        "group": "A",
+        "clubId": null
+      },
+      {
+        "order": 2,
+        "kind": "group",
+        "participantId": "00000000-0000-4000-8000-000000000003",
+        "group": "A",
+        "clubId": null
+      },
+      {
+        "order": 3,
+        "kind": "group",
+        "participantId": "00000000-0000-4000-8000-000000000004",
+        "group": "A",
+        "clubId": null
+      },
+      {
+        "order": 4,
+        "kind": "group",
+        "participantId": "00000000-0000-4000-8000-000000000001",
+        "group": "A",
+        "clubId": null
+      },
+      {
+        "order": 5,
+        "kind": "group",
+        "participantId": "00000000-0000-4000-8000-000000000005",
+        "group": "B",
+        "clubId": null
+      },
+      {
+        "order": 6,
+        "kind": "group",
+        "participantId": "00000000-0000-4000-8000-000000000002",
+        "group": "B",
+        "clubId": null
+      },
+      {
+        "order": 7,
+        "kind": "group",
+        "participantId": "00000000-0000-4000-8000-000000000006",
+        "group": "B",
+        "clubId": null
+      }
+    ]
+  }
+}

@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Griffy.Domain.Common;
 using Griffy.Domain.Competition.Engine;
+using Griffy.Domain.Draw;
 
 namespace Griffy.Domain.Competition;
 
@@ -289,6 +290,21 @@ public sealed class Season
         Status = SeasonStatus.Draw;
     }
 
+    /// <summary>
+    /// Applies a confirmed official draw to a division: groups and drawn clubs. When every division is drawn,
+    /// the season moves to <see cref="SeasonStatus.InProgress"/> (fixtures come next, PROMPT 05).
+    /// </summary>
+    public void ApplyDraw(Guid divisionId, Guid drawId, DrawResult result)
+    {
+        Require(SeasonStatus.Draw, "O sorteio só é aplicado com as regras congeladas e antes do início.");
+        var division = Division(divisionId);
+        division.ApplyDraw(drawId, result);
+        if (_divisions.All(d => d.DrawId is not null))
+        {
+            Status = SeasonStatus.InProgress;
+        }
+    }
+
     private void Require(SeasonStatus expected, string message)
     {
         if (Status != expected)
@@ -349,6 +365,12 @@ public sealed class Division
 
     public IReadOnlyList<PlatformMerge> PlatformMerges => _platformMerges;
 
+    /// <summary>Confirmed official draw applied to this division (null until drawn).</summary>
+    public Guid? DrawId { get; private set; }
+
+    /// <summary>Groups exactly as drawn (order of the draw).</summary>
+    public List<DrawGroup> Groups { get; private set; } = [];
+
     internal void Configure(string name, int order, DivisionConfig config)
     {
         Name = name;
@@ -399,6 +421,27 @@ public sealed class Division
         }
     }
 
+    internal void ApplyDraw(Guid drawId, DrawResult result)
+    {
+        if (DrawId is not null)
+        {
+            throw new DomainValidationException("draw", "Esta divisão já tem um sorteio oficial confirmado.");
+        }
+
+        var registered = _registrations.Select(r => r.ParticipantId).ToHashSet();
+        if (!result.Groups.SelectMany(g => g.ParticipantIds).Concat(result.Clubs.Select(c => c.ParticipantId)).All(registered.Contains))
+        {
+            throw new DomainValidationException("draw", "O sorteio tem participantes que não estão inscritos nesta divisão.");
+        }
+
+        DrawId = drawId;
+        Groups = [.. result.Groups];
+        foreach (var assignment in result.Clubs)
+        {
+            _registrations.Single(r => r.ParticipantId == assignment.ParticipantId).AssignDrawnClub(assignment.ClubId);
+        }
+    }
+
     internal void SetPlatformMerges(IReadOnlyList<PlatformMergeData> merges)
     {
         var v = new Validator();
@@ -416,6 +459,13 @@ public sealed class Division
     }
 }
 
+public enum ClubSource
+{
+    None = 0,
+    Organizer = 1,
+    Draw = 2,
+}
+
 public sealed class Registration
 {
     private Registration()
@@ -428,6 +478,7 @@ public sealed class Registration
         ParticipantId = participantId;
         PlatformId = platformId;
         ClubEditionId = clubEditionId;
+        ClubSource = clubEditionId is null ? ClubSource.None : ClubSource.Organizer;
     }
 
     public Guid Id { get; private set; }
@@ -437,15 +488,29 @@ public sealed class Registration
     /// <summary>Platform declared for this edition (D1).</summary>
     public Guid PlatformId { get; private set; }
 
-    /// <summary>Only in manual mode: club chosen by the organizer (published as "definido pela organização").</summary>
+    /// <summary>Club of this edition: chosen by the organizer (manual mode) or by the verifiable draw.</summary>
     public Guid? ClubEditionId { get; private set; }
 
-    internal void ClearClub() => ClubEditionId = null;
+    /// <summary>Who defined the club. Organizer choices are always published as "definido pela organização" (D7).</summary>
+    public ClubSource ClubSource { get; private set; }
+
+    internal void ClearClub()
+    {
+        ClubEditionId = null;
+        ClubSource = ClubSource.None;
+    }
+
+    internal void AssignDrawnClub(Guid clubEditionId)
+    {
+        ClubEditionId = clubEditionId;
+        ClubSource = ClubSource.Draw;
+    }
 
     internal void Update(Guid platformId, Guid? clubEditionId)
     {
         PlatformId = platformId;
         ClubEditionId = clubEditionId;
+        ClubSource = clubEditionId is null ? ClubSource.None : ClubSource.Organizer;
     }
 }
 

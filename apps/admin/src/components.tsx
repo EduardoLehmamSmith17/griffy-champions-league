@@ -1,18 +1,25 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { CircleAlert, X } from 'lucide-react';
+import { errorMessages, supportHint } from '@griffy/contracts';
 import { Button, Card } from '@griffy/ui';
-import { PUBLICATION_FAILED_EVENT } from './api';
+import { ApiError, PUBLICATION_FAILED_EVENT } from './api';
 
+/** Friendly message + guidance (and reference code to report to support). Never shows technical details. */
 export function ErrorMessage({ error }: { error: unknown }) {
   if (!error) return null;
-  const message = error instanceof Error ? error.message : 'Erro inesperado.';
+  const title = error instanceof Error ? error.message : errorMessages.unexpected_error;
+  const guidance = error instanceof ApiError ? error.guidance : supportHint();
   return (
-    <p
+    <div
       role="alert"
-      className="flex items-center gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger"
+      className="flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger"
     >
-      <CircleAlert aria-hidden="true" className="size-4 shrink-0" /> {message}
-    </p>
+      <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <div>
+        <p className="font-medium">{title}</p>
+        {guidance ? <p className="mt-0.5 text-danger/80">{guidance}</p> : null}
+      </div>
+    </div>
   );
 }
 

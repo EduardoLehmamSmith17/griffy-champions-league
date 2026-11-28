@@ -13,7 +13,8 @@
 | PROMPT 01 — Fundação | Concluída em 28/11/2026. O deploy no Pages está preparado e espera a conta Cloudflare |
 | PROMPT 02 — Versões, clubes e participantes | Concluída em 28/11/2026 |
 | PROMPT 03 — Campeonatos e motor | Concluída em 28/11/2026 |
-| PROMPT 04 — Sorteio verificável | Não iniciada (decidir DP-T05 antes) |
+| PROMPT 04 — Sorteio verificável | Concluída em 28/11/2026 (inclui o modelo de resposta e o leitor de placar beta) |
+| PROMPT 05 — Jogos, calendário, resultados e classificação | Próxima (precisa de DP-07, DP-08 e DP-09) |
 
 ## Decisões pendentes
 
@@ -43,6 +44,8 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-18 | ~~Classificados que não fecham potência de 2~~ **Resolvida em 28/11/2026** | **BYE para as melhores campanhas**: elas avançam direto até fechar 2, 4, 8…, e os demais jogam uma fase preliminar. | — |
 | DP-03b | Regra do modo "automático por estrelas" | O PRD prevê distribuir o pool por uma regra determinística configurada, mas não define qual (ex.: ordem do sorteio de grupos, ranking histórico, campanha anterior). Hoje o modo é recusado pelo sistema até a regra ser definida. | Quando for usado |
 | DP-19 | ~~Fonte do catálogo inicial~~ **Resolvida em 28/11/2026** | **CSV preenchido pelo organizador**: modelo de CSV com validação e prévia antes de importar, registrando a fonte e a data da coleta. Sem raspagem automática de sites. | — |
+| DP-20 | Potes e cabeças de chave no sorteio de grupos | O PRD cita potes e cabeças de chave, mas não define o critério (ranking histórico, campanha anterior, sorteio puro). Hoje o sorteio distribui aleatoriamente dentro de cada pote de plataforma (D1), sem cabeças de chave. | Antes do 1º sorteio oficial, se quiser cabeças de chave |
+| DP-21 | Leitor de placar por foto | Funcionalidade nova pedida em 28/11/2026. OCR local no admin (tesseract.js), que só sugere o placar; o organizador confirma. Falta validar a precisão com fotos reais da tela de fim de jogo do FC 27. No PROMPT 05 entra no formulário de resultado. | PROMPT 05 |
 
 ### Técnicas e operacionais
 
@@ -52,7 +55,7 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-T02 | Node.js ativo diverge do PRD | Máquina usa Node 24.19.0 de uma instalação avulsa em `C:\Program Files\nodejs`, que ocupa o caminho do symlink do nvm-windows. Node 26.13.1 está instalado no nvm, mas não ativo. Correção: desinstalar o Node avulso em Configurações > Aplicativos e rodar `nvm use 26.13.1` em terminal administrador. | 01 |
 | DP-T03 | Domínio próprio | `*.pages.dev` é gratuito; domínio próprio tem custo anual e habilita regra de rate limiting do WAF. | 11 |
 | DP-T04 | Região do Neon | Proposta: região mais próxima do Brasil disponível no plano Free. | 01/publicação |
-| DP-T05 | Beacon público no sorteio | Combinar semente com beacon externo (ex.: drand) elimina a possibilidade teórica de escolher semente antes do compromisso (ADR-003). Adiciona dependência externa. | 04 |
+| DP-T05 | ~~Beacon público no sorteio~~ **Decidida em 28/11/2026 (técnica)** | **Sem beacon externo**, para não ter dependência de terceiros. Mitigação: cada compromisso publicado fica no histórico, e o cancelamento exige motivo público, então trocar de semente fica visível. Dá para adicionar um beacon depois, como `griffy-draw/2`. | — |
 | DP-T06 | Backup | Frequência (proposta: diário) e retenção (proposta: 30 diários + 12 mensais) no R2 privado. | 09 |
 | DP-T07 | `.docx` do documento-mestre no repositório | Mantido como versão de leitura; o canônico é `docs/PRD.md`. Alternativa: remover do repositório para evitar divergência. | — |
 
@@ -150,7 +153,22 @@ Pendências que ficaram da etapa:
 - [M09] Modelos e clonagem — M01, M02
 - [M10] Regulamento versionado associado ao congelamento (texto simples nesta etapa) — M02
 
-### PROMPT 04 — Sorteio verificável
+### PROMPT 04 — Sorteio verificável (concluída)
+
+Itens S01 a S06 entregues:
+- Algoritmo `griffy-draw/1` em C# e TS, verificado por vetores compartilhados em `packages/contracts/test-vectors/draw`.
+- Sorteio oficial e de teste: preparar (publica entradas e compromisso), apresentar, confirmar (revela a semente, publica e aplica grupos e clubes) e cancelar (motivo público).
+- `transparency.json` e página pública com verificador no navegador.
+- Modo apresentação em tela cheia.
+
+Também entregue nesta etapa:
+- Modelo de resposta: log detalhado com referência, ProblemDetails amigável com código e referência, catálogo compartilhado de mensagens e toasts.
+- Leitor de placar por foto (beta) em Calendário.
+
+Pendências que ficaram da etapa:
+- [S07] Potes e cabeças de chave (DP-20).
+- [S08] Precisão do OCR com fotos reais (DP-21).
+
 
 - [S01] Especificação e vetores de teste do algoritmo `griffy-draw/1` (ADR-003) — M05, M08
 - [S02] Implementação C# + testes de determinismo, restrições e distribuição — S01

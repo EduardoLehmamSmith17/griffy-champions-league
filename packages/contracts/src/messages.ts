@@ -1,0 +1,46 @@
+/**
+ * Shared user-facing messages (pt-BR). Error codes mirror Griffy.Api.Errors.ErrorCatalog (C#);
+ * a .NET test reads this file to keep both sides in sync.
+ *
+ * Rule: users always see a friendly message; errors also tell them how to get help (reference code).
+ * Technical details stay in the API log, identified by the same reference.
+ */
+export const errorMessages = {
+  validation_failed: 'Alguns dados precisam de ajuste. Revise os campos destacados.',
+  not_found: 'Não encontramos este item. Ele pode ter sido removido; atualize a página.',
+  conflict: 'Não foi possível salvar: os dados entram em conflito com um registro existente.',
+  bad_request: 'Não conseguimos entender a solicitação. Atualize a página e tente novamente.',
+  unauthorized: 'Acesso não autorizado. Confira o token local em Configurações.',
+  unexpected_error: 'Algo deu errado do nosso lado. Tente novamente em instantes.',
+  network_error: 'Não foi possível falar com a API local. Verifique se ela está rodando.',
+} as const;
+
+export type ErrorCode = keyof typeof errorMessages;
+
+export function isErrorCode(value: unknown): value is ErrorCode {
+  return typeof value === 'string' && value in errorMessages;
+}
+
+/** Guidance appended to errors so the user knows how to get help. */
+export function supportHint(reference?: string | null): string {
+  return reference
+    ? `Se o problema continuar, entre em contato com o suporte informando o código ${reference}.`
+    : 'Se o problema continuar, entre em contato com o suporte.';
+}
+
+/** Success messages for common actions (toasts). Keep them short and specific. */
+export const successMessages = {
+  saved: 'Alterações salvas com sucesso.',
+  created: 'Cadastro criado com sucesso.',
+  deleted: 'Removido com sucesso.',
+  imported: 'Importação concluída com sucesso.',
+  uploaded: 'Imagem enviada com sucesso.',
+  published: 'Publicação feita com sucesso: o site já mostra os dados novos.',
+  tokenSaved: 'Token salvo neste navegador.',
+  drawPrepared: 'Sorteio preparado: compromisso publicado. Abra o modo apresentação quando quiser.',
+  drawConfirmed: 'Sorteio confirmado: semente revelada e resultado publicado.',
+  drawCancelled: 'Sorteio cancelado. O compromisso fica visível no histórico público.',
+  seasonFrozen: 'Inscrições fechadas e regras congeladas.',
+} as const;
+
+export type SuccessKey = keyof typeof successMessages;
