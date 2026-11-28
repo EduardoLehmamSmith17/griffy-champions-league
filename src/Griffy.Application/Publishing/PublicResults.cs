@@ -65,7 +65,7 @@ public static class PublicResultsBuilder
     public static async Task<(PublicMatches Matches, PublicStandings Standings)> BuildAsync(IAppDbContext db, DateTimeOffset now, CancellationToken ct)
     {
         var seasons = await db.Seasons.AsNoTracking()
-            .Where(s => !s.IsDemo && s.Status != SeasonStatus.Draft)
+            .Where(s => !s.IsDemo && s.ArchivedAt == null && s.Status != SeasonStatus.Draft)
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync(ct);
         var seasonIds = seasons.Select(s => s.Id).ToList();

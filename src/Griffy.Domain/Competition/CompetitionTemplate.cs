@@ -23,6 +23,13 @@ public sealed class CompetitionTemplate
 
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary>Soft delete: archived templates are hidden when creating championships, never erased.</summary>
+    public DateTimeOffset? ArchivedAt { get; private set; }
+
+    public void Archive(DateTimeOffset now) => ArchivedAt ??= now;
+
+    public void Restore() => ArchivedAt = null;
+
     public static CompetitionTemplate FromSeason(string name, Season season, DateTimeOffset now)
     {
         var v = new Validator();

@@ -195,6 +195,7 @@ export interface SeasonSummary {
   isDemo: boolean;
   registrations: number;
   frozenAt: string | null;
+  isArchived: boolean;
 }
 
 export interface DivisionPreview {
@@ -225,6 +226,7 @@ export interface CompetitionTemplate {
   id: string;
   name: string;
   createdAt: string;
+  isArchived: boolean;
 }
 
 export const seasonStatusLabels: Record<SeasonStatus, string> = {
@@ -384,5 +386,6 @@ export interface Announcement {
   expiresOn: string | null;
   isDemo: boolean;
   isActive: boolean;
+  isArchived: boolean;
   createdAt: string;
 }

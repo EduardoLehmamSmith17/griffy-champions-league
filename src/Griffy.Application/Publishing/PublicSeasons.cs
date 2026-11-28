@@ -56,7 +56,7 @@ public static class PublicSeasonsBuilder
     public static async Task<(PublicSeasons Seasons, Guid? Current)> BuildAsync(IAppDbContext db, DateTimeOffset now, CancellationToken ct)
     {
         var seasons = await db.Seasons.AsNoTracking()
-            .Where(s => !s.IsDemo && s.Status != SeasonStatus.Draft)
+            .Where(s => !s.IsDemo && s.ArchivedAt == null && s.Status != SeasonStatus.Draft)
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync(ct);
         var versions = await db.GameVersions.AsNoTracking().ToDictionaryAsync(v => v.Id, v => v.Name, ct);

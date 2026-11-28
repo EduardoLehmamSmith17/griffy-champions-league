@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Megaphone, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Megaphone, Pencil, Plus } from 'lucide-react';
 import { formatScore } from '@griffy/contracts';
 import {
   Badge,
@@ -132,11 +132,18 @@ function Announcements() {
       queryClient.invalidateQueries({ queryKey: ['announcements'] }),
       queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
     ]);
-  const remove = useMutation({
-    meta: { success: 'deleted' },
-    mutationFn: (id: string) => apiFetch<Announcement>(`/api/announcements/${id}`, { method: 'DELETE' }),
+  const [showArchived, setShowArchived] = useState(false);
+  // Soft delete: archived notices leave the panel and the site, never erased.
+  const archive = useMutation({
+    meta: { success: 'saved' },
+    mutationFn: (a: Announcement) =>
+      apiFetch<Announcement>(`/api/announcements/${a.id}/${a.isArchived ? 'restore' : 'archive'}`, {
+        method: 'POST',
+      }),
     onSuccess: refresh,
   });
+  const visible = (list.data ?? []).filter((a) => showArchived || !a.isArchived);
+  const archivedCount = (list.data ?? []).filter((a) => a.isArchived).length;
 
   return (
     <section className="mt-8 flex flex-col gap-3">
@@ -148,12 +155,20 @@ function Announcements() {
           <Plus aria-hidden="true" className="size-4" /> Novo aviso
         </Button>
       </div>
-      <ErrorMessage error={list.error ?? remove.error} />
-      {list.data && list.data.length === 0 ? (
+      <ErrorMessage error={list.error ?? archive.error} />
+      {archivedCount > 0 ? (
+        <Checkbox
+          id="show-archived-notices"
+          label={`Mostrar arquivados (${String(archivedCount)})`}
+          checked={showArchived}
+          onChange={(e) => setShowArchived(e.target.checked)}
+        />
+      ) : null}
+      {list.data && visible.length === 0 ? (
         <p className="text-sm text-charcoal-400">Nenhum aviso. Eles aparecem no início do site.</p>
       ) : null}
       <ul className="grid gap-3 md:grid-cols-2">
-        {(list.data ?? []).map((a) => (
+        {visible.map((a) => (
           <li key={a.id}>
             <Card className="flex h-full flex-col gap-2">
               <div className="flex items-start justify-between gap-2">
@@ -161,7 +176,7 @@ function Announcements() {
                 <div className="flex gap-1">
                   {a.isDemo ? <Badge className="border-warning text-warning">Demo</Badge> : null}
                   <Badge className={a.isActive ? '' : 'border-charcoal-600 text-charcoal-400'}>
-                    {a.isActive ? 'No ar' : 'Vencido'}
+                    {a.isArchived ? 'Arquivado' : a.isActive ? 'No ar' : 'Vencido'}
                   </Badge>
                 </div>
               </div>
@@ -174,11 +189,15 @@ function Announcements() {
                   </Button>
                   <Button
                     variant="ghost"
-                    onClick={() => remove.mutate(a.id)}
-                    disabled={remove.isPending}
-                    aria-label={`Remover ${a.title}`}
+                    onClick={() => archive.mutate(a)}
+                    disabled={archive.isPending}
+                    aria-label={`${a.isArchived ? 'Restaurar' : 'Arquivar'} ${a.title}`}
                   >
-                    <Trash2 aria-hidden="true" className="size-4" />
+                    {a.isArchived ? (
+                      <ArchiveRestore aria-hidden="true" className="size-4" />
+                    ) : (
+                      <Archive aria-hidden="true" className="size-4" />
+                    )}
                   </Button>
                 </span>
               </div>

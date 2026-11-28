@@ -16,7 +16,9 @@ public static class DashboardEndpoints
             await Publication.AfterChangeAsync(http, await s.CreateAsync(input, ct), StatusCodes.Status201Created));
         announcements.MapPut("/{id:guid}", async (Guid id, AnnouncementInput input, AnnouncementService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.UpdateAsync(id, input, ct)));
-        announcements.MapDelete("/{id:guid}", async (Guid id, AnnouncementService s, HttpContext http, CancellationToken ct) =>
-            await Publication.AfterChangeAsync(http, await s.DeleteAsync(id, ct)));
+        announcements.MapPost("/{id:guid}/archive", async (Guid id, AnnouncementService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.ArchiveAsync(id, true, ct)));
+        announcements.MapPost("/{id:guid}/restore", async (Guid id, AnnouncementService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.ArchiveAsync(id, false, ct)));
     }
 }

@@ -65,7 +65,11 @@ export interface TabsProps<T extends string> {
 
 export function Tabs<T extends string>({ tabs, active, onChange, label }: TabsProps<T>) {
   return (
-    <div role="tablist" aria-label={label} className="mb-6 flex flex-wrap gap-1 border-b border-charcoal-700">
+    <div
+      role="tablist"
+      aria-label={label}
+      className="mb-6 flex gap-1 overflow-x-auto border-b border-charcoal-700 [scrollbar-width:thin]"
+    >
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -73,7 +77,7 @@ export function Tabs<T extends string>({ tabs, active, onChange, label }: TabsPr
           role="tab"
           aria-selected={active === tab.id}
           className={cn(
-            '-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors',
+            '-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors sm:px-4',
             active === tab.id
               ? 'border-gold-500 text-gold-300'
               : 'border-transparent text-charcoal-300 hover:text-ivory',

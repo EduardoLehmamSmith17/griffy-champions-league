@@ -12,7 +12,8 @@ public sealed record SeasonSummaryDto(
     SeasonStatus Status,
     bool IsDemo,
     int Registrations,
-    DateTimeOffset? FrozenAt);
+    DateTimeOffset? FrozenAt,
+    bool IsArchived);
 
 public sealed record RegistrationDto(Guid ParticipantId, Guid PlatformId, Guid? ClubEditionId);
 
@@ -62,7 +63,7 @@ public sealed record SeasonInput(
 
 public sealed record CloneInput(string Name, string Edition, Guid? GameVersionId, bool IncludeRegistrations);
 
-public sealed record TemplateDto(Guid Id, string Name, ScoringRules Rules, IReadOnlyList<TemplateDivision> Divisions, DateTimeOffset CreatedAt);
+public sealed record TemplateDto(Guid Id, string Name, ScoringRules Rules, IReadOnlyList<TemplateDivision> Divisions, DateTimeOffset CreatedAt, bool IsArchived);
 
 public sealed record FromTemplateInput(Guid TemplateId, string Name, string Edition, Guid GameVersionId);
 

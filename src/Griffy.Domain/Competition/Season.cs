@@ -129,6 +129,11 @@ public sealed class Season
 
     public bool IsDemo { get; private set; }
 
+    /// <summary>Soft delete: archived championships leave every list and the public site, but nothing is erased.</summary>
+    public DateTimeOffset? ArchivedAt { get; private set; }
+
+    public bool IsArchived => ArchivedAt is not null;
+
     public ScoringRules Rules { get; private set; } = ScoringRules.Default;
 
     public Guid? ClonedFromSeasonId { get; private set; }
@@ -239,6 +244,19 @@ public sealed class Season
         EnsureEditable();
         Division(divisionId).SetPlatformMerges(merges);
     }
+
+    /// <summary>Only championships that have not started (draft or open registration) can be archived.</summary>
+    public void Archive(DateTimeOffset now)
+    {
+        if (Status is not (SeasonStatus.Draft or SeasonStatus.Registration))
+        {
+            throw new DomainValidationException("status", "Só campeonatos que ainda não começaram (rascunho ou inscrições) podem ser arquivados.");
+        }
+
+        ArchivedAt ??= now;
+    }
+
+    public void Restore() => ArchivedAt = null;
 
     public void OpenRegistration()
     {

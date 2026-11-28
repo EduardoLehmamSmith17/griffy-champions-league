@@ -24,6 +24,13 @@ public sealed class Announcement
 
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary>Soft delete: archived notices leave the panel and the site, never erased.</summary>
+    public DateTimeOffset? ArchivedAt { get; private set; }
+
+    public void Archive(DateTimeOffset now) => ArchivedAt ??= now;
+
+    public void Restore() => ArchivedAt = null;
+
     public static Announcement Create(string title, string body, DateOnly? expiresOn, bool isDemo, DateTimeOffset now)
     {
         var a = new Announcement { Id = Guid.CreateVersion7(), CreatedAt = now };
@@ -43,5 +50,5 @@ public sealed class Announcement
         IsDemo = isDemo;
     }
 
-    public bool IsActiveOn(DateOnly today) => ExpiresOn is null || ExpiresOn >= today;
+    public bool IsActiveOn(DateOnly today) => ArchivedAt is null && (ExpiresOn is null || ExpiresOn >= today);
 }

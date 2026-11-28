@@ -39,8 +39,6 @@ public static class CatalogEndpoints
         clubs.MapDelete("/{id:guid}/crest", (Guid id, CatalogService s, CancellationToken ct) => s.RemoveCrestAsync(id, ct));
         clubs.MapPut("/{id:guid}/editions/{versionId:guid}", (Guid id, Guid versionId, ClubEditionInput input, CatalogService s, CancellationToken ct) =>
             s.UpsertEditionAsync(id, versionId, input, ct));
-        clubs.MapDelete("/{id:guid}/editions/{versionId:guid}", (Guid id, Guid versionId, CatalogService s, CancellationToken ct) =>
-            s.DeleteEditionAsync(id, versionId, ct));
 
         var import = api.MapGroup("/club-import");
         import.MapGet("/template", () => Results.File(

@@ -163,14 +163,18 @@ function Rounds({ matches, onEdit }: { matches: Match[]; onEdit: ((id: string) =
             </h3>
             <ul className="flex flex-col divide-y divide-charcoal-800">
               {games.map((m) => (
-                <li key={m.id} className="flex flex-wrap items-center gap-3 py-2">
-                  {m.groupName ? <Badge>Grupo {m.groupName}</Badge> : null}
-                  <Side side={m.home} align="right" />
-                  <span className="min-w-20 text-center font-display text-lg font-bold text-gold-300">
-                    {formatScore({ ...m, homeId: m.home.participantId })}
-                  </span>
-                  <Side side={m.away} align="left" />
-                  <span className="ml-auto flex items-center gap-2">
+                <li key={m.id} className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:gap-3">
+                  {m.groupName ? (
+                    <Badge className="self-start md:self-auto">Grupo {m.groupName}</Badge>
+                  ) : null}
+                  <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2">
+                    <Side side={m.home} align="right" />
+                    <span className="min-w-14 text-center font-display text-lg font-bold text-gold-300">
+                      {formatScore({ ...m, homeId: m.home.participantId })}
+                    </span>
+                    <Side side={m.away} align="left" />
+                  </div>
+                  <span className="flex items-center justify-end gap-2">
                     <Badge className={m.state === 'Scheduled' ? '' : 'border-gold-600 text-gold-300'}>
                       {matchStateLabels[m.state]}
                     </Badge>
@@ -201,12 +205,16 @@ function Rounds({ matches, onEdit }: { matches: Match[]; onEdit: ((id: string) =
 function Side({ side, align }: { side: MatchSide; align: 'left' | 'right' }) {
   return (
     <span
-      className={`flex min-w-40 flex-1 items-center gap-2 ${align === 'right' ? 'flex-row-reverse text-right' : ''}`}
+      className={`flex min-w-0 items-center gap-2 ${align === 'right' ? 'flex-row-reverse text-right' : ''}`}
     >
-      <Avatar name={side.name} src={publicDataUrl(side.photoPath)} className="size-8 text-xs" />
-      <span className="flex flex-col leading-tight">
-        <span className="font-medium">{side.name}</span>
-        <span className="text-xs text-charcoal-400">
+      <Avatar
+        name={side.name}
+        src={publicDataUrl(side.photoPath)}
+        className="hidden size-8 shrink-0 text-xs sm:flex"
+      />
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="truncate font-medium">{side.name}</span>
+        <span className="truncate text-xs text-charcoal-400">
           {side.club ?? 'sem clube'} · {side.platform}
         </span>
       </span>

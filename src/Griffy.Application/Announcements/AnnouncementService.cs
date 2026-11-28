@@ -6,7 +6,7 @@ namespace Griffy.Application.Announcements;
 
 public sealed record AnnouncementInput(string Title, string Body, DateOnly? ExpiresOn, bool IsDemo);
 
-public sealed record AnnouncementDto(Guid Id, string Title, string Body, DateOnly? ExpiresOn, bool IsDemo, bool IsActive, DateTimeOffset CreatedAt);
+public sealed record AnnouncementDto(Guid Id, string Title, string Body, DateOnly? ExpiresOn, bool IsDemo, bool IsActive, bool IsArchived, DateTimeOffset CreatedAt);
 
 /// <summary>Organizer notices (PRD §9). Each change is published automatically.</summary>
 public sealed class AnnouncementService(IAppDbContext db, TimeProvider clock)
@@ -32,10 +32,19 @@ public sealed class AnnouncementService(IAppDbContext db, TimeProvider clock)
         return ToDto(a);
     }
 
-    public async Task<AnnouncementDto> DeleteAsync(Guid id, CancellationToken ct)
+    /// <summary>Soft delete (never erased): leaves the panel and the site.</summary>
+    public async Task<AnnouncementDto> ArchiveAsync(Guid id, bool archive, CancellationToken ct)
     {
         var a = await FindAsync(id, ct);
-        db.Announcements.Remove(a);
+        if (archive)
+        {
+            a.Archive(clock.GetUtcNow());
+        }
+        else
+        {
+            a.Restore();
+        }
+
         await db.SaveChangesAsync(ct);
         return ToDto(a);
     }
@@ -43,5 +52,5 @@ public sealed class AnnouncementService(IAppDbContext db, TimeProvider clock)
     private async Task<Announcement> FindAsync(Guid id, CancellationToken ct) =>
         await db.Announcements.FirstOrDefaultAsync(a => a.Id == id, ct) ?? throw new NotFoundException("Aviso não encontrado.");
 
-    private AnnouncementDto ToDto(Announcement a) => new(a.Id, a.Title, a.Body, a.ExpiresOn, a.IsDemo, a.IsActiveOn(Today), a.CreatedAt);
+    private AnnouncementDto ToDto(Announcement a) => new(a.Id, a.Title, a.Body, a.ExpiresOn, a.IsDemo, a.IsActiveOn(Today), a.ArchivedAt is not null, a.CreatedAt);
 }

@@ -107,25 +107,33 @@ function GameRow({ match, names }: { match: PublicMatch; names: ReturnType<typeo
   const corrected = match.history.filter((e) => e.publicReason);
   return (
     <li className="flex flex-col gap-1 py-2" data-testid="game">
-      <div className="flex flex-wrap items-center gap-3">
-        {match.group ? <Badge>Grupo {match.group}</Badge> : null}
-        <span className="min-w-32 flex-1 text-right">
-          <span className="font-medium">{home?.name ?? 'Jogador'}</span>
-          {home?.club ? <span className="block text-xs text-charcoal-400">{home.club}</span> : null}
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
+        {match.group ? <Badge className="self-start md:self-auto">Grupo {match.group}</Badge> : null}
+        <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <span className="min-w-0 text-right">
+            <span className="block truncate font-medium">{home?.name ?? 'Jogador'}</span>
+            {home?.club ? (
+              <span className="block truncate text-xs text-charcoal-400">{home.club}</span>
+            ) : null}
+          </span>
+          <span className="min-w-14 text-center font-display text-lg font-bold text-gold-300">
+            {match.state === 'Voided' ? '—' : formatScore(match)}
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate font-medium">{away?.name ?? 'Jogador'}</span>
+            {away?.club ? (
+              <span className="block truncate text-xs text-charcoal-400">{away.club}</span>
+            ) : null}
+          </span>
+        </div>
+        <span className="flex items-center justify-end gap-2">
+          <Badge className={match.state === 'Scheduled' ? '' : 'border-gold-600 text-gold-300'}>
+            {matchStateLabels[match.state]}
+          </Badge>
+          {match.deadline && match.state === 'Scheduled' ? (
+            <span className="text-xs text-charcoal-400">até {dateOnly(match.deadline)}</span>
+          ) : null}
         </span>
-        <span className="min-w-20 text-center font-display text-lg font-bold text-gold-300">
-          {match.state === 'Voided' ? '—' : formatScore(match)}
-        </span>
-        <span className="min-w-32 flex-1">
-          <span className="font-medium">{away?.name ?? 'Jogador'}</span>
-          {away?.club ? <span className="block text-xs text-charcoal-400">{away.club}</span> : null}
-        </span>
-        <Badge className={match.state === 'Scheduled' ? '' : 'border-gold-600 text-gold-300'}>
-          {matchStateLabels[match.state]}
-        </Badge>
-        {match.deadline && match.state === 'Scheduled' ? (
-          <span className="text-xs text-charcoal-400">até {dateOnly(match.deadline)}</span>
-        ) : null}
       </div>
       {corrected.length > 0 ? (
         <details className="text-xs text-charcoal-300">

@@ -1,6 +1,17 @@
 import { createContext, useContext, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, Copy, Lock, Plus, Save, ShieldCheck, Trash2 } from 'lucide-react';
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  Lock,
+  Plus,
+  Save,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
 import {
   type SuccessKey,
   clubAllocationLabels,
@@ -65,6 +76,10 @@ export function SeasonsPage({ page }: { page: AdminPage }) {
   const seasons = useSeasons();
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
+  const visible = (seasons.data ?? []).filter((s) => showArchived || !s.isArchived);
+  const archivedCount = (seasons.data ?? []).filter((s) => s.isArchived).length;
+  const selectedSummary = seasons.data?.find((s) => s.id === selected);
 
   return (
     <>
@@ -103,9 +118,18 @@ export function SeasonsPage({ page }: { page: AdminPage }) {
           description="Crie o primeiro campeonato do zero ou a partir de um modelo."
         />
       ) : null}
-      {seasons.data && seasons.data.length > 0 ? (
+      {archivedCount > 0 ? (
+        <Checkbox
+          id="show-archived"
+          className="mb-3"
+          label={`Mostrar arquivados (${String(archivedCount)})`}
+          checked={showArchived}
+          onChange={(e) => setShowArchived(e.target.checked)}
+        />
+      ) : null}
+      {visible.length > 0 ? (
         <div className="mb-6 flex flex-wrap gap-2" role="list" aria-label="Campeonatos">
-          {seasons.data.map((s) => (
+          {visible.map((s) => (
             <button
               key={s.id}
               type="button"
@@ -126,12 +150,15 @@ export function SeasonsPage({ page }: { page: AdminPage }) {
               <span className="block text-xs text-charcoal-400">
                 {s.gameVersionName} · {seasonStatusLabels[s.status]} · {s.registrations} inscritos
                 {s.isDemo ? ' · demonstração' : ''}
+                {s.isArchived ? ' · arquivado' : ''}
               </span>
             </button>
           ))}
         </div>
       ) : null}
-      {selected ? <SeasonEditor key={selected} id={selected} /> : null}
+      {selected ? (
+        <SeasonEditor key={selected} id={selected} archived={selectedSummary?.isArchived ?? false} />
+      ) : null}
     </>
   );
 }
@@ -201,11 +228,13 @@ function NewSeason({ onClose, onCreated }: { onClose: () => void; onCreated: (id
         >
           <Select id="ns-template" value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
             <option value="">Padrão da 1ª edição (grupos + mata-mata)</option>
-            {templates.data?.map((t) => (
-              <option key={t.id} value={t.id}>
-                Modelo: {t.name}
-              </option>
-            ))}
+            {templates.data
+              ?.filter((t) => !t.isArchived)
+              .map((t) => (
+                <option key={t.id} value={t.id}>
+                  Modelo: {t.name}
+                </option>
+              ))}
           </Select>
         </Field>
         <div className="md:col-span-2">
@@ -284,15 +313,22 @@ function useDraft(): DraftContextValue {
   return value;
 }
 
-function SeasonEditor({ id }: { id: string }) {
+function SeasonEditor({ id, archived }: { id: string; archived: boolean }) {
   const season = useQuery({ queryKey: seasonKey(id), queryFn: () => apiFetch<Season>(`/api/seasons/${id}`) });
   if (season.isPending) return <Loading what="campeonato" />;
   if (season.isError) return <ErrorMessage error={season.error} />;
-  return <SeasonDraftEditor key={season.data.id} season={season.data} />;
+  return <SeasonDraftEditor key={season.data.id} season={season.data} archived={archived} />;
 }
 
-function SeasonDraftEditor({ season: s }: { season: Season }) {
+function SeasonDraftEditor({ season: s, archived }: { season: Season; archived: boolean }) {
   const queryClient = useQueryClient();
+  // Soft delete: championships that never started are archived (hidden everywhere), never erased.
+  const archive = useMutation({
+    meta: { success: archived ? 'restored' : 'archived' },
+    mutationFn: () =>
+      apiFetch<Season>(`/api/seasons/${s.id}/${archived ? 'restore' : 'archive'}`, { method: 'POST' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['seasons'] }),
+  });
   const [tab, setTab] = useState<EditorTab>('config');
   const [draft, setDraft] = useState<SeasonDraft>(() => toDraft(s));
   const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(s));
@@ -373,6 +409,21 @@ function SeasonDraftEditor({ season: s }: { season: Season }) {
                 </Button>
               </>
             ) : null}
+            {editable || archived ? (
+              <Button
+                variant="ghost"
+                onClick={() => archive.mutate()}
+                disabled={archive.isPending}
+                title={archived ? 'Volta a aparecer nas listas' : 'Some das listas e do site; nada é apagado'}
+              >
+                {archived ? (
+                  <ArchiveRestore aria-hidden="true" className="size-4" />
+                ) : (
+                  <Archive aria-hidden="true" className="size-4" />
+                )}{' '}
+                {archived ? 'Restaurar' : 'Arquivar'}
+              </Button>
+            ) : null}
             {editable ? (
               <Button onClick={() => save.mutate()} disabled={!dirty || save.isPending}>
                 <Save aria-hidden="true" className="size-4" />{' '}
@@ -381,7 +432,12 @@ function SeasonDraftEditor({ season: s }: { season: Season }) {
             ) : null}
           </div>
         </div>
-        <ErrorMessage error={save.error} />
+        <ErrorMessage error={save.error ?? archive.error} />
+        {archived ? (
+          <p className="rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-sm text-warning">
+            Arquivado: não aparece nas listas nem no site. Restaure para voltar a usar.
+          </p>
+        ) : null}
         <Tabs
           label="Seções do campeonato"
           active={tab}
@@ -1300,6 +1356,15 @@ function MergeEditor({
 
 function TemplatesTab({ season }: { season: Season }) {
   const queryClient = useQueryClient();
+  const templates = useTemplates();
+  const archiveTemplate = useMutation({
+    meta: { success: 'saved' },
+    mutationFn: (t: { id: string; isArchived: boolean }) =>
+      apiFetch(`/api/competition-templates/${t.id}/${t.isArchived ? 'restore' : 'archive'}`, {
+        method: 'POST',
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['competition-templates'] }),
+  });
   const [templateName, setTemplateName] = useState(`${season.name} — modelo`);
   const [cloneEdition, setCloneEdition] = useState('');
   const [includeRegistrations, setIncludeRegistrations] = useState(false);
@@ -1368,6 +1433,29 @@ function TemplatesTab({ season }: { season: Season }) {
           <Copy aria-hidden="true" className="size-4" /> Clonar
         </Button>
       </div>
+      {templates.data && templates.data.length > 0 ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-charcoal-700 p-4 md:col-span-2">
+          <h3 className="font-display font-semibold">Modelos salvos</h3>
+          <ul className="flex flex-col divide-y divide-charcoal-800 text-sm">
+            {templates.data.map((t) => (
+              <li key={t.id} className="flex items-center justify-between gap-3 py-2">
+                <span className={t.isArchived ? 'text-charcoal-400' : ''}>
+                  {t.name}
+                  {t.isArchived ? ' (arquivado)' : ''}
+                </span>
+                <Button
+                  variant="ghost"
+                  onClick={() => archiveTemplate.mutate(t)}
+                  disabled={archiveTemplate.isPending}
+                >
+                  {t.isArchived ? 'Restaurar' : 'Arquivar'}
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <ErrorMessage error={archiveTemplate.error} />
+        </div>
+      ) : null}
     </div>
   );
 }
