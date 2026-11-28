@@ -1,7 +1,12 @@
+import { errorMessages, isErrorCode, supportHint, type ErrorCode } from '@griffy/contracts';
+
 /**
  * Client for the local API (127.0.0.1 only). The local token is pasted once in Configurações and kept in
  * this origin's localStorage: other websites cannot read it, and the custom header forces a CORS preflight
  * that the API only accepts from the admin origin (ADR-005).
+ *
+ * Errors follow the shared response model: friendly message + guidance + reference code
+ * (details stay in the API log under the same reference).
  */
 const apiUrl = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:5080';
 const dataUrl = (import.meta.env.VITE_PUBLIC_DATA_URL as string | undefined) ?? '/data';
@@ -25,14 +30,36 @@ export function setLocalToken(token: string): void {
   else localStorage.setItem(tokenKey, value);
 }
 
+interface Problem {
+  title?: string;
+  detail?: string;
+  code?: string;
+  reference?: string;
+  errors?: Record<string, string[]>;
+}
+
 export class ApiError extends Error {
+  readonly code: ErrorCode;
+  readonly detail: string | undefined;
+  readonly reference: string | undefined;
+  readonly fieldErrors: Record<string, string[]>;
+
   constructor(
     readonly status: number,
-    message: string,
-    readonly fieldErrors: Record<string, string[]> = {},
-    readonly body?: unknown,
+    problem: Problem & { code: ErrorCode },
   ) {
-    super(message);
+    super(problem.title ?? errorMessages[problem.code]);
+    this.code = problem.code;
+    this.detail = problem.detail;
+    this.reference = problem.reference;
+    this.fieldErrors = problem.errors ?? {};
+  }
+
+  /** Validation problems are fixed by the user; everything else gets the "contact support" guidance. */
+  get guidance(): string {
+    if (this.code === 'validation_failed') return this.detail ?? 'Revise os campos destacados.';
+    if (this.code === 'unauthorized' || this.code === 'network_error') return this.detail ?? '';
+    return [this.detail, supportHint(this.reference)].filter(Boolean).join(' ');
   }
 
   /** First error for a field, accepting both "name" and nested keys like "identities[0].value". */
@@ -41,12 +68,13 @@ export class ApiError extends Error {
   }
 }
 
-async function readProblem(
-  response: Response,
-): Promise<{ title?: string; errors?: Record<string, string[]>; body?: unknown }> {
+export function fieldError(error: unknown, field: string): string | undefined {
+  return error instanceof ApiError ? error.field(field) : undefined;
+}
+
+async function readProblem(response: Response): Promise<Problem> {
   try {
-    const body = (await response.json()) as { title?: string; errors?: Record<string, string[]> };
-    return { ...body, body };
+    return (await response.json()) as Problem;
   } catch {
     return {};
   }
@@ -54,7 +82,13 @@ async function readProblem(
 
 export async function apiFetch<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const token = getLocalToken();
-  if (!token) throw new ApiError(401, 'Token local não configurado. Abra Configurações.');
+  if (!token) {
+    throw new ApiError(401, {
+      code: 'unauthorized',
+      title: 'Token local não configurado.',
+      detail: 'Abra Configurações e cole o token gerado por tools/setup-local.ps1.',
+    });
+  }
 
   const { json, ...rest } = init;
   const headers = new Headers(rest.headers);
@@ -69,22 +103,27 @@ export async function apiFetch<T>(path: string, init: RequestInit & { json?: unk
   try {
     response = await fetch(`${apiUrl}${path}`, { ...rest, body: body ?? null, headers, credentials: 'omit' });
   } catch {
-    throw new ApiError(0, 'API local indisponível. Rode: dotnet run --project src/Griffy.Api');
+    throw new ApiError(0, {
+      code: 'network_error',
+      title: errorMessages.network_error,
+      detail: 'Rode: dotnet run --project src/Griffy.Api --launch-profile Development',
+    });
   }
 
   if (response.headers.get('X-Griffy-Publication') === 'failed') {
     window.dispatchEvent(new Event(PUBLICATION_FAILED_EVENT));
   }
 
-  if (response.status === 401) throw new ApiError(401, 'Token local inválido. Confira em Configurações.');
   if (!response.ok) {
     const problem = await readProblem(response);
-    throw new ApiError(
-      response.status,
-      problem.title ?? `Erro da API (${response.status}).`,
-      problem.errors ?? {},
-      problem.body,
-    );
+    const code: ErrorCode = isErrorCode(problem.code)
+      ? problem.code
+      : response.status === 401
+        ? 'unauthorized'
+        : response.status >= 500
+          ? 'unexpected_error'
+          : 'bad_request';
+    throw new ApiError(response.status, { ...problem, code });
   }
 
   if (response.status === 204) return undefined as T;
@@ -95,8 +134,4 @@ export function uploadFile<T>(path: string, file: File): Promise<T> {
   const form = new FormData();
   form.append('file', file);
   return apiFetch<T>(path, { method: 'POST', body: form });
-}
-
-export function fieldError(error: unknown, field: string): string | undefined {
-  return error instanceof ApiError ? error.field(field) : undefined;
 }

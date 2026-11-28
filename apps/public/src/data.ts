@@ -3,9 +3,11 @@ import {
   parseManifest,
   parseParticipants,
   parseSeasons,
+  parseTransparency,
   type PublicManifest,
   type PublicParticipants,
   type PublicSeasons,
+  type PublicTransparency,
 } from '@griffy/contracts';
 
 const dataUrl = import.meta.env.VITE_PUBLIC_DATA_URL as string;
@@ -78,4 +80,18 @@ export function useCurrentSeason() {
   const seasons = useSeasons();
   const current = seasons.data?.seasons.find((s) => s.id === manifest.data?.currentSeason) ?? null;
   return { manifest, seasons, current };
+}
+
+export function useTransparency() {
+  const manifest = useManifest();
+  const file = manifest.data?.files.transparency;
+  return useQuery<PublicTransparency>({
+    queryKey: ['transparency', file?.sha256],
+    enabled: manifest.isSuccess,
+    queryFn: async ({ signal }) => {
+      if (!file) return { schemaVersion: 1, generatedAt: manifest.data?.generatedAt ?? '', draws: [] };
+      return parseTransparency(await fetchJson(file.path, signal));
+    },
+    retry,
+  });
 }

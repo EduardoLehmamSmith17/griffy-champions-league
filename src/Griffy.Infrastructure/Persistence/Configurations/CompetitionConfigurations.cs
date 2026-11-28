@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Griffy.Domain.Catalog;
 using Griffy.Domain.Competition;
 using Griffy.Domain.Competition.Engine;
+using Griffy.Domain.Draw;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -53,6 +54,7 @@ internal sealed class SeasonConfiguration : IEntityTypeConfiguration<Season>
             division.Property(d => d.Id).ValueGeneratedNever();
             division.Property(d => d.Name).HasMaxLength(40).IsRequired();
             division.Property(d => d.Config).AsJson().IsRequired();
+            division.Property(d => d.Groups).AsJson().IsRequired();
 
             division.OwnsMany(d => d.Registrations, registration =>
             {
@@ -75,6 +77,26 @@ internal sealed class SeasonConfiguration : IEntityTypeConfiguration<Season>
             division.Navigation(d => d.PlatformMerges).UsePropertyAccessMode(PropertyAccessMode.Field);
         });
         builder.Navigation(s => s.Divisions).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class SeasonDrawConfiguration : IEntityTypeConfiguration<SeasonDraw>
+{
+    public void Configure(EntityTypeBuilder<SeasonDraw> builder)
+    {
+        builder.ToTable("season_draws");
+        builder.HasKey(d => d.Id);
+        builder.Property(d => d.Algorithm).HasMaxLength(40).IsRequired();
+        builder.Property(d => d.InputsCanonical).IsRequired();
+        builder.Property(d => d.InputsHash).HasMaxLength(64).IsFixedLength().IsRequired();
+        builder.Property(d => d.Commitment).HasMaxLength(64).IsFixedLength().IsRequired();
+        builder.Property(d => d.Seed).HasMaxLength(64).IsFixedLength().IsRequired();
+        // text, not jsonb: jsonb reorders keys and the public verifier compares the exact JSON.
+        builder.Property(d => d.ResultJsonText).HasColumnName("ResultJson").HasColumnType("text").IsRequired();
+        builder.Property(d => d.CancelReason).HasMaxLength(500);
+        builder.Ignore(d => d.Result);
+        builder.HasIndex(d => new { d.SeasonId, d.DivisionId, d.IsTest, d.Status });
+        builder.HasOne<Season>().WithMany().HasForeignKey(d => d.SeasonId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

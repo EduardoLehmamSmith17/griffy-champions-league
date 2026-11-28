@@ -40,7 +40,11 @@ public sealed record PublicDivision(
     bool ThirdPlaceMatch,
     string ClubAllocation,
     IReadOnlyList<PublicPlatformMerge> PlatformMerges,
-    IReadOnlyList<PublicEntrant> Entrants);
+    IReadOnlyList<PublicEntrant> Entrants,
+    IReadOnlyList<PublicGroup> Groups);
+
+/// <summary>Groups as drawn (empty until the official draw is confirmed).</summary>
+public sealed record PublicGroup(string Name, IReadOnlyList<string> Platforms, IReadOnlyList<Guid> ParticipantIds);
 
 public sealed record PublicPlatformMerge(IReadOnlyList<string> Platforms, string PublicReason);
 
@@ -94,9 +98,10 @@ public static class PublicSeasonsBuilder
                         participants[r.ParticipantId],
                         platforms.GetValueOrDefault(r.PlatformId, "?"),
                         r.ClubEditionId is { } club ? clubNames.GetValueOrDefault(club) : null,
-                        r.ClubEditionId is not null))
+                        r.ClubSource == ClubSource.Organizer))
                     .OrderBy(e => e.DisplayName, StringComparer.Ordinal)
-                    .ToList())).ToList())).ToList();
+                    .ToList(),
+                d.Groups.Select(g => new PublicGroup(g.Name, g.Platforms, g.ParticipantIds)).ToList())).ToList())).ToList();
 
         var current = seasons.FirstOrDefault(s => s.Status is not SeasonStatus.Archived and not SeasonStatus.Finished)?.Id;
         return (new PublicSeasons(PublicSeasons.CurrentSchemaVersion, now, list), current);

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Griffy.Api.Errors;
 
 namespace Griffy.Api.Security;
 
@@ -19,7 +20,11 @@ public sealed class LocalTokenMiddleware(RequestDelegate next, byte[] expectedTo
             return next(context);
         }
 
-        return Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Token local ausente ou inválido.")
+        return Results.Problem(
+                statusCode: StatusCodes.Status401Unauthorized,
+                title: ErrorCatalog.UnauthorizedTitle,
+                detail: ErrorCatalog.UnauthorizedDetail,
+                extensions: new Dictionary<string, object?> { ["code"] = ErrorCatalog.Unauthorized, ["reference"] = ErrorReference.For(context) })
             .ExecuteAsync(context);
     }
 }

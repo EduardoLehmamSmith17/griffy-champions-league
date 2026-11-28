@@ -32,7 +32,10 @@
           "thirdPlaceMatch": true,
           "clubAllocation": "DrawFromStarPool",
           "platformMerges": [
-            { "platforms": ["PS5", "PC"], "publicReason": "Só um jogador de PC inscrito nesta edição." }
+            {
+              "platforms": ["PS5", "PC"],
+              "publicReason": "Só um jogador de PC inscrito nesta edição."
+            }
           ],
           "entrants": [
             {
@@ -41,6 +44,13 @@
               "platform": "PS5",
               "club": null,
               "clubDefinedByOrganizer": false
+            }
+          ],
+          "groups": [
+            {
+              "name": "A",
+              "platforms": ["PC", "PS5"],
+              "participantIds": ["0193a000-0000-7000-8000-0000000000aa"]
             }
           ]
         }

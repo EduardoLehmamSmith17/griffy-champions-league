@@ -64,3 +64,70 @@
     }
   }
 }
+
+/* Event effects are reserved for the draw and the champion announcement (D6). */
+@keyframes griffy-orb-in {
+  0% {
+    transform: translateY(-120%) scale(0.4) rotate(-200deg);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(8%) scale(1.05) rotate(10deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+
+@keyframes griffy-reveal {
+  0% {
+    transform: scale(0.92);
+    opacity: 0;
+    filter: blur(6px);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes griffy-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 24px 4px rgb(201 164 92 / 0.25);
+  }
+  50% {
+    box-shadow: 0 0 48px 12px rgb(201 164 92 / 0.45);
+  }
+}
+
+@keyframes griffy-sparkle {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@utility animate-orb-in {
+  animation: griffy-orb-in 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@utility animate-reveal {
+  animation: griffy-reveal 600ms ease-out 450ms both;
+}
+
+@utility animate-glow {
+  animation: griffy-glow 2.4s ease-in-out infinite;
+}
+
+@utility animate-sparkle {
+  animation: griffy-sparkle 2s ease-in-out infinite;
+}

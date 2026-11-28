@@ -143,6 +143,7 @@ function VersionForm({
   const [groups, setGroups] = useState<CompatibilityGroup[]>(version?.compatibilityGroups ?? []);
 
   const save = useMutation({
+    meta: { success: 'saved' },
     mutationFn: () => {
       const json = { name, shortName, releaseYear: Number(year), status, compatibilityGroups: groups };
       return version
@@ -331,6 +332,7 @@ function PlatformForm({ platform, onClose }: { platform: Platform | null; onClos
   const [name, setName] = useState(platform?.name ?? '');
   const [isActive, setIsActive] = useState(platform?.isActive ?? true);
   const save = useMutation({
+    meta: { success: 'saved' },
     mutationFn: () => {
       const json = { code, name, isActive };
       return platform
@@ -531,6 +533,7 @@ function ClubForm({
     setForm((f) => ({ ...f, [key]: value }));
 
   const save = useMutation({
+    meta: { success: 'saved' },
     mutationFn: () => {
       const json = { ...form, secondaryColor: form.secondaryColor || null };
       return club
@@ -544,6 +547,7 @@ function ClubForm({
   });
 
   const crest = useMutation({
+    meta: { success: 'uploaded' },
     mutationFn: (file: File | null) =>
       file
         ? uploadFile<Club>(`/api/clubs/${club?.id}/crest`, file)
@@ -695,6 +699,7 @@ function EditionForm({
   const toNumber = (value: string) => (value.trim() === '' ? null : Number(value));
 
   const save = useMutation({
+    meta: { success: 'saved' },
     mutationFn: () =>
       apiFetch<Club>(`/api/clubs/${club.id}/editions/${version?.id}`, {
         method: 'PUT',
@@ -711,6 +716,7 @@ function EditionForm({
     onSuccess: onSaved,
   });
   const remove = useMutation({
+    meta: { success: 'deleted' },
     mutationFn: () => apiFetch<Club>(`/api/clubs/${club.id}/editions/${version?.id}`, { method: 'DELETE' }),
     onSuccess: onSaved,
   });
@@ -809,6 +815,7 @@ function ImportTab() {
     onSuccess: setResult,
   });
   const commit = useMutation({
+    meta: { success: 'imported' },
     mutationFn: () =>
       apiFetch<ClubImportResult>('/api/club-import/commit', { method: 'POST', json: request() }),
     onSuccess: async (data) => {

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Copy, Lock, Plus, Save, ShieldCheck, Trash2 } from 'lucide-react';
 import {
+  type SuccessKey,
   clubAllocationLabels,
   formatLabels,
   platformPolicyLabels,
@@ -145,6 +146,7 @@ function NewSeason({ onClose, onCreated }: { onClose: () => void; onCreated: (id
   const selectedVersion = versionId || versions.data?.[0]?.id || '';
 
   const create = useMutation({
+    meta: { success: 'created' },
     mutationFn: () =>
       templateId
         ? apiFetch<Season>('/api/competition-templates/create-season', {
@@ -270,9 +272,14 @@ function SeasonEditor({ id }: { id: string }) {
   );
 }
 
-function useSeasonMutation<T>(season: Season, fn: (input: T) => Promise<Season>) {
+function useSeasonMutation<T>(
+  season: Season,
+  fn: (input: T) => Promise<Season>,
+  success: SuccessKey = 'saved',
+) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { success },
     mutationFn: fn,
     onSuccess: async (updated) => {
       queryClient.setQueryData(seasonKey(season.id), updated);
@@ -931,7 +938,7 @@ function ValidationTab({ season, editable }: { season: Season; editable: boolean
     apiFetch<Season>(`/api/seasons/${season.id}/${path}`, { method: 'POST' });
   const open = useSeasonMutation(season, action('open-registration'));
   const back = useSeasonMutation(season, action('back-to-draft'));
-  const freeze = useSeasonMutation(season, action('freeze'));
+  const freeze = useSeasonMutation(season, action('freeze'), 'seasonFrozen');
   const [confirmFreeze, setConfirmFreeze] = useState(false);
 
   return (
@@ -1154,6 +1161,7 @@ function TemplatesTab({ season }: { season: Season }) {
   const [includeRegistrations, setIncludeRegistrations] = useState(false);
 
   const saveTemplate = useMutation({
+    meta: { success: 'saved' },
     mutationFn: () =>
       apiFetch(`/api/seasons/${season.id}/save-as-template`, {
         method: 'POST',
@@ -1162,6 +1170,7 @@ function TemplatesTab({ season }: { season: Season }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['competition-templates'] }),
   });
   const clone = useMutation({
+    meta: { success: 'created' },
     mutationFn: () =>
       apiFetch<Season>(`/api/seasons/${season.id}/clone`, {
         method: 'POST',

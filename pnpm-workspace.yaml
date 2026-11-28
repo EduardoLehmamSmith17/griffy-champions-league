@@ -8,3 +8,7 @@ saveExact: true
 strictDepBuilds: true
 minimumReleaseAge: 1440
 engineStrict: true
+
+# Install scripts explicitly denied (reviewed): tesseract.js only prints a donation message.
+allowBuilds:
+  tesseract.js: false

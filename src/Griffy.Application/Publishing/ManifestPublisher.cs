@@ -26,6 +26,9 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
             var (seasons, current) = await PublicSeasonsBuilder.BuildAsync(db, now, cancellationToken);
             files["seasons"] = await PutJsonAsync(PublicSeasons.Key, seasons, cancellationToken);
             currentSeason = current;
+
+            var transparency = await PublicTransparencyBuilder.BuildAsync(db, now, cancellationToken);
+            files["transparency"] = await PutJsonAsync(PublicTransparency.Key, transparency, cancellationToken);
         }
 
         var manifest = new PublicManifest(
