@@ -14,7 +14,7 @@
 | PROMPT 02 — Versões, clubes e participantes | Concluída em 28/11/2026 |
 | PROMPT 03 — Campeonatos e motor | Concluída em 28/11/2026 |
 | PROMPT 04 — Sorteio verificável | Concluída em 28/11/2026 (inclui o modelo de resposta e o leitor de placar beta) |
-| PROMPT 05 — Jogos, calendário, resultados e classificação | Próxima (precisa de DP-07, DP-08 e DP-09) |
+| PROMPT 05 — Jogos, calendário, resultados e classificação | Próxima (decisões DP-07, DP-08 e DP-09 tomadas) |
 
 ## Decisões pendentes
 
@@ -30,9 +30,9 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-04 | ~~Granularidade de plataforma~~ **Resolvida em 28/11/2026** | **Por console**: cada console é uma plataforma (PS5, PS4, Xbox Series, Xbox One, PC, Switch). PS5 × PS4 não conta como mesma plataforma. O cadastro de plataformas é editável. Qual plataforma enfrenta qual é definido pelos grupos de compatibilidade de cada versão do jogo. **Ajuste de 28/11:** o cadastro inicial tem só as plataformas que cruzam com o PS5 no FC 27 (PS5, Xbox Series X|S e PC). PS4 e Xbox One formam outro grupo de crossplay, e Switch e Switch 2 não têm crossplay. Pesquisa feita em sites de terceiros; não achei página oficial da EA específica do FC 27.  — |
 | DP-05 | ~~Final e empate no agregado~~ **Resolvida em 28/11/2026** | **Final em jogo único**, e as demais fases do mata-mata em ida e volta. Empate no agregado ou na final é decidido com prorrogação e pênaltis jogados na partida decisiva. | — |
 | DP-06 | ~~Confronto direto com 3+ empatados~~ **Resolvida em 28/11/2026** | **Mini-tabela entre os empatados**: pontos, saldo e gols marcados só nos jogos entre eles, reaplicada enquanto separar alguém. Ordem completa: pontos, saldo, gols marcados, confronto direto, vitórias e partida de desempate. | — |
-| DP-07 | WO, atrasos, desistência, abandono, contestação | Tolerância de atraso; tentativas de contato; gols do WO (1×0) contam em artilharia/gols da carreira e em partidas disputadas? Desistência no meio: resultados anulados ou WO nos jogos restantes? Prazo de contestação após o lançamento. | 03 (parâmetros), 05 |
-| DP-08 | Prorrogação e pênaltis | Como registrar: placar do tempo normal + prorrogação + disputa de pênaltis separados? Gols da prorrogação contam nas estatísticas? Pênaltis nunca contam como gols (proposta)? Partida decidida nos pênaltis conta como empate em V/E/D da carreira? | 05 |
-| DP-09 | Gravações e evidências | Onde guardar (link externo do participante vs. upload), prazo de retenção, publicação de prints. | 05 |
+| DP-07 | ~~WO, atrasos, desistência, contestação~~ **Resolvida em 28/11/2026** | **WO conta em tudo**: o placar do WO (padrão 1×0, configurável) entra na tabela, nas estatísticas, na artilharia e na carreira, como um jogo normal. Desistência no meio do campeonato: os jogos restantes viram WO para os adversários. Tolerância de atraso e prazo de contestação ficam no regulamento em texto. | — |
+| DP-08 | ~~Prorrogação e pênaltis~~ **Resolvida em 28/11/2026** | **Gols da prorrogação contam**: o placar registrado inclui a prorrogação; o vencedor nos pênaltis é registrado à parte; pênaltis nunca contam como gol. Nas estatísticas de carreira, decisão por pênaltis conta como empate. | — |
+| DP-09 | ~~Gravações e evidências~~ **Resolvida em 28/11/2026** | **Foto no sistema, vídeo por link**: a foto do placar é enviada ao sistema (privada, retenção de 1 ano). A gravação fica onde o jogador quiser e só o link é guardado. Nada disso aparece no site público. | — |
 | DP-10 | ~~IDs de plataforma públicos~~ **Resolvida em 28/11/2026** | **Só com consentimento**: o ID é privado por padrão. Cada identidade tem a marcação "autoriza publicar", e só as marcadas entram no JSON público. | — |
 | DP-11 | Estatísticas individuais obrigatórias | Gols por jogador do jogo (autor), assistências, cartões: obrigatórios, opcionais ou fora do MVP? "Artilharia" no PRD = gols marcados pelo participante (soma dos placares) — confirmar. | 05 |
 | DP-12 | Escopo das estatísticas de carreira | Partidas de mata-mata entram em aproveitamento (pontos possíveis)? Amistosos e copas entram nas estatísticas de carreira e no H2H, ou só competições principais? | 06 |
