@@ -1,17 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   parseDashboard,
+  parseHallOfFame,
   parseManifest,
   parseMatches,
   parseParticipants,
+  parseRivalries,
   parseSeasons,
   parseStandings,
   parseStats,
   parseTransparency,
   type PublicDashboard,
+  type PublicHallOfFame,
   type PublicManifest,
   type PublicMatches,
   type PublicParticipants,
+  type PublicRivalries,
   type PublicSeasons,
   type PublicStandings,
   type PublicStats,
@@ -134,6 +138,25 @@ export const useDashboard = () =>
     generatedAt,
     currentSeason: null,
     announcements: [],
+  }));
+
+export const useHallOfFame = () =>
+  usePublishedFile<PublicHallOfFame>('hallOfFame', parseHallOfFame, (generatedAt) => ({
+    schemaVersion: 1,
+    generatedAt,
+    rankingMinimumMatches: 0,
+    rankings: [],
+    podiums: [],
+    revoked: [],
+  }));
+
+export const useRivalries = () =>
+  usePublishedFile<PublicRivalries>('rivalries', parseRivalries, (generatedAt) => ({
+    schemaVersion: 1,
+    generatedAt,
+    minimumMatches: 0,
+    dominancePercent: 70,
+    rivalries: [],
   }));
 
 /** Public display names (participants.json); unknown ids show a neutral label. */

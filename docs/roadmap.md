@@ -14,9 +14,11 @@
 | PROMPT 02 — Versões, clubes e participantes | Concluída em 28/11/2026 |
 | PROMPT 03 — Campeonatos e motor | Concluída em 28/11/2026 |
 | PROMPT 04 — Sorteio verificável | Concluída em 28/11/2026 (inclui o modelo de resposta e o leitor de placar beta) |
-| PROMPT 05 — Jogos, calendário, resultados e classificação | Concluída em 28/11/2026 (mata-mata a partir dos grupos espera DP-22) |
+| PROMPT 05 — Jogos, calendário, resultados e classificação | Concluída em 28/11/2026 (mata-mata a partir dos grupos entregue no PROMPT 07) |
 | PROMPT 06 — Dashboard, estatísticas e perfis | Concluída em 28/11/2026 |
-| PROMPT 07 — Rivalidades, freguesia e Hall da Fama | Próxima |
+| Ajustes de 30/11/2026 (pedido do organizador) | Concluídos: telas responsivas (celular, tablet, notebook e monitores grandes), arquivamento no lugar de exclusão, modais que fecham ao salvar (já era assim), nenhum ID de banco na interface, limite de requisições e limites do servidor na API |
+| PROMPT 07 — Rivalidades, freguesia e Hall da Fama | Concluída em 30/11/2026 (inclui o mata-mata a partir dos grupos e o encerramento de temporada) |
+| PROMPT 08 — Gerador de artes e pré-visualização de links | Próxima |
 
 ## Decisões pendentes
 
@@ -49,6 +51,7 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-20 | Potes e cabeças de chave no sorteio de grupos | O PRD cita potes e cabeças de chave, mas não define o critério (ranking histórico, campanha anterior, sorteio puro). Hoje o sorteio distribui aleatoriamente dentro de cada pote de plataforma (D1), sem cabeças de chave. | Antes do 1º sorteio oficial, se quiser cabeças de chave |
 | DP-21 | Leitor de placar por foto | OCR local no admin (tesseract.js), que só sugere o placar; o organizador confirma. Desde o PROMPT 05 fica dentro do formulário de resultado, junto da foto de evidência. Falta validar a precisão com fotos reais da tela de fim de jogo do FC 27. | Com fotos reais |
 | DP-22 | ~~Cruzamento dos grupos para o mata-mata~~ **Resolvida em 28/11/2026** | **Cruzado 1º x 2º**: 1º do A x 2º do B, 1º do B x 2º do A, e assim por diante; o mais bem colocado decide em casa (jogo de volta). Com número ímpar de grupos ou BYEs, completa pelas melhores campanhas (DP-16/DP-18). Mesmo grupo não se cruza na 1ª fase quando possível. Também decidido: **encerramento automático com confirmação** (pontos corridos: 1º, 2º e 3º da tabela; mata-mata: final e disputa de 3º; só grupos: organizador define o pódio com motivo público); temporada encerrada fica imutável, salvo ação auditada. **Rivalidades**: mínimo de confrontos configurável (padrão 10); freguesia/carrasco quando um lado tem pelo menos 70% das vitórias do confronto; equilibrada quando a diferença de vitórias é no máximo 1; fora disso, sem rótulo; números sempre exibidos. | — |
+| DP-23 | Mata-mata direto (sem grupos) | Como ordenar os inscritos no chaveamento quando não há fase de grupos: sorteio verificável, ranking histórico do Hall da Fama ou campanha da edição anterior? Até decidir, o formato "Mata-mata" não gera calendário (grupos + mata-mata funciona). | Antes de usar o formato |
 
 ### Técnicas e operacionais
 
@@ -210,6 +213,7 @@ Entregue em 28/11/2026: R01, R02 (cards por rodada; filtros ficam para depois), 
 - [H01] Rivalidades com rótulos transparentes (07) — R04
 - [H02] Encerramento de temporada, TitleRecord e Hall da Fama (07) — R04, DP-13
 - [H03] Importação de históricos (07) — H02
+- Entregue em 30/11/2026 (PROMPT 07): H01, H02, H03, mais o mata-mata a partir dos grupos (DP-22) com avanço automático (agregado, prorrogação e pênaltis), encerramento com proposta do sistema e confirmação do organizador, reabertura auditada, peso de título por estrelas e categoria de competição (DP-13), critérios configuráveis (mínimo de confrontos e de partidas). Pendente: mata-mata direto (DP-23).
 - [A01] Gerador de artes e Open Graph (08) — D01, D02
 - [G01] Editor de regulamento com parâmetros do motor, PDF (09) — M10
 - [G02] Audit log e histórico público de correções (09) — R05

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarPlus, Camera, Link2, Pencil } from 'lucide-react';
-import { formatScore, matchStateLabels, resultEventLabels } from '@griffy/contracts';
+import { CalendarPlus, Camera, Link2, Pencil, RotateCcw, Swords, Trophy } from 'lucide-react';
+import { formatScore, matchSections, matchStateLabels, resultEventLabels } from '@griffy/contracts';
+import { ClosingForm, ReopenForm } from './closing';
 import {
   Avatar,
   Badge,
@@ -83,6 +84,15 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
   });
   const [tab, setTab] = useState<'games' | 'table'>('games');
   const [editing, setEditing] = useState<string | null>(null);
+  const [closing, setClosing] = useState<'close' | 'reopen' | null>(null);
+  const knockout = useMutation({
+    meta: { success: 'knockoutGenerated' },
+    mutationFn: (divisionId: string) =>
+      apiFetch<Match[]>(`/api/seasons/${seasonId}/divisions/${divisionId}/knockout`, { method: 'POST' }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: matchesKey(seasonId) });
+    },
+  });
 
   const generate = useMutation({
     meta: { success: 'fixturesGenerated' },
@@ -104,6 +114,18 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
 
   return (
     <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {season.data.status === 'InProgress' && matches.data.length > 0 ? (
+          <Button variant="outline" onClick={() => setClosing('close')}>
+            <Trophy aria-hidden="true" className="size-4" /> Encerrar campeonato
+          </Button>
+        ) : null}
+        {season.data.status === 'Finished' ? (
+          <Button variant="ghost" onClick={() => setClosing('reopen')}>
+            <RotateCcw aria-hidden="true" className="size-4" /> Reabrir
+          </Button>
+        ) : null}
+      </div>
       <Tabs
         label="Calendário"
         active={tab}
@@ -126,6 +148,25 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
                       <CalendarPlus aria-hidden="true" className="size-4" /> Gerar calendário
                     </Button>
                   ) : null}
+                  {editable &&
+                  division.config.format === 'GroupsThenKnockout' &&
+                  list.length > 0 &&
+                  !list.some((m) => m.stage === 'Knockout') ? (
+                    <Button
+                      onClick={() => knockout.mutate(division.id)}
+                      disabled={knockout.isPending || list.some((m) => m.state === 'Scheduled')}
+                    >
+                      <Swords aria-hidden="true" className="size-4" /> Gerar mata-mata
+                    </Button>
+                  ) : null}
+                  {editable &&
+                  division.config.format === 'GroupsThenKnockout' &&
+                  !list.some((m) => m.stage === 'Knockout') &&
+                  list.some((m) => m.state === 'Scheduled') ? (
+                    <span className="text-xs text-charcoal-400">
+                      O mata-mata libera quando todos os jogos dos grupos tiverem resultado.
+                    </span>
+                  ) : null}
                 </div>
                 {list.length === 0 ? (
                   <p className="text-sm text-charcoal-400">
@@ -138,7 +179,9 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
             );
           })
         : null}
-      <ErrorMessage error={generate.error} />
+      <ErrorMessage error={generate.error ?? knockout.error} />
+      {closing === 'close' ? <ClosingForm seasonId={seasonId} onClose={() => setClosing(null)} /> : null}
+      {closing === 'reopen' ? <ReopenForm seasonId={seasonId} onClose={() => setClosing(null)} /> : null}
       {current ? (
         <ResultForm key={current.id} seasonId={seasonId} match={current} onClose={() => setEditing(null)} />
       ) : null}
@@ -147,16 +190,18 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
 }
 
 function Rounds({ matches, onEdit }: { matches: Match[]; onEdit: ((id: string) => void) | undefined }) {
-  const rounds = [...new Set(matches.map((m) => m.round))].sort((a, b) => a - b);
   return (
     <div className="flex flex-col gap-4">
-      {rounds.map((round) => {
-        const games = matches.filter((m) => m.round === round);
+      {matchSections(matches).map((section) => {
+        const games = section.matches;
         const deadline = games.find((g) => g.deadline)?.deadline;
         return (
-          <Card key={round} className="flex flex-col gap-2">
+          <Card
+            key={section.key}
+            className={section.knockout ? 'flex flex-col gap-2 border-gold-700' : 'flex flex-col gap-2'}
+          >
             <h3 className="flex flex-wrap items-baseline gap-2 text-sm font-semibold uppercase tracking-wider text-charcoal-300">
-              Rodada {round}
+              {section.title}
               {deadline ? (
                 <span className="text-xs font-normal normal-case">prazo {dateOnly(deadline)}</span>
               ) : null}
@@ -166,6 +211,9 @@ function Rounds({ matches, onEdit }: { matches: Match[]; onEdit: ((id: string) =
                 <li key={m.id} className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:gap-3">
                   {m.groupName ? (
                     <Badge className="self-start md:self-auto">Grupo {m.groupName}</Badge>
+                  ) : null}
+                  {m.legs > 1 ? (
+                    <Badge className="self-start md:self-auto">{m.leg === 1 ? 'Ida' : 'Volta'}</Badge>
                   ) : null}
                   <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2">
                     <Side side={m.home} align="right" />
@@ -239,6 +287,8 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
   const [link, setLink] = useState('');
   const level = home !== '' && home === away;
   const knockout = match.stage === 'Knockout';
+  const decidingLeg = knockout && match.leg === match.legs;
+  const canShootout = decidingLeg && (level || match.legs > 1);
   const needsReason = mode !== 'score' || hasResult;
 
   const save = useMutation({
@@ -253,7 +303,7 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
           json: {
             homeGoals: Number(home),
             awayGoals: Number(away),
-            shootoutWinnerId: knockout && level && shootout ? shootout : null,
+            shootoutWinnerId: canShootout && shootout ? shootout : null,
             publicReason: hasResult ? reason : null,
             privateNote: note.trim() || null,
           },
@@ -328,9 +378,11 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
               </Field>
             </div>
             <p className="text-xs text-charcoal-400">Gols da prorrogação contam. Pênaltis não são gols.</p>
-            {knockout && level ? (
+            {canShootout ? (
               <Field
-                label="Vencedor nos pênaltis"
+                label={
+                  match.legs > 1 ? 'Vencedor nos pênaltis (se o agregado empatar)' : 'Vencedor nos pênaltis'
+                }
                 htmlFor="r-shootout"
                 error={fieldError(save.error, 'shootoutWinner')}
               >

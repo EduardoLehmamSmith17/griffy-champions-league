@@ -254,8 +254,8 @@ Eventos ──▶ EffectiveResult (por partida) ──▶ Motor (puro)
 | `competitions/{slug}/bracket.json` | Chaveamento |
 | `stats.json` (implementado no PROMPT 06) | Por temporada, carreira (todos os campeonatos oficiais) e versão do jogo: números por jogador e destaques/recordes, calculados pelo `StatsCalculator`. O site só exibe |
 | `participants.json` (implementado no PROMPT 02) | Perfis públicos: nome, foto, plataformas e identidades autorizadas. Estatísticas entram no PROMPT 06 |
-| `rivalries.json` | Pares com mínimo de confrontos e rótulos com números |
-| `hall-of-fame.json` | Rankings e temporadas que compõem cada total |
+| `rivalries.json` (implementado no PROMPT 07) | Todo par que se enfrentou: jogos, vitórias de cada um, empates, gols, últimos placares, maiores goleadas, placares mais comuns, campeonatos e versões; rótulo (equilibrada / freguesia) só a partir do mínimo configurado, com os critérios publicados |
+| `hall-of-fame.json` (implementado no PROMPT 07) | Rankings (maiores campeões por peso, finais, vices, participações, vitórias, gols, aproveitamento, jogos) com a composição de cada total, pódios dos campeonatos encerrados e importados, e o histórico público de títulos revogados |
 | `transparency.json` (implementado no PROMPT 04) | Sorteios oficiais: entradas canônicas, hash das entradas, compromisso, semente (depois da confirmação), resultado, motivo de cancelamento |
 | Histórico de correções | Exibido na Transparência a partir do `history` de `matches.json` (sem arquivo separado) |
 | `regulations/{slug}/{version}.json` | Regulamento congelado (Markdown a ser sanitizado no cliente) |
@@ -276,6 +276,9 @@ Nomes de arquivo versionados por hash (`*.{hash}.json`) com manifesto sem cache 
 | Divisão de bundles (react, router, zod, ícones em chunks próprios) | `tools/vite/chunks.ts` | admin e site |
 | Schemas dos JSONs públicos, rótulos, mensagens, formatação (`formatStars`), verificador do sorteio | `packages/contracts` | admin, site e testes .NET (via fixtures e vetores) |
 | Plugins de dev/build (dados publicados locais, assets do OCR) | `tools/vite` | admin e site |
+| Leitor de CSV (clubes, títulos históricos) | `Griffy.Application/Common/Csv.cs` | importações |
+| Seções do calendário (rodadas e fases do mata-mata) | `packages/contracts` (`matchSections`) | admin e site |
+| Hall da Fama e rivalidades (RankingCard, PodiumCard, RivalryCard) | `packages/ui` | admin e site |
 | Regras e cálculos | `Griffy.Domain` (motor puro) | API e testes |
 | Validação de entrada | `Griffy.Domain.Common.Validator` | todas as entidades |
 | Publicação automática | `Griffy.Api/Endpoints/Publication` | todos os endpoints que mudam dado público |
@@ -306,6 +309,7 @@ Resumo das camadas; requisitos completos no PRD §16. Cada controle tem teste ob
 | Borda pública | Cloudflare (DDoS), HTTPS + HSTS, `_headers` com CSP restritiva (sem inline, sem eval, `connect-src` só próprio + domínio R2, `frame-ancestors 'none'`), nosniff, Referrer-Policy, Permissions-Policy | 01, 11 |
 | Conteúdo | React escapa por padrão; `dangerouslySetInnerHTML` proibido exceto regulamento com DOMPurify e lista fechada de tags; JSON validado por schema na escrita e na leitura; artes escapam texto | 01, 08, 09 |
 | Uploads | Somente PNG/JPEG/WebP por assinatura; SVG proibido; limite de bytes e dimensões; decodificar e regravar (remove EXIF/GPS e conteúdo embutido); nome gerado; `Content-Type` fixo | 02 |
+| Abuso e negação de serviço | API: limite global de requisições (1200/min, resposta 429 amigável com `Retry-After`), corpo de até 1 MB (uploads têm limite próprio), até 100 conexões, timeout de cabeçalhos de 15 s, sem cabeçalho `Server`. Site público: estático no Cloudflare Pages + R2, com proteção DDoS da borda; recomendado ativar o Bot Fight Mode e uma regra de rate limiting gratuita no painel da Cloudflare (seção 6 do setup) | 01, 11 |
 | API local | Bind 127.0.0.1; validação de Host (`localhost`/`127.0.0.1` com porta); token local obrigatório (header, comparação em tempo constante); CORS só origem do admin; validação server-side; EF Core parametrizado; ProblemDetails sem detalhes internos; logs sem segredos/PII | 01 |
 | Banco e segredos | TLS obrigatório (`sslmode=verify-full`); usuário da aplicação com privilégios mínimos separado do de migrations; segredos em user-secrets/.env e GitHub Secrets; `.env.example` sem valores; 2FA em GitHub/Cloudflare/Neon | 01, 09 |
 | Cadeia de dependências | Lockfiles (`pnpm-lock.yaml`, `packages.lock.json` com `RestoreLockedMode` no CI); `nuget.config` só nuget.org com `<clear/>`; scripts de instalação bloqueados no pnpm (`onlyBuiltDependencies`); `pnpm audit`, `dotnet list package --vulnerable`; gitleaks; Dependabot; Actions fixadas por SHA com `permissions` mínimas | 01 |

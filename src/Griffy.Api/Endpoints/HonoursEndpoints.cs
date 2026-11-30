@@ -17,11 +17,11 @@ public static class HonoursEndpoints
         app.MapPost("/api/seasons/{id:guid}/reopen", async (Guid id, ReopenSeasonInput input, ClosingService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.ReopenAsync(id, input, ct)));
 
-        // Hall of Fame and rivalries: same builders as the public files, plus names for the admin.
+        // Hall of Fame and rivalries: same builders as the public files (demo included, flagged in the admin), plus names.
         app.MapGet("/api/hall-of-fame", async (IAppDbContext db, TimeProvider clock, CancellationToken ct) =>
-            new { Data = await PublicHonoursBuilder.BuildHallOfFameAsync(db, clock.GetUtcNow(), ct), Names = await NamesAsync(db, ct) });
+            new { Data = await PublicHonoursBuilder.BuildHallOfFameAsync(db, clock.GetUtcNow(), ct, includeDemo: true), Names = await NamesAsync(db, ct) });
         app.MapGet("/api/rivalries", async (IAppDbContext db, TimeProvider clock, CancellationToken ct) =>
-            new { Data = await PublicHonoursBuilder.BuildRivalriesAsync(db, clock.GetUtcNow(), ct), Names = await NamesAsync(db, ct) });
+            new { Data = await PublicHonoursBuilder.BuildRivalriesAsync(db, clock.GetUtcNow(), ct, includeDemo: true), Names = await NamesAsync(db, ct) });
 
         app.MapGet("/api/settings", (HonoursService s, CancellationToken ct) => s.SettingsAsync(ct));
         app.MapPut("/api/settings", async (SettingsDto input, HonoursService s, HttpContext http, CancellationToken ct) =>

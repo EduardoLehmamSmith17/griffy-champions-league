@@ -47,6 +47,9 @@ export const successMessages = {
   fixturesGenerated: 'Calendário gerado e publicado.',
   resultSaved: 'Resultado salvo e publicado. A tabela já foi atualizada.',
   walkoverApplied: 'WO aplicado e publicado com o motivo.',
+  knockoutGenerated: 'Mata-mata gerado pelo cruzamento 1º x 2º e publicado.',
+  seasonClosed: 'Campeonato encerrado. Os títulos já estão no Hall da Fama.',
+  seasonReopened: 'Campeonato reaberto. Os títulos foram revogados com o motivo público.',
   matchVoided: 'Partida anulada. O motivo aparece no histórico público.',
 } as const;
 

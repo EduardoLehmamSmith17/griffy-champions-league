@@ -117,31 +117,42 @@ export function parseRivalries(data: unknown): PublicRivalries {
 }
 
 /** Ranking titles and explanations shared by admin and public site (PRD §11, DP-13). */
-export const rankingInfo: Record<RankingKey, { title: string; unit: string; hint: string }> = {
+export const rankingInfo: Record<
+  RankingKey,
+  { title: string; unit: readonly [one: string, many: string]; hint: string }
+> = {
   champions: {
     title: 'Maiores campeões',
-    unit: 'pontos de título',
+    unit: ['ponto de título', 'pontos de título'],
     hint: 'Soma dos pesos dos títulos (divisão 1 = 5★, divisões inferiores menos, copa conforme as estrelas). Desempate: nº de títulos, vices e participações.',
   },
   finals: {
     title: 'Mais finais',
-    unit: 'finais',
+    unit: ['final', 'finais'],
     hint: 'Finais disputadas (campeão ou vice em campeonatos com final).',
   },
-  runnersUp: { title: 'Mais vices', unit: 'vices', hint: 'Segundos lugares.' },
+  runnersUp: { title: 'Mais vices', unit: ['vice', 'vices'], hint: 'Segundos lugares.' },
   participations: {
     title: 'Mais participações',
-    unit: 'campeonatos',
+    unit: ['campeonato', 'campeonatos'],
     hint: 'Campeonatos disputados (amistosos fora).',
   },
-  wins: { title: 'Mais vitórias', unit: 'vitórias', hint: 'Vitórias em partidas oficiais, WO incluído.' },
-  goals: { title: 'Maior artilheiro', unit: 'gols', hint: 'Gols marcados em partidas oficiais (placar).' },
+  wins: {
+    title: 'Mais vitórias',
+    unit: ['vitória', 'vitórias'],
+    hint: 'Vitórias em partidas oficiais, WO incluído.',
+  },
+  goals: {
+    title: 'Maior artilheiro',
+    unit: ['gol', 'gols'],
+    hint: 'Gols marcados em partidas oficiais (placar).',
+  },
   percentage: {
     title: 'Melhor aproveitamento',
-    unit: '%',
+    unit: ['%', '%'],
     hint: 'Pontos ganhos ÷ pontos possíveis, com mínimo de partidas configurado pelo organizador.',
   },
-  matches: { title: 'Mais jogos', unit: 'jogos', hint: 'Partidas oficiais disputadas.' },
+  matches: { title: 'Mais jogos', unit: ['jogo', 'jogos'], hint: 'Partidas oficiais disputadas.' },
 };
 
 /** Rivalry label text, always shown with the numbers (decided on 28/11/2026). */

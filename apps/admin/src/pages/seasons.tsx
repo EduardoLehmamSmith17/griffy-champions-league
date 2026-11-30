@@ -18,6 +18,7 @@ import {
   formatLabels,
   platformPolicyLabels,
   tieBreakerLabels,
+  competitionCategoryLabels,
 } from '@griffy/contracts';
 import {
   Badge,
@@ -51,6 +52,7 @@ import {
   type ClubAllocationMode,
   type CompetitionFormat,
   type Division,
+  type CompetitionCategory,
   type DivisionConfig,
   type PlatformMerge,
   type PlatformPolicy,
@@ -264,6 +266,7 @@ interface SeasonDraft {
     startDate: string;
     endDate: string;
     isDemo: boolean;
+    category: CompetitionCategory;
   };
   rules: ScoringRules;
   divisions: DivisionDraft[];
@@ -281,6 +284,7 @@ function toDraft(season: Season): SeasonDraft {
       startDate: season.startDate ?? '',
       endDate: season.endDate ?? '',
       isDemo: season.isDemo,
+      category: season.category,
     },
     rules: season.rules,
     divisions: season.divisions.map((d) => ({ id: d.id, name: d.name, config: d.config })),
@@ -551,6 +555,27 @@ function ConfigTab({ editable }: { editable: boolean }) {
             value={form.endDate}
             onChange={(e) => setForm({ ...form, endDate: e.target.value })}
           />
+        </Field>
+        <Field
+          label={
+            <Hint label="Categoria">
+              Principal e copa dão título (com o peso de cada divisão). Amistoso não dá título nem entra na
+              carreira.
+            </Hint>
+          }
+          htmlFor="s-category"
+        >
+          <Select
+            id="s-category"
+            value={form.category}
+            onChange={(e) => setForm({ ...form, category: e.target.value as CompetitionCategory })}
+          >
+            {(['Main', 'Cup', 'Friendly'] as const).map((c) => (
+              <option key={c} value={c}>
+                {competitionCategoryLabels[c]}
+              </option>
+            ))}
+          </Select>
         </Field>
         <div className="flex items-end pb-2">
           <Checkbox
@@ -923,6 +948,29 @@ function DivisionForm({
           value={c.roundDeadlineDays ?? ''}
           onChange={(e) => set({ roundDeadlineDays: e.target.value ? Number(e.target.value) : null })}
         />
+      </Field>
+      <Field
+        label={
+          <Hint label="Peso do título">
+            Importância do título no Hall da Fama (1 a 5 estrelas). Automático: divisão 1 = 5, divisão 2 =
+            4...
+          </Hint>
+        }
+        htmlFor={`d${index}-weight`}
+        error={fieldError(error, `${prefix}.titleWeight`)}
+      >
+        <Select
+          id={`d${index}-weight`}
+          value={c.titleWeight ?? ''}
+          onChange={(e) => set({ titleWeight: e.target.value ? Number(e.target.value) : null })}
+        >
+          <option value="">Automático</option>
+          {[5, 4, 3, 2, 1].map((w) => (
+            <option key={w} value={w}>
+              {'★'.repeat(w)}
+            </option>
+          ))}
+        </Select>
       </Field>
       <Checkbox
         id={`d${index}-unique`}

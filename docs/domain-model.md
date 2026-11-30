@@ -297,7 +297,8 @@ Implementado no PROMPT 05 (`src/Griffy.Domain/Matches`). Rodada é um número na
 | Campo | Notas |
 |---|---|
 | Id, SeasonId, DivisionId | |
-| Stage | `Group`, `League`, `Knockout` (mata-mata gerado depois, pendente DP-22) |
+| Stage | `Group`, `League`, `Knockout` |
+| TieId | Confronto do chaveamento (`R1-1`, `3P`...); ida e volta compartilham o mesmo TieId |
 | GroupName, Round, Leg | Grupo do sorteio, número da rodada, turno (1 ida, 2 volta) |
 | HomeId, AwayId | Participantes (mandante e visitante) |
 | Deadline | Data de início + rodada × dias por rodada, quando configurados |
@@ -328,6 +329,18 @@ Fora do MVP (DP-11): autor do gol, assistências e cartões não são registrado
 
 ### Announcement
 Aviso do organizador no painel: título (3 a 80), texto puro (1 a 500), validade opcional (`ExpiresOn`, inclusiva), demonstração (nunca publicado).
+
+### Chaveamento (Division.Bracket)
+Gerado uma vez a partir da classificação final dos grupos (DP-22, `KnockoutSeeding`): classificados ordenados por posição e, na mesma posição, por campanha (DP-16); chave padrão (melhor x pior, BYEs para as melhores campanhas, DP-18) com troca para evitar o mesmo grupo na 1ª fase. `BracketProgress` resolve cada vaga (vencedor/perdedor de outro confronto) pelos resultados oficiais: agregado com prorrogação e, empatado, os pênaltis do jogo decisivo. Confrontos são agendados assim que os dois lados são conhecidos (o pior colocado manda o jogo de ida). Depois de gerado, resultados da fase de grupos ficam bloqueados; uma correção no mata-mata que muda quem avança só é aceita se o confronto seguinte ainda não tiver resultado.
+
+### TitleRecord (append-only)
+Pódio (1º, 2º, 3º) de cada divisão encerrada ou importada do histórico: campeonato, divisão, versão, categoria, peso (1 a 5 estrelas, DP-13), se teve final, origem (`Computed`, `Organizer` com motivo público, `Historical`). Reabrir a temporada revoga os registros com motivo público (`RevokedAt`, `RevokedReason`); nada é apagado.
+
+### Season (campos do PROMPT 07)
+`Category` (`Main`, `Cup`, `Friendly`: amistoso não dá título nem entra na carreira), `FinishedAt` (encerramento confirmado), `ArchivedAt` (arquivamento, só para campeonatos que não começaram). Divisão: `TitleWeight` (automático: divisão 1 = 5, divisão 2 = 4...).
+
+### LeagueSettings
+Linha única: mínimo de confrontos para rótulo de rivalidade (padrão 10) e mínimo de partidas para o ranking de aproveitamento (padrão 10).
 
 ## 8. Derivados (projeções)
 

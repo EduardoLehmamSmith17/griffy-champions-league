@@ -1,5 +1,6 @@
 import {
   formatScore,
+  matchSections,
   matchStateLabels,
   resultEventLabels,
   tieBreakerLabels,
@@ -75,21 +76,22 @@ export function GamesPage({ page }: { page: PublicPage }) {
         {season.divisions.map((division) => {
           const games = list.filter((m) => m.divisionId === division.id);
           if (games.length === 0) return null;
-          const rounds = [...new Set(games.map((m) => m.round))].sort((a, b) => a - b);
+          const sections = matchSections(games);
           return (
             <section key={division.id} className="flex flex-col gap-3">
               <h2 className="font-display text-xl font-semibold">{division.name}</h2>
-              {rounds.map((round) => (
-                <Card key={round} className="flex flex-col gap-1">
+              {sections.map((section) => (
+                <Card
+                  key={section.key}
+                  className={section.knockout ? 'flex flex-col gap-1 border-gold-700' : 'flex flex-col gap-1'}
+                >
                   <h3 className="text-sm font-semibold uppercase tracking-wider text-charcoal-300">
-                    Rodada {round}
+                    {section.title}
                   </h3>
                   <ul className="flex flex-col divide-y divide-charcoal-800">
-                    {games
-                      .filter((m) => m.round === round)
-                      .map((m) => (
-                        <GameRow key={m.id} match={m} names={names} />
-                      ))}
+                    {section.matches.map((m) => (
+                      <GameRow key={m.id} match={m} names={names} />
+                    ))}
                   </ul>
                 </Card>
               ))}
@@ -109,6 +111,7 @@ function GameRow({ match, names }: { match: PublicMatch; names: ReturnType<typeo
     <li className="flex flex-col gap-1 py-2" data-testid="game">
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
         {match.group ? <Badge className="self-start md:self-auto">Grupo {match.group}</Badge> : null}
+        {match.tieId && match.leg > 1 ? <Badge className="self-start md:self-auto">Volta</Badge> : null}
         <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2">
           <span className="min-w-0 text-right">
             <span className="block truncate font-medium">{home?.name ?? 'Jogador'}</span>

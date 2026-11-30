@@ -121,3 +121,29 @@ export function formatScore(
   if (!match.shootoutWinnerId) return base;
   return `${base} (pên. ${match.shootoutWinnerId === match.homeId ? 'mandante' : 'visitante'})`;
 }
+
+/**
+ * Sections used by both calendars: first-stage rounds ("Rodada 1"...) then knockout rounds by name ("Semifinal",
+ * "Final", "Disputa de 3º lugar"), in playing order.
+ */
+export function matchSections<T extends { stage: string; round: number; roundName?: string | null }>(
+  matches: readonly T[],
+): { key: string; title: string; knockout: boolean; matches: T[] }[] {
+  const sections = new Map<
+    string,
+    { key: string; title: string; knockout: boolean; order: number; matches: T[] }
+  >();
+  for (const m of matches) {
+    const knockout = m.stage === 'Knockout';
+    const title = knockout ? (m.roundName ?? 'Mata-mata') : `Rodada ${String(m.round)}`;
+    const key = `${knockout ? 'k' : 'r'}-${title}`;
+    const order = (knockout ? 10_000 : 0) + m.round * 10 + (title.startsWith('Disputa') ? 1 : 0);
+    const section = sections.get(key) ?? { key, title, knockout, order, matches: [] };
+    section.order = Math.min(section.order, order);
+    section.matches.push(m);
+    sections.set(key, section);
+  }
+  return [...sections.values()]
+    .sort((a, b) => a.order - b.order)
+    .map((s) => ({ key: s.key, title: s.title, knockout: s.knockout, matches: s.matches }));
+}
