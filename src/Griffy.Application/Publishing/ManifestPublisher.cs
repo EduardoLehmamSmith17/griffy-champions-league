@@ -59,7 +59,7 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
                 var names = participants.Participants.ToDictionary(p => p.Id, p => p.DisplayName);
                 foreach (var (key, card) in OpenGraphImages.Cards(league.Name, dashboard, seasons, names))
                 {
-                    await storage.PutAsync(key, renderer.Render(card, Griffy.Application.Arts.ArtFormat.OpenGraph), "image/png", "no-cache", cancellationToken);
+                    await storage.PutAsync(key, renderer.Render(card, Griffy.Application.Arts.ArtFormat.OpenGraph), "image/png", PublicJson.CacheControl, cancellationToken);
                 }
             }
         }
@@ -71,7 +71,7 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
             CurrentSeason: currentSeason?.ToString(),
             Files: files);
 
-        await storage.PutAsync(PublicManifest.Key, PublicJson.Serialize(manifest), PublicJson.ContentType, "no-cache", cancellationToken);
+        await storage.PutAsync(PublicManifest.Key, PublicJson.Serialize(manifest), PublicJson.ContentType, PublicJson.CacheControl, cancellationToken);
         return manifest;
     }
 
@@ -100,7 +100,7 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
     private async Task<PublicFileRef> PutJsonAsync<T>(string key, T value, CancellationToken ct)
     {
         var bytes = PublicJson.Serialize(value);
-        await storage.PutAsync(key, bytes, PublicJson.ContentType, "no-cache", ct);
+        await storage.PutAsync(key, bytes, PublicJson.ContentType, PublicJson.CacheControl, ct);
         return new PublicFileRef(key, Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
 }

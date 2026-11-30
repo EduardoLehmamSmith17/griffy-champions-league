@@ -10,7 +10,15 @@ import { ErrorMessage, Loading } from '../components';
  * sent with the image through the device share sheet (WhatsApp, Instagram...), a WhatsApp link, copy or download.
  * Nothing is posted automatically: the admin always reviews and sends.
  */
-export function SharePanel({ sharePath, imageUrl, fileName }: { sharePath: string; imageUrl: string | undefined; fileName: string }) {
+export function SharePanel({
+  sharePath,
+  imageUrl,
+  fileName,
+}: {
+  sharePath: string;
+  imageUrl: string | undefined;
+  fileName: string;
+}) {
   const caption = useQuery({
     queryKey: ['art-share', sharePath],
     queryFn: () => apiFetch<{ caption: string; siteUrl: string | null }>(sharePath),
@@ -21,7 +29,15 @@ export function SharePanel({ sharePath, imageUrl, fileName }: { sharePath: strin
   return <ShareForm key={sharePath} initial={caption.data.caption} imageUrl={imageUrl} fileName={fileName} />;
 }
 
-function ShareForm({ initial, imageUrl, fileName }: { initial: string; imageUrl: string | undefined; fileName: string }) {
+function ShareForm({
+  initial,
+  imageUrl,
+  fileName,
+}: {
+  initial: string;
+  imageUrl: string | undefined;
+  fileName: string;
+}) {
   const [text, setText] = useState(initial);
 
   async function imageFile() {
@@ -78,7 +94,7 @@ function ShareForm({ initial, imageUrl, fileName }: { initial: string; imageUrl:
         </Button>
         <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="contents">
           <Button variant="outline" className="w-full">
-            <MessageCircle aria-hidden="true" className="size-4" /> WhatsApp (texto)
+            <MessageCircle aria-hidden="true" className="size-4" /> WhatsApp
           </Button>
         </a>
         <Button variant="outline" onClick={() => void copy()}>
@@ -93,8 +109,8 @@ function ShareForm({ initial, imageUrl, fileName }: { initial: string; imageUrl:
         ) : null}
       </div>
       <p className="text-xs text-charcoal-400">
-        Instagram: no celular, “Compartilhar” abre o app com a imagem. No computador, baixe a imagem, copie o texto e
-        publique pelo Instagram.
+        Instagram: no celular, “Compartilhar” abre o app com a imagem. No computador, baixe a imagem, copie o
+        texto e publique pelo Instagram.
       </p>
     </div>
   );

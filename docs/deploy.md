@@ -1,0 +1,160 @@
+# Publicação em produção (MVP) — Griffy Champions League
+
+Guia passo a passo para colocar o site no ar com Neon + Cloudflare (R2 e Pages), tudo no plano gratuito.
+Você cria as contas, os bancos e as chaves nos painéis; nenhum segredo vai para o repositório nem para o chat.
+
+## 0. Como as peças se ligam
+
+```
+Sua máquina (admin + API em 127.0.0.1)
+  ├── grava no banco oficial ............ Neon (Postgres 19)
+  └── "Publicar" envia JSON + imagens ... R2 (bucket público, só leitura para o mundo)
+                                             ▲
+Visitantes ── site estático (Pages) ─────────┘ lê os JSON publicados
+GitHub Actions ── backup diário do Neon ──► R2 (bucket PRIVADO de backups)
+```
+
+**O que é "conectar o R2"**: o R2 é o armazenamento de arquivos da Cloudflare (equivalente ao S3). A API, rodando na
+sua máquina, envia para um bucket do R2 os arquivos públicos (os JSON das tabelas, jogos e estatísticas e as imagens).
+O site público só lê esses arquivos. Conectar = criar o bucket, uma chave de acesso restrita a ele e informar essa
+chave à API, via user-secrets na sua máquina.
+
+## 1. Neon (banco oficial)
+
+1. Crie o projeto **Postgres 19** na região mais próxima do Brasil (DP-T04). Ative 2FA na conta.
+2. Crie o banco `griffy`. O usuário dono que o Neon cria (`neondb_owner` ou o nome escolhido) é o **usuário de migrations**.
+3. No SQL Editor, crie os usuários da aplicação e do backup. Troque as senhas pelas geradas por você, em um gerenciador de senhas:
+
+```sql
+CREATE ROLE griffy_app LOGIN PASSWORD '<senha forte>';
+CREATE ROLE griffy_backup LOGIN PASSWORD '<outra senha forte>';
+GRANT CONNECT ON DATABASE griffy TO griffy_app, griffy_backup;
+```
+
+4. Aplique o schema com o usuário de migrations: `.\tools\migrate-production.ps1` (pede a connection string sem exibi-la).
+5. Depois da primeira migração, dê as permissões (o schema `griffy` passa a existir):
+
+```sql
+GRANT USAGE ON SCHEMA griffy TO griffy_app, griffy_backup;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA griffy TO griffy_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA griffy TO griffy_app;
+GRANT SELECT ON ALL TABLES IN SCHEMA griffy TO griffy_backup;
+ALTER DEFAULT PRIVILEGES IN SCHEMA griffy GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO griffy_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA griffy GRANT SELECT ON TABLES TO griffy_backup;
+```
+
+Connection strings (formato Npgsql): `Host=<host>.neon.tech;Database=griffy;Username=griffy_app;Password=<senha>;SSL Mode=VerifyFull`.
+
+## 2. Cloudflare R2 (arquivos)
+
+1. **Bucket público** `griffy-public`: em *Settings → Public access*, conecte um **domínio próprio**
+   (ex.: `dados.seudominio.com`). Se ainda não tiver domínio, use o endereço `r2.dev`, que serve para testes e tem
+   limite de taxa. Para divulgar, prefira o domínio próprio, que ganha o cache e a proteção da Cloudflare.
+2. **CORS** do bucket público (*Settings → CORS policy*), trocando pela URL do site:
+
+```json
+[{ "AllowedOrigins": ["https://griffy.pages.dev"], "AllowedMethods": ["GET", "HEAD"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 3600 }]
+```
+
+3. **Bucket privado** `griffy-backups`: sem acesso público. Opcional: regra de ciclo de vida apagando arquivos com mais de 30 dias.
+4. **Chaves (R2 → Manage API tokens)**, uma para cada uso, sempre "Apply to specific buckets only":
+   - `griffy-api`: *Object Read & Write* só no `griffy-public` (usada pela API na sua máquina).
+   - `griffy-backup`: *Object Read & Write* só no `griffy-backups` (usada pelo GitHub Actions).
+
+## 3. Cloudflare Pages (site)
+
+1. *Workers & Pages → Create → Pages → Direct Upload*, projeto `griffy` (o deploy é feito pelo GitHub Actions).
+2. Crie um **API token** (*My Profile → API Tokens → Custom*) com a permissão *Account · Cloudflare Pages · Edit*, só nesta conta.
+
+## 4. GitHub (Settings → Secrets and variables → Actions)
+
+Crie o ambiente **production** (*Settings → Environments*) e, nele, os segredos:
+
+| Tipo | Nome | Valor |
+| --- | --- | --- |
+| Secret | `CLOUDFLARE_API_TOKEN` | token do Pages (passo 3.2) |
+| Secret | `CLOUDFLARE_ACCOUNT_ID` | ID da conta Cloudflare |
+| Secret | `R2_ACCOUNT_ID` | ID da conta (mesmo acima) |
+| Secret | `R2_BACKUP_ACCESS_KEY_ID` / `R2_BACKUP_SECRET_ACCESS_KEY` | chave `griffy-backup` |
+| Secret | `NEON_BACKUP_URL` | `postgresql://griffy_backup:<senha>@<host>.neon.tech/griffy?sslmode=verify-full&sslrootcert=system` |
+| Variable | `CLOUDFLARE_PAGES_ENABLED` | `true` |
+| Variable | `CLOUDFLARE_PAGES_PROJECT` | `griffy` |
+| Variable | `PUBLIC_DATA_ORIGIN` | URL pública do bucket (ex.: `https://dados.seudominio.com`) |
+| Variable | `PUBLIC_SITE_URL` | URL do site (ex.: `https://griffy.pages.dev`), liga o monitor `uptime.yml` |
+| Variable | `BACKUP_ENABLED` | `true` |
+| Variable | `R2_BACKUP_BUCKET` | `griffy-backups` |
+
+As variables podem ficar no nível do repositório; os secrets, no ambiente `production`.
+
+## 5. API em modo Production (na sua máquina)
+
+Num terminal próprio (os valores ficam só nos user-secrets do Windows, fora do Git):
+
+```powershell
+$id = "griffy-champions-league-api-production"
+dotnet user-secrets set "Api:LocalToken" "<gere com tools\setup-local.ps1 -RotateToken ou outro gerador>" --id $id
+dotnet user-secrets set "ConnectionStrings:Griffy" "<connection string do griffy_app>" --id $id
+dotnet user-secrets set "Publishing:Provider" "R2" --id $id
+dotnet user-secrets set "Publishing:R2:AccountId" "<ID da conta>" --id $id
+dotnet user-secrets set "Publishing:R2:Bucket" "griffy-public" --id $id
+dotnet user-secrets set "Publishing:R2:AccessKeyId" "<chave griffy-api>" --id $id
+dotnet user-secrets set "Publishing:R2:SecretAccessKey" "<segredo griffy-api>" --id $id
+dotnet user-secrets set "Publishing:SiteUrl" "https://griffy.pages.dev" --id $id
+```
+
+Rodar: `dotnet run --project src/Griffy.Api --launch-profile Production` (ou o perfil Production no Visual Studio).
+
+## 6. Proteção na Cloudflare (painel, plano gratuito)
+
+As regras abaixo valem para um **domínio próprio** na Cloudflare (registro pago, DP-T03). Sem domínio, o site em
+`*.pages.dev` já tem HTTPS e proteção DDoS da borda, mas WAF, rate limiting e cache rules não ficam disponíveis, e os
+dados no `r2.dev` têm limite de taxa. Para o MVP entre amigos isso basta; para divulgar mais, registre um domínio.
+
+Com domínio próprio (para o host dos dados e, se quiser, do site):
+
+- **SSL/TLS**: modo *Full (strict)*, *Always Use HTTPS* ligado e *Minimum TLS* 1.2.
+- **Security → Bots**: *Bot Fight Mode* ligado.
+- **Security → WAF → Rate limiting rules** (1 regra gratuita): URI path começa com `/`, 100 requisições por 10 s por IP, ação *Block* por 10 s.
+- **Caching → Cache Rules**: para o host dos dados, *Eligible for cache* e "respeitar os headers de origem". Os JSON saem com
+  `Cache-Control: public, max-age=60, stale-while-revalidate=120`: um pico de acessos é servido pela borda e não pelo bucket,
+  e uma publicação nova aparece em cerca de 1 minuto. As imagens têm nome pelo hash e ficam em cache por 1 ano.
+- A proteção contra DDoS (camadas 3, 4 e 7) já vem ligada em todos os planos.
+
+## 7. Primeira publicação (checklist)
+
+1. `.\tools\migrate-production.ps1` aplicado e permissões do passo 1.5 dadas.
+2. API em Production e admin abertos. Em **Configurações**, confira nome da liga e frase.
+3. Cadastre versões, clubes e participantes (ou importe) e crie o campeonato.
+4. **Publicar agora**. Confira `https://<dados>/manifest.json` no navegador.
+5. Faça push na `main` (ou rode o workflow *Deploy public site*). Abra o site e confira as páginas.
+6. Rode o workflow *Backup database* manualmente uma vez e confira o arquivo no bucket privado.
+7. Rode o *Uptime* manualmente: deve ficar verde.
+
+## 8. Rollback e restauração
+
+- **Site com problema depois de um deploy**: Pages → projeto → *Deployments* → deploy anterior → *Rollback*. Em seguida, corrija e faça um novo push.
+- **Dado publicado errado**: corrija no admin (resultado corrigido, anulado etc.) e publique de novo. O histórico fica na transparência.
+  O site mostra a versão nova em até cerca de 1 minuto (cache).
+- **Banco oficial danificado**: baixe o dump mais recente do bucket privado `griffy-backups`, valide com
+  `.\tools\restore.ps1 -File <arquivo>` e, para restaurar no Neon, use a restauração por ponto no tempo do próprio Neon
+  (*Branches → Restore*, dentro da janela do plano) ou `pg_restore` com o usuário de migrations.
+- **Chave vazada**: revogue no painel (R2, Pages ou Neon), crie outra e atualize user-secrets ou GitHub Secrets. Para o token local: `tools\setup-local.ps1 -RotateToken`.
+
+## 9. Limites do plano gratuito (plano de uso)
+
+Confira os valores atuais nos painéis; os números abaixo são a referência usada no planejamento.
+
+| Serviço | Limite gratuito | Uso esperado do Griffy | Se apertar |
+| --- | --- | --- | --- |
+| Cloudflare Pages | requisições ao site estático ilimitadas; 500 deploys/mês | poucos deploys por semana | agrupar mudanças antes do push |
+| Cloudflare R2 | 10 GB armazenados; 1 milhão de escritas (classe A) e 10 milhões de leituras (classe B) por mês; saída gratuita | poucos MB; leituras absorvidas pelo cache da borda | cache rule do passo 6 |
+| Neon Free | 100 CU-horas/mês e 1 GB por projeto; desliga sozinho quando ocioso | bem abaixo: a API só conecta quando você usa o admin | apagar campeonatos de teste |
+| GitHub Actions | ilimitado em repositório público | CI, segurança semanal, backup diário, uptime de hora em hora | reduzir a frequência do uptime |
+
+Observações: workflows agendados param sozinhos após 60 dias sem commits no repositório (o GitHub avisa por e-mail;
+basta reativá-los). O monitor `uptime.yml` manda e-mail de falha para o dono do repositório.
+
+## 10. Divulgação
+
+Com o site no ar e `Publishing:SiteUrl` configurado, o admin (**Artes**) gera a imagem e o texto prontos para o grupo
+do WhatsApp e para o Instagram, com o link do site. Veja [roteiro-de-teste.md](roteiro-de-teste.md).

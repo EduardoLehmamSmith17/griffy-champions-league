@@ -17,13 +17,14 @@ Hub de campeonatos de EA SPORTS FC entre amigos: gestão, sorteios verificáveis
 | Sorteio | Commit-reveal verificável (`griffy-draw/1`), modo apresentação em tela cheia, modo teste, verificador público no navegador |
 | Jogos e resultados | Calendário gerado do sorteio (ou pontos corridos) com prazos, lançamento de placar com leitor por foto, correção com motivo público, WO que conta em tudo, anulação, evidências privadas (foto por 1 ano, vídeo por link), classificação derivada |
 | Painel e estatísticas | Painel do campeonato atual (resumo, destaques, últimos e próximos jogos, avisos), estatísticas por temporada, carreira e versão do jogo, recordes (maior goleada, sequências, invencibilidade, jejum), perfil do jogador |
-| Mata-mata e encerramento | Mata-mata gerado da classificação dos grupos (1º x 2º cruzado), ida e volta, prorrogação e pênaltis, avanço automático, encerramento com pódio proposto pelo sistema e confirmado pelo organizador, reabertura auditada |
+| Mata-mata e encerramento | Mata-mata gerado da classificação dos grupos (1º x 2º cruzado) ou direto, sem grupos (novo sorteio a cada fase até as quartas, BYE sorteado), ida e volta, prorrogação e pênaltis, avanço automático, encerramento com pódio proposto pelo sistema e confirmado pelo organizador, reabertura auditada |
 | Hall da Fama e rivalidades | Rankings históricos somando todas as versões (títulos com peso por estrelas), pódios, importação de títulos antigos por CSV, rivalidades com rótulos transparentes (freguesia a partir de 70% das vitórias, mínimo configurável de confrontos) |
 | Site público | Início com o último campeão e o painel, Campeonato atual (com árvore do mata-mata), Tabelas, Jogos, Jogadores (com perfil), Rivalidades, Hall da Fama, Regulamento e Transparência |
-| Punições e sorteio | Derrota dupla (0 x 3 e −3 pontos), anti-jogo (derrota por 1 x 0), exclusão de jogador, refazer sorteio só pelo admin antes do 1º resultado |
-| Artes e links | Pré-jogo, resultado, tabela, artilharia, rivalidade, campeão e sorteio em 1080×1080, 1080×1920 e 1200×630, só com dados confirmados; pré-visualização de link por página |
+| Punições e sorteio | Derrota dupla (0 x 3 e −3 pontos; no mata-mata, os dois saem e há repescagem dos 2 melhores perdedores), anti-jogo e 4ª queda de conexão (derrota por 1 x 0), exclusão de jogador, refazer sorteio só pelo admin antes do 1º resultado |
+| Artes e links | Visão geral do campeonato, próximos jogos e resultados da rodada, alerta de prazo, pré-jogo, resultado, tabela, artilharia, defesa menos vazada, rivalidade, campeão e sorteio em 1080×1080, 1080×1920 e 1200×630, só com dados confirmados; pré-visualização de link por página |
+| Compartilhar | Texto pronto e editável para cada arte (sem IA, gerado dos dados confirmados), botão Compartilhar (WhatsApp, Instagram e outros apps do aparelho), link do WhatsApp, copiar texto e baixar imagem |
 | Regulamento e operação | Regulamento versionado com as regras do motor preenchidas, exportação em PDF, marca da liga, auditoria de tudo, backup e restauração validada |
-| Segurança e usabilidade | Telas responsivas (celular a monitor grande), foto e escudo em todas as listas, arquivar em vez de excluir, limite de requisições na API, CSP restritiva no site |
+| Segurança e usabilidade | Telas responsivas (celular a monitor grande), foto e escudo em todas as listas, arquivar em vez de excluir (inclusive participantes, que somem das listas e continuam no histórico), limite de requisições na API, CSP restritiva no site, auditoria automática (CodeQL, revisão de dependências, OWASP ZAP, gitleaks), monitor de disponibilidade |
 | Ferramentas | Leitor de placar por foto (beta, OCR local, dentro do lançamento de resultado) |
 
 ## Começando
@@ -55,7 +56,7 @@ pnpm build
 pnpm test:e2e
 ```
 
-O CI roda tudo isso, além de auditoria de dependências e gitleaks. A branch `main` só aceita PR com CI verde.
+O CI roda tudo isso, além de auditoria de dependências e gitleaks, em toda PR e toda semana. O workflow **Security** soma CodeQL, revisão de dependências e OWASP ZAP. A branch `main` só aceita PR com CI verde.
 
 ## Documentação
 
@@ -64,6 +65,8 @@ O CI roda tudo isso, além de auditoria de dependências e gitleaks. A branch `m
 - [Modelo de domínio](docs/domain-model.md)
 - [Roadmap e decisões pendentes](docs/roadmap.md)
 - [Setup local](docs/setup-local.md)
+- [Publicação em produção (Neon, R2, Pages)](docs/deploy.md)
+- [Política de segurança](SECURITY.md)
 - [Roteiro de teste das duas visões](docs/roteiro-de-teste.md)
 
 ## Estrutura
@@ -74,11 +77,11 @@ apps/public         Site público (React + Vite, Cloudflare Pages)
 apps/e2e            Testes E2E (Playwright)
 packages/ui         Design system Griffy (componentes compartilhados)
 packages/contracts  Contratos dos JSONs públicos, mensagens, formatação, verificador do sorteio, vetores de teste
-tools/              Script de setup local e plugins Vite compartilhados
+tools/              Scripts (setup local, backup, restauração, migração de produção, servidor estático para varredura) e plugins Vite
 src/                Solução .NET (Domain com o motor puro, Application, Infrastructure, Api)
 tests/              Testes .NET (xUnit v3, Testcontainers)
 ```
 
 ## Segurança
 
-Nenhum segredo vai para o repositório: os segredos ficam em user-secrets e `.env` local, e os dados e logs locais em `.data/`, ambos no `.gitignore`. Regras completas no PRD §16 e em [docs/architecture.md](docs/architecture.md).
+Nenhum segredo vai para o repositório: os segredos ficam em user-secrets e `.env` local, e os dados e logs locais em `.data/`, ambos no `.gitignore`. Regras completas no PRD §16 e em [docs/architecture.md](docs/architecture.md). Para reportar uma vulnerabilidade, veja [SECURITY.md](SECURITY.md).

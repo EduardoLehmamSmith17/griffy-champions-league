@@ -143,8 +143,8 @@ public sealed class ArtService(IAppDbContext db, IObjectStorage storage, IArtRen
         var version = await db.GameVersions.AsNoTracking().Where(v => v.Id == season.GameVersionId).Select(v => v.Name).FirstOrDefaultAsync(ct);
         var matches = await db.Matches.AsNoTracking().Where(m => m.SeasonId == seasonId).ToListAsync(ct);
         var played = matches.Count(m => m.HasOfficialResult);
-        var rows = season.Divisions.OrderBy(d => d.Order).Select(d => new ArtRow(string.Empty, null, d.Name,
-            $"{d.Registrations.Count} jogadores · {FormatLabel(d.Config.Format)}", false)).ToList();
+        var rows = season.Divisions.OrderBy(d => d.Order).Select(d => new ArtRow(string.Empty, null, $"{d.Name} · {FormatLabel(d.Config.Format)}",
+            $"{d.Registrations.Count} jogadores", false)).ToList();
         return new ArtCard("Campeonato", season.Name, $"{season.Edition}{(version is null ? string.Empty : $" · {version}")} · {played} de {matches.Count} jogos disputados",
             null, null, null, rows, Footer(season));
     }

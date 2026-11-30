@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    # Weekly: re-run audits on unchanged code (new CVEs, new leaked-secret patterns).
+    - cron: '41 5 * * 1'
   workflow_dispatch:
 
 permissions:

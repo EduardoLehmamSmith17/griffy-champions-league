@@ -1,6 +1,6 @@
 # Roteiro de teste — Griffy Champions League
 
-Teste de ponta a ponta de tudo o que existe até o PROMPT 09, nas duas visões:
+Teste de ponta a ponta de tudo o que existe até o PROMPT 11, nas duas visões:
 **Admin** (http://localhost:5173, só no seu computador) e **Site público** (http://localhost:5174).
 
 Tempo estimado: 60 a 90 minutos. Use dados reais (sem marcar "demonstração"), senão nada aparece no site.
@@ -41,8 +41,12 @@ automaticamente" e "API local conectada".
 ## 3. Participantes (Admin → Participantes)
 
 1. Cadastre 6 ou mais jogadores PS5, com foto.
-2. Identidade (PSN) com e sem consentimento; status Inativo/Suspenso é o "excluir".
+2. Identidade (PSN) com e sem consentimento.
 3. **Site → Jogadores**: só a identidade com consentimento aparece; clique para abrir o perfil.
+4. **Arquivar** um jogador: ele some da lista, do site (Jogadores) e das novas inscrições, mas continua nos jogos,
+   tabelas, estatísticas e Hall da Fama já registrados. **Mostrar arquivados** → **Restaurar** traz de volta.
+5. Em notebook pequeno (janela com cerca de 1280 × 640): **Novo participante** abre com o primeiro campo visível e o
+   modal rola por inteiro.
 
 ## 4. Campeonato e regulamento
 
@@ -72,6 +76,7 @@ automaticamente" e "API local conectada".
 4. Aba **Punição**:
    - **Segurar o resultado**: escolha o infrator → perde por 1 x 0.
    - **Resultado combinado**: os dois perdem 0 x 3 e −3 pontos cada (aparece "(−3)" na tabela e em "Punições" no site).
+   - **4ª queda de conexão**: escolha quem caiu → perde por 1 x 0 (até a 3ª queda, o jogo volta da minutagem).
 5. **Excluir jogador**: todos os jogos restantes dele viram WO para os adversários.
 6. Aba **Tabela**: classificação com foto e escudo; pontos já com punições.
 
@@ -80,20 +85,30 @@ automaticamente" e "API local conectada".
 1. Termine os grupos → **Gerar mata-mata** (1º x 2º de outro grupo). Na aba **Tabela** aparece a árvore animada.
 2. Semifinal com agregado empatado: o sistema exige o **vencedor nos pênaltis** no jogo de volta. Final e 3º lugar
    aparecem sozinhos.
-3. **Encerrar campeonato**: o sistema propõe campeão, vice e 3º; confirme. **Reabrir** exige motivo público.
+3. Derrota dupla no mata-mata (aba **Punição → Resultado combinado** num jogo do mata-mata): os dois são eliminados.
+   Quando a fase termina, os 2 melhores perdedores dela jogam uma **repescagem** pela vaga (se só houver 1, ele avança).
+4. **Mata-mata sem grupos**: crie um campeonato com formato **Mata-mata** e 12 jogadores. Sorteio oficial → **Gerar
+   calendário**: a 1ª fase é sorteada (com BYE sorteado se sobrar vaga). Ao terminar a fase, em **Sorteio** aparece
+   **Sortear próxima fase**: novo sorteio verificável até as quartas; das quartas em diante, a chave segue até a final.
+5. **Encerrar campeonato**: o sistema propõe campeão, vice e 3º; confirme. **Reabrir** exige motivo público.
 
 ## 8. Painel, estatísticas, rivalidades, Hall da Fama e artes
 
 1. **Admin → Dashboard**: resumo, destaques com foto e escudo, últimos e próximos jogos, avisos (arquivar tira do site).
 2. **Admin → Estatísticas**, **Rivalidades** e **Hall da Fama** (importar histórico, critérios).
-3. **Admin → Artes**: escolha a arte (pré-jogo, resultado, classificação, artilharia, campeão, sorteio) e o formato
-   (feed, story, link). Pré-visualize e **Baixar PNG**. Resultado só aparece para partidas com resultado oficial;
-   campeão só depois de encerrar.
-4. **Site → Início**: banner do **último campeão** (foto, escudo, final e adversário), indicadores, classificação
+3. **Admin → Artes**: escolha a arte (visão geral, próximos jogos da rodada, resultados da rodada, alerta de prazo,
+   pré-jogo, resultado, classificação, artilharia, defesa menos vazada, campeão, sorteio) e o formato (feed, story,
+   link). Resultado só aparece para partidas com resultado oficial; campeão só depois de encerrar.
+4. **Compartilhar**: o texto ao lado da arte vem pronto e pode ser editado.
+   - **Compartilhar** abre a janela do sistema com a imagem e o texto (no celular: WhatsApp, Instagram e outros).
+   - **WhatsApp** abre o WhatsApp com o texto; anexe a imagem baixada.
+   - **Copiar texto** e **Baixar PNG** servem para o Instagram no computador.
+   - Com `Publishing:SiteUrl` configurado, o texto termina com o link do site.
+5. **Site → Início**: banner do **último campeão** (foto, escudo, final e adversário), indicadores, classificação
    resumida e jogos.
-5. **Site → Campeonato atual / Tabelas**: árvore do mata-mata e tabelas dos grupos (classificados destacados).
-6. **Site → Jogos, Rivalidades, Hall da Fama, perfil do jogador**: foto e escudo em todas as listas.
-7. Pré-visualização de link: depois de publicar, abra `http://localhost:5174/data/og/inicio.png` (ou `jogos.png`,
+6. **Site → Campeonato atual / Tabelas**: árvore do mata-mata e tabelas dos grupos (classificados destacados).
+7. **Site → Jogos, Rivalidades, Hall da Fama, perfil do jogador**: foto e escudo em todas as listas.
+8. Pré-visualização de link: depois de publicar, abra `http://localhost:5174/data/og/inicio.png` (ou `jogos.png`,
    `hall-da-fama.png`...). Em produção, colar o link do site no WhatsApp mostra esse cartão.
 
 ## 9. Auditoria e backup
@@ -118,3 +133,17 @@ automaticamente" e "API local conectada".
 2. Nomes, motivos, avisos e regulamento com `<script>` ou `<img onerror>` aparecem como texto (ou são removidos) no site.
 3. Nenhum ID de banco aparece nas telas.
 4. Rajadas de requisições na API recebem "Muitas solicitações em pouco tempo" (429).
+5. Abas (Versões & Clubes, Calendário, Estatísticas e demais): nenhuma barra de rolagem vertical na linha das abas.
+6. Varredura como no CI (opcional, com Docker): `pnpm --filter @griffy/public build`, depois
+   `node tools/serve-static.mjs` num terminal e, em outro, o OWASP ZAP:
+
+```powershell
+docker run --rm -v "${PWD}/.zap:/zap/wrk" -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://host.docker.internal:4180/ -c rules.tsv -j
+```
+
+   (Para o ZAP alcançar o servidor, rode-o com `$env:SERVE_HOST="0.0.0.0"` antes.) Esperado: `FAIL-NEW: 0` e `WARN-NEW: 0`.
+
+## 11. Publicação
+
+Siga [deploy.md](deploy.md) (Neon, R2, Pages, segredos e proteção na Cloudflare) e a checklist da seção 7 de lá.
+Depois, no celular, abra o site e cole o link num grupo de teste do WhatsApp para ver o cartão de prévia.

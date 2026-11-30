@@ -21,7 +21,9 @@
 | Ajustes de 30/11/2026 (2º pedido do organizador) | Concluídos: último campeão no início, foto e escudo em todas as listas, árvore animada do mata-mata, refazer sorteio só pelo admin, hash do sorteio fora das telas, punições (derrota dupla, anti-jogo, exclusão), regra dos 4 minutos no regulamento |
 | PROMPT 08 — Gerador de artes e pré-visualização de links | Concluída em 30/11/2026 |
 | PROMPT 09 — Regulamento, configurações, auditoria e backup | Concluída em 30/11/2026 (backup automático na nuvem preparado e desligado até existirem Neon e R2) |
-| PROMPT 10 — Automações e IA opcional | Próxima |
+| PROMPT 10 — Automações e IA opcional | Concluída em 30/11/2026: kit de compartilhamento com texto determinístico; IA não adotada (ver I01) |
+| PROMPT 11 — Endurecimento da publicação e operação | Concluída em 30/11/2026: auditoria automática, cache, monitoramento e guia de publicação. Contas Neon e Cloudflare a configurar pelo organizador (docs/deploy.md) |
+| Ajustes de 30/11/2026 (3º pedido do organizador) | Concluídos: modal cortado em notebook pequeno, rolagem vertical nas abas, arquivar participante, regra de queda de conexão (DP-26), derrota dupla no mata-mata (DP-27), mata-mata sem grupos (DP-23) |
 
 ## Decisões pendentes
 
@@ -227,3 +229,5 @@ Entregue em 28/11/2026: R01, R02 (cards por rodada; filtros ficam para depois), 
 - [G03] Backup agendado, exportação e restauração testada (09) — DP-T06
 - [I01] Automações determinísticas e IA opcional (10) — D02
 - [O01] Endurecimento, cache, monitoramento, revalidação de limites (11) — tudo acima, DP-T03
+- Entregue em 30/11/2026 (PROMPT 10): I01. Artes novas (visão geral, próximos jogos e resultados da rodada, defesa menos vazada, alerta de prazo nos próximos 3 dias). Cada arte tem texto pronto gerado dos mesmos dados confirmados, editável antes de enviar, com o link do site e a hashtag da liga. Envio pelo botão Compartilhar do aparelho (WhatsApp, Instagram), link do WhatsApp, copiar texto e baixar PNG. Sem postagem automática: a API do Instagram exige conta comercial, app aprovado pela Meta e hospedagem da imagem; o WhatsApp não tem API gratuita para grupos. IA não adotada: não há opção gratuita, estável e sem enviar dados a terceiros; o texto determinístico é a base e o organizador revisa tudo.
+- Entregue em 30/11/2026 (PROMPT 11): O01. Workflow Security (CodeQL, dependency review, OWASP ZAP baseline com os headers de produção), CI semanal, monitor de disponibilidade de hora em hora, SECURITY.md e security.txt, cache de 60 s na borda para os JSON, aviso de consulta do EF eliminado (split query), guia docs/deploy.md com papéis do Neon, buckets e chaves do R2, Pages, segredos do GitHub, proteção na Cloudflare, rollback e limites gratuitos, e script de migração de produção. DP-T03 continua aberta: WAF, rate limiting e cache rules exigem domínio próprio.

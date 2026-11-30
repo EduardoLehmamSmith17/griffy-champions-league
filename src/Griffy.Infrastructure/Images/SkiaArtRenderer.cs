@@ -172,7 +172,7 @@ public sealed class SkiaArtRenderer : IArtRenderer
             canvas.DrawRoundRect(left, y + 4, width, rowHeight - 8, 18, 18, row.Highlight ? highlight : panel);
             var baseline = y + (rowHeight / 2) + (font * 0.36f);
             Text(canvas, row.Label, left + 24, baseline, font, Bold.Value, row.Highlight ? Gold : Muted, 90 * scale);
-            var x = left + (110 * scale);
+            var x = string.IsNullOrEmpty(row.Label) ? left + 24 : left + (110 * scale);
             if (row.Person is { } person)
             {
                 var r = (rowHeight - 24) / 2;
@@ -180,8 +180,12 @@ public sealed class SkiaArtRenderer : IArtRenderer
                 x += (2 * r) + 24;
             }
 
-            Text(canvas, row.Text, x, baseline, font, Bold.Value, Ivory, width - (x - left) - (200 * scale));
-            RightText(canvas, row.Value, left + width - 24, baseline, font, Black.Value, row.Highlight ? Gold : Ivory);
+            // The value (right) keeps its full width up to 55% of the row; the text (left) takes the rest, never overlapping.
+            using var valueFont = new SKFont(Black.Value, font);
+            var value = Fit(row.Value, valueFont, width * 0.55f);
+            var valueWidth = string.IsNullOrEmpty(value) ? 0 : valueFont.MeasureText(value) + (32 * scale);
+            Text(canvas, row.Text, x, baseline, font, Bold.Value, Ivory, left + width - 24 - valueWidth - x);
+            RightText(canvas, value, left + width - 24, baseline, font, Black.Value, row.Highlight ? Gold : Ivory);
         }
     }
 

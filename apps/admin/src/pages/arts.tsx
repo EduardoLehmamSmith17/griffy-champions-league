@@ -30,7 +30,8 @@ const formats: { id: ArtFormat; label: string }[] = [
 
 function query(request: ArtRequest, endpoint = '/api/arts') {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(request)) if (value !== null && value !== '') params.set(key, String(value));
+  for (const [key, value] of Object.entries(request))
+    if (value !== null && value !== '') params.set(key, String(value));
   return `${endpoint}?${params.toString()}`;
 }
 

@@ -1,0 +1,33 @@
+name: Uptime
+
+# Simple monitoring (PROMPT 11): every hour, check that the public site answers with its security headers and that
+# the published data is reachable and valid. A failed run sends the usual GitHub failure e-mail to the owner.
+# Disabled until the site exists: set repository variables PUBLIC_SITE_URL and PUBLIC_DATA_ORIGIN (see docs/deploy.md).
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: ${{ vars.PUBLIC_SITE_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: ${{ vars.PUBLIC_SITE_URL }}
+      DATA: ${{ vars.PUBLIC_DATA_ORIGIN }}
+    steps:
+      - name: Site answers with the production CSP
+        run: |
+          headers=$(curl -sS -D - -o /dev/null --max-time 20 --retry 2 "$SITE/")
+          echo "$headers" | head -1 | grep -q " 200" || { echo "::error::Site fora do ar"; echo "$headers"; exit 1; }
+          echo "$headers" | grep -qi "^content-security-policy: default-src 'none'" || { echo "::error::CSP ausente"; exit 1; }
+      - name: Published data is reachable and valid
+        if: ${{ env.DATA != '' }}
+        run: |
+          body=$(curl -sS --fail --max-time 20 --retry 2 "$DATA/manifest.json")
+          echo "$body" | jq -e '.schemaVersion == 1 and (.files | type == "object")' > /dev/null || { echo "::error::manifest.json inválido"; exit 1; }
+          echo "Publicado em: $(echo "$body" | jq -r '.generatedAt')"

@@ -41,7 +41,8 @@ public static class ArtCaption
                 var line = new StringBuilder();
                 if (!string.IsNullOrWhiteSpace(row.Label))
                 {
-                    line.Append(row.Label).Append(' ');
+                    // In round arts the label is the group letter.
+                    line.Append(kind is ArtKind.RoundFixtures or ArtKind.RoundResults ? $"Grupo {row.Label} · " : $"{row.Label} ");
                 }
 
                 line.Append(row.Text);
