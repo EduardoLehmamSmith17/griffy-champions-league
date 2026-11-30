@@ -6,6 +6,7 @@ import {
   parseManifest,
   parseMatches,
   parseParticipants,
+  parseRegulations,
   parseRivalries,
   parseSeasons,
   parseStandings,
@@ -16,6 +17,7 @@ import {
   type PublicManifest,
   type PublicMatches,
   type PublicParticipants,
+  type PublicRegulations,
   type PublicRivalries,
   type PublicSeasons,
   type PublicStandings,
@@ -207,3 +209,10 @@ export function useShownSeason() {
   const { manifest, seasons, current } = useCurrentSeason();
   return { manifest, seasons, season: current ?? seasons.data?.seasons[0] ?? null };
 }
+
+export const useRegulations = () =>
+  usePublishedFile<PublicRegulations>('regulations', parseRegulations, (generatedAt) => ({
+    schemaVersion: 1,
+    generatedAt,
+    regulations: [],
+  }));

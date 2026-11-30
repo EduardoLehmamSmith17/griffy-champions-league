@@ -18,3 +18,4 @@ export { PlayerChip } from './Person';
 export { unknownPerson, type Person, type PersonOf } from './person-utils';
 export { BracketTree } from './Bracket';
 export { StandingsTable, type StandingRowView } from './Standings';
+export { SafeMarkdown } from './Markdown';

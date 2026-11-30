@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generatedAt": "2026-11-28T12:00:00+00:00",
-  "league": { "name": "Griffy Champions League" },
+  "league": { "name": "Griffy Champions League", "tagline": null },
   "currentSeason": null,
   "files": {}
 }

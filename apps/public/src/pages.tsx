@@ -23,9 +23,11 @@ export function HomePage({ page }: { page: PublicPage }) {
             Hub de competições EA SPORTS FC
           </p>
           <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Griffy Champions League
+            {manifest.data?.league.name ?? 'Griffy Champions League'}
           </h1>
-          <p className="mt-2 max-w-xl text-sm text-charcoal-300">{page.description}</p>
+          <p className="mt-2 max-w-xl text-sm text-charcoal-300" data-testid="league-tagline">
+            {manifest.data?.league.tagline ?? page.description}
+          </p>
         </div>
       </section>
       {manifest.isPending ? (

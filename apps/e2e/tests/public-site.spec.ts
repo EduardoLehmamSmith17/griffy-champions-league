@@ -12,7 +12,7 @@ function builtCsp(): string {
 const manifest = (leagueName: string) => ({
   schemaVersion: 1,
   generatedAt: '2026-11-28T12:00:00.1234567+00:00',
-  league: { name: leagueName },
+  league: { name: leagueName, tagline: null },
   currentSeason: null,
   files: {},
 });
@@ -420,4 +420,53 @@ test('tables show the knockout tree with the aggregate and the winner', async ({
   const tie = page.getByTestId('bracket-tie');
   await expect(tie).toHaveCount(1);
   await expect(tie).toContainText('pênaltis');
+});
+
+async function serveRegulation(page: Page, markdown?: string) {
+  const regulations = structuredClone(fixture('regulations.example.json')) as {
+    regulations: { markdown: string }[];
+  };
+  const first = regulations.regulations[0];
+  if (markdown && first) first.markdown = markdown;
+  await serveManifest(page, {
+    ...manifest('Griffy Champions League'),
+    league: { name: 'Griffy Champions League', tagline: 'Todo domingo tem final' },
+    currentSeason: seasonsFixture.seasons[0]?.id ?? null,
+    files: {
+      regulations: { path: 'regulations.json', sha256: 'c'.repeat(64) },
+      seasons: { path: 'seasons.json', sha256: 'd'.repeat(64) },
+    },
+  });
+  await page.route('**/data/regulations.json', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(regulations) }),
+  );
+  await page.route('**/data/seasons.json', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(seasonsFixture) }),
+  );
+}
+
+test('regulation is rendered with its public version history', async ({ page }) => {
+  await serveRegulation(page);
+  await page.goto('/regulamento');
+  await expect(page.getByTestId('regulation').getByRole('heading', { name: 'Jogo limpo' })).toBeVisible();
+  await expect(page.getByTestId('regulation')).toContainText('4 minutos');
+  await expect(page.getByTestId('regulation-history')).toContainText('Correção de digitação.');
+});
+
+test('regulation markdown is sanitized: scripts and handlers never run (D10)', async ({ page }) => {
+  await serveRegulation(
+    page,
+    '# Regras\n\n<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>\n\n[link](javascript:alert(1))',
+  );
+  await page.goto('/regulamento');
+  await expect(page.getByTestId('regulation').getByRole('heading', { name: 'Regras' })).toBeVisible();
+  await expect(page.getByTestId('regulation').locator('img, script')).toHaveCount(0);
+  await expect(page.getByTestId('regulation').locator('a[href^="javascript"]')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+});
+
+test('home shows the league tagline from the brand settings', async ({ page }) => {
+  await serveRegulation(page);
+  await page.goto('/');
+  await expect(page.getByTestId('league-tagline')).toHaveText('Todo domingo tem final');
 });

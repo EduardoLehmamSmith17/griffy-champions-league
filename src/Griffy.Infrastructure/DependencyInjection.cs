@@ -11,6 +11,7 @@ using Griffy.Application.Honours;
 using Griffy.Application.Matches;
 using Griffy.Application.Participants;
 using Griffy.Application.Publishing;
+using Griffy.Application.Regulations;
 using Griffy.Application.Statistics;
 using Griffy.Infrastructure.Images;
 using Griffy.Infrastructure.Persistence;
@@ -26,8 +27,10 @@ public static class DependencyInjection
     public static IServiceCollection AddGriffyInfrastructure(this IServiceCollection services, IConfiguration configuration, string contentRoot)
     {
         var connectionString = configuration.GetConnectionString(PersistenceSetup.ConnectionStringName);
-        services.AddDbContext<GriffyDbContext>(options =>
+        services.AddSingleton<AuditInterceptor>();
+        services.AddDbContext<GriffyDbContext>((sp, options) =>
         {
+            options.AddInterceptors(sp.GetRequiredService<AuditInterceptor>());
             if (!string.IsNullOrWhiteSpace(connectionString))
             {
                 options.UseNpgsql(connectionString, PersistenceSetup.ConfigureNpgsql);
@@ -55,6 +58,7 @@ public static class DependencyInjection
         services.AddScoped<ClosingService>();
         services.AddScoped<HonoursService>();
         services.AddScoped<ArtService>();
+        services.AddScoped<RegulationService>();
         return services;
     }
 

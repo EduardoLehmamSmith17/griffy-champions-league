@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130140850_Punishments";
+    public override string LastMigrationId => "20261130144236_RegulationAuditBrand";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -105,6 +105,48 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("assets", "griffy");
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Audit.AuditEntry", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(id);
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Entity")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)");
+
+                b.Property<string>("EntityKey")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)");
+
+                b.Property<string>("Fields")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<string>("Reference")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("At");
+
+                b.ToTable("audit_log", "griffy");
             });
 
         modelBuilder.Entity("Griffy.Domain.Catalog.Club", b =>
@@ -480,11 +522,20 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
 
+                b.Property<string>("LeagueName")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)");
+
                 b.Property<int>("RankingMinimumMatches")
                     .HasColumnType("integer");
 
                 b.Property<int>("RivalryMinimumMatches")
                     .HasColumnType("integer");
+
+                b.Property<string>("Tagline")
+                    .HasMaxLength(140)
+                    .HasColumnType("character varying(140)");
 
                 b.HasKey("Id");
 
@@ -494,6 +545,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     new
                     {
                         Id = new Guid("0193a000-0000-7000-8000-00000000f001"),
+                        LeagueName = "Griffy Champions League",
                         RankingMinimumMatches = 10,
                         RivalryMinimumMatches = 10
                     });
@@ -723,6 +775,41 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("PhotoAssetId");
 
                 b.ToTable("participants", "griffy");
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Regulations.RegulationVersion", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("FrozenAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Markdown")
+                    .IsRequired()
+                    .HasMaxLength(50000)
+                    .HasColumnType("character varying(50000)");
+
+                b.Property<int>("Number")
+                    .HasColumnType("integer");
+
+                b.Property<string>("PublicReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<Guid>("SeasonId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SeasonId", "Number")
+                    .IsUnique();
+
+                b.ToTable("regulation_versions", "griffy");
             });
 
         modelBuilder.Entity("Griffy.Domain.Catalog.Club", b =>

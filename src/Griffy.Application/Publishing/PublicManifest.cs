@@ -15,6 +15,7 @@ public sealed record PublicManifest(
     public const string Key = "manifest.json";
 }
 
-public sealed record PublicLeague(string Name);
+/// <summary>Brand from the organizer settings (PROMPT 09). Tagline is optional.</summary>
+public sealed record PublicLeague(string Name, string? Tagline);
 
 public sealed record PublicFileRef(string Path, string Sha256);

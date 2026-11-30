@@ -136,6 +136,24 @@ public sealed class LeagueSettings
     /// <summary>Minimum official matches to enter the "Melhor aproveitamento" ranking (PRD §11, configurable).</summary>
     public int RankingMinimumMatches { get; private set; } = 10;
 
+    /// <summary>Brand (PROMPT 09): league name shown on the site, arts and link previews.</summary>
+    public string LeagueName { get; private set; } = DefaultLeagueName;
+
+    /// <summary>Short line under the league name on the public home.</summary>
+    public string? Tagline { get; private set; }
+
+    public const string DefaultLeagueName = "Griffy Champions League";
+
+    public void UpdateBrand(string leagueName, string? tagline)
+    {
+        var v = new Validator();
+        var name = v.Text(leagueName, "leagueName", "Nome da liga", 3, 80);
+        var line = v.OptionalText(tagline, "tagline", "Frase de apresentação", 140);
+        v.ThrowIfInvalid();
+        LeagueName = name;
+        Tagline = line;
+    }
+
     public static LeagueSettings Default() => new();
 
     public void Update(int rivalryMinimumMatches, int rankingMinimumMatches)

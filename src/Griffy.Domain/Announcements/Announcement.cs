@@ -42,7 +42,7 @@ public sealed class Announcement
     {
         var v = new Validator();
         var t = v.Text(title, "title", "Título", 3, 80);
-        var b = v.Text(body, "body", "Texto", 1, 500);
+        var b = v.MultilineText(body, "body", "Texto", 1, 500);
         v.ThrowIfInvalid();
         Title = t;
         Body = b;

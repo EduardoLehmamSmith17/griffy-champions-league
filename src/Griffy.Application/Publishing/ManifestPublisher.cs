@@ -17,9 +17,13 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
         var now = timeProvider.GetUtcNow();
         var files = new Dictionary<string, PublicFileRef>();
         Guid? currentSeason = null;
+        var league = new PublicLeague(LeagueName, null);
 
         if (db is not null)
         {
+            var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
+            league = new PublicLeague(settings?.LeagueName ?? LeagueName, settings?.Tagline);
+
             var participants = await BuildParticipantsAsync(db, now, cancellationToken);
             files["participants"] = await PutJsonAsync(PublicParticipants.Key, participants, cancellationToken);
 
@@ -46,11 +50,14 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
             var rivalries = await PublicHonoursBuilder.BuildRivalriesAsync(db, now, cancellationToken);
             files["rivalries"] = await PutJsonAsync(PublicRivalries.Key, rivalries, cancellationToken);
 
+            var regulations = await PublicRegulationsBuilder.BuildAsync(db, now, cancellationToken);
+            files["regulations"] = await PutJsonAsync(PublicRegulations.Key, regulations, cancellationToken);
+
             // Link previews of the public pages (fixed keys, never cached for long).
             if (renderer is not null)
             {
                 var names = participants.Participants.ToDictionary(p => p.Id, p => p.DisplayName);
-                foreach (var (key, card) in OpenGraphImages.Cards(LeagueName, dashboard, seasons, names))
+                foreach (var (key, card) in OpenGraphImages.Cards(league.Name, dashboard, seasons, names))
                 {
                     await storage.PutAsync(key, renderer.Render(card, Griffy.Application.Arts.ArtFormat.OpenGraph), "image/png", "no-cache", cancellationToken);
                 }
@@ -60,7 +67,7 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
         var manifest = new PublicManifest(
             PublicManifest.CurrentSchemaVersion,
             now,
-            new PublicLeague(LeagueName),
+            league,
             CurrentSeason: currentSeason?.ToString(),
             Files: files);
 

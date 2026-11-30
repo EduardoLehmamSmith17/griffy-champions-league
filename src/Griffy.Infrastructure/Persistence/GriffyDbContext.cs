@@ -1,12 +1,14 @@
 using Griffy.Application.Common;
 using Griffy.Domain.Announcements;
 using Griffy.Domain.Assets;
+using Griffy.Domain.Audit;
 using Griffy.Domain.Catalog;
 using Griffy.Domain.Competition;
 using Griffy.Domain.Draw;
 using Griffy.Domain.Honours;
 using Griffy.Domain.Matches;
 using Griffy.Domain.Participants;
+using Griffy.Domain.Regulations;
 using Microsoft.EntityFrameworkCore;
 
 namespace Griffy.Infrastructure.Persistence;
@@ -44,6 +46,10 @@ public sealed class GriffyDbContext(DbContextOptions<GriffyDbContext> options) :
     public DbSet<TitleRecord> TitleRecords => Set<TitleRecord>();
 
     public DbSet<LeagueSettings> LeagueSettings => Set<LeagueSettings>();
+
+    public DbSet<RegulationVersion> RegulationVersions => Set<RegulationVersion>();
+
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

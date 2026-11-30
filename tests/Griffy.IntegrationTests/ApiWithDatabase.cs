@@ -34,6 +34,9 @@ public sealed class ApiWithDatabase : IAsyncLifetime
         });
     }
 
+    /// <summary>The real Postgres container (backup and restore tests run pg_dump/pg_restore inside it).</summary>
+    public PostgreSqlContainer Postgres => _postgres;
+
     public HttpClient Client()
     {
         var client = _factory!.CreateClient();

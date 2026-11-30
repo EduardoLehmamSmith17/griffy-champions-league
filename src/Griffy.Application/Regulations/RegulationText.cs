@@ -1,0 +1,129 @@
+using System.Globalization;
+using System.Text;
+using Griffy.Domain.Competition;
+using Griffy.Domain.Competition.Engine;
+using Griffy.Domain.Regulations;
+
+namespace Griffy.Application.Regulations;
+
+/// <summary>
+/// Regulation text (PRD §14, D5): the engine parameters are written from the season configuration, so the text
+/// and the system never diverge; conduct rules decided by the organizer come in the default template.
+/// </summary>
+public static class RegulationText
+{
+    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+
+    private static readonly Dictionary<TieBreaker, string> TieBreakers = new()
+    {
+        [TieBreaker.Points] = "pontos",
+        [TieBreaker.GoalDifference] = "saldo de gols",
+        [TieBreaker.GoalsFor] = "gols marcados",
+        [TieBreaker.HeadToHead] = "confronto direto (mini-tabela entre os empatados)",
+        [TieBreaker.Wins] = "número de vitórias",
+        [TieBreaker.PlayoffMatch] = "partida de desempate",
+    };
+
+    private static string Format(CompetitionFormat f) => f switch
+    {
+        CompetitionFormat.League => "pontos corridos",
+        CompetitionFormat.Groups => "fase de grupos",
+        CompetitionFormat.Knockout => "mata-mata",
+        _ => "fase de grupos seguida de mata-mata",
+    };
+
+    private static string Policy(PlatformPolicy p) => p switch
+    {
+        PlatformPolicy.SamePlatform => "somente entre a mesma plataforma (PS5 x PS5, Xbox x Xbox, PC x PC)",
+        PlatformPolicy.CompatiblePlatforms => "entre plataformas compatíveis com crossplay",
+        _ => "livre",
+    };
+
+    private static string Clubs(ClubAllocationMode m) => m switch
+    {
+        ClubAllocationMode.DrawFromStarPool => "sorteio verificável a partir dos clubes de 5 estrelas, descendo de meia em meia estrela até cobrir todos",
+        ClubAllocationMode.Manual => "definidos pela organização (sempre identificados no site)",
+        _ => "regra automática por estrelas",
+    };
+
+    /// <summary>Markdown block with every engine parameter of the season.</summary>
+    public static string EngineBlock(Season season, string gameVersion)
+    {
+        var r = season.Rules;
+        var b = new StringBuilder();
+        b.AppendLine(CultureInfo.InvariantCulture, $"- Versão do jogo: **{gameVersion}**. Categoria: **{Category(season.Category)}**.");
+        b.AppendLine(CultureInfo.InvariantCulture, $"- Pontuação: vitória **{r.PointsWin}**, empate **{r.PointsDraw}**, derrota **{r.PointsLoss}**.");
+        b.AppendLine(CultureInfo.InvariantCulture, $"- Desempate, nesta ordem: {string.Join(", ", r.TieBreakers.Select(t => TieBreakers[t]))}.");
+        b.AppendLine(CultureInfo.InvariantCulture, $"- WO: **{r.WalkoverWinnerGoals} x {r.WalkoverLoserGoals}** para quem compareceu; conta na tabela, nas estatísticas e na carreira.");
+        b.AppendLine("- Gols da prorrogação contam; pênaltis decidem o confronto e nunca contam como gol (nas estatísticas, decisão por pênaltis é empate).");
+        foreach (var d in season.Divisions.OrderBy(d => d.Order))
+        {
+            var c = d.Config;
+            b.AppendLine();
+            b.AppendLine(CultureInfo.InvariantCulture, $"**{d.Name}** — {Format(c.Format)}, peso do título {new string('★', d.TitleWeight)}:");
+            b.AppendLine(CultureInfo.InvariantCulture, $"- Jogos {(c.HomeAndAway ? "em ida e volta" : "em turno único")}; 1ª fase {Policy(c.FirstStagePolicy)}.");
+            if (c.HasGroups)
+            {
+                b.AppendLine(CultureInfo.InvariantCulture, $"- Grupos de cerca de {c.TargetGroupSize} jogadores{(c.Format == CompetitionFormat.GroupsThenKnockout ? $", {c.QualifiersPerGroup} classificados por grupo" : string.Empty)}.");
+            }
+
+            if (c.HasKnockout)
+            {
+                b.AppendLine(CultureInfo.InvariantCulture, $"- Mata-mata {(c.Knockout.TwoLeggedRounds ? "em ida e volta (o mais bem colocado decide em casa)" : "em jogo único")}{(c.Knockout.SingleLegFinal ? ", final em jogo único" : string.Empty)}{(c.Knockout.ThirdPlaceMatch ? ", com disputa de 3º lugar" : string.Empty)}; cruzamento 1º x 2º de outro grupo; BYE para as melhores campanhas; fases seguintes {Policy(c.KnockoutPolicy)}.");
+            }
+
+            b.AppendLine(CultureInfo.InvariantCulture, $"- Clubes: {Clubs(c.ClubAllocation)}{(c.MinimumStarsTenths > 0 ? $", mínimo de {(c.MinimumStarsTenths / 10m).ToString("0.#", PtBr)} estrelas" : string.Empty)}{(c.UniqueClubPerDivision ? "; um clube não se repete na divisão" : string.Empty)}. Cada jogador fica com o clube durante toda a competição.");
+            if (c.RoundDeadlineDays is { } days)
+            {
+                b.AppendLine(CultureInfo.InvariantCulture, $"- Prazo de {days} dias por rodada.");
+            }
+        }
+
+        return b.ToString().TrimEnd();
+    }
+
+    private static string Category(CompetitionCategory c) => c switch
+    {
+        CompetitionCategory.Cup => "copa",
+        CompetitionCategory.Friendly => "amistoso (não dá título)",
+        _ => "principal",
+    };
+
+    /// <summary>Replaces the engine placeholder with the current parameters.</summary>
+    public static string Render(string markdown, Season season, string gameVersion) =>
+        markdown.Replace(RegulationVersion.EnginePlaceholder, EngineBlock(season, gameVersion), StringComparison.Ordinal);
+
+    /// <summary>Default template (PRD §14 + rules decided on 30/11/2026), editable by the organizer.</summary>
+    public static string DefaultTemplate(Season season) => $"""
+        # Regulamento — {season.Name} · {season.Edition}
+
+        ## 1. Formato e regras do sistema
+
+        {RegulationVersion.EnginePlaceholder}
+
+        ## 2. Partidas
+
+        - Todas as partidas são em ida e volta, conforme o calendário. Cada tempo deve ser configurado com **4 minutos** (8 minutos de jogo).
+        - O mandante cria a partida e envia a foto do placar final no grupo, marcando o visitante.
+        - A gravação da partida é obrigatória (pode ser pedida em contestação). Transmissão ao vivo é opcional.
+        - Queda de conexão: *regra a definir pela organização antes do início.*
+
+        ## 3. Jogo limpo
+
+        O objetivo é um campeonato transparente e competitivo. Toda punição é publicada no site com o motivo.
+
+        - **Combinar resultado é proibido.** Resultado combinado comprovado: **derrota dupla por 0 x 3** para os dois jogadores e **perda de 3 pontos** na tabela para cada um. Se forem pegos de novo, os jogadores podem ser **excluídos do campeonato**, e os jogos restantes deles viram WO para os adversários.
+        - **Segurar o resultado** (anti-jogo, ficar com a bola só para o tempo passar) é punido: com as provas levantadas, o infrator **perde a partida por 1 x 0**.
+        - Conduta e respeito entre os jogadores: *regra a definir pela organização antes do início.*
+
+        ## 4. Sorteio e transparência
+
+        - Grupos, confrontos e clubes são sorteados ao vivo pelo sistema, com prova de verificação publicada antes e depois.
+        - Depois de confirmado, o sorteio só pode ser refeito pela organização, antes de qualquer resultado e com motivo público.
+        - Correções de resultado, WO, punições e anulações ficam no histórico público.
+
+        ## 5. Disposições finais
+
+        - Casos não previstos são decididos pela organização, sempre com registro público do motivo.
+        """;
+}

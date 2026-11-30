@@ -7,6 +7,7 @@ import { HomePage, PlayersPage, SectionPage } from './pages';
 // Pages other than the home are loaded on demand (code splitting keeps every chunk small).
 const HallOfFamePage = lazy(() => import('./honours-page').then((m) => ({ default: m.HallOfFamePage })));
 const RivalriesPage = lazy(() => import('./honours-page').then((m) => ({ default: m.RivalriesPage })));
+const RegulationPage = lazy(() => import('./regulation-page').then((m) => ({ default: m.RegulationPage })));
 const PlayerPage = lazy(() => import('./player-page').then((m) => ({ default: m.PlayerPage })));
 const GamesPage = lazy(() => import('./results-page').then((m) => ({ default: m.GamesPage })));
 const TablesPage = lazy(() => import('./results-page').then((m) => ({ default: m.TablesPage })));
@@ -62,6 +63,7 @@ function pageComponent(page: PublicPage) {
   if (page.to === '/tabelas') return () => <TablesPage page={page} />;
   if (page.to === '/hall-da-fama') return () => <HallOfFamePage page={page} />;
   if (page.to === '/rivalidades') return () => <RivalriesPage page={page} />;
+  if (page.to === '/regulamento') return () => <RegulationPage page={page} />;
   if (page.to === '/jogadores') return () => <PlayersPage page={page} />;
   if (page.to === '/transparencia') return () => <TransparencyPage page={page} />;
   return () => <SectionPage page={page} />;

@@ -115,10 +115,10 @@ export const adminPages = [
   },
   {
     to: '/transparencia',
-    label: 'Transparência',
+    label: 'Auditoria',
     icon: ShieldCheck,
-    description: 'Provas de sorteio e histórico público de correções.',
-    emptyTitle: 'Nada publicado ainda',
+    description: 'Tudo o que foi criado, alterado ou removido, com data e campos (sem valores).',
+    emptyTitle: 'Nada registrado ainda',
     step: 'PROMPT 04/09',
   },
   {
@@ -133,7 +133,7 @@ export const adminPages = [
     to: '/backups',
     label: 'Backups',
     icon: DatabaseBackup,
-    description: 'Backups automáticos, exportação e restauração.',
+    description: 'Backup do banco, validação e restauração com confirmação.',
     emptyTitle: 'Nenhum backup registrado',
     step: 'PROMPT 09',
   },

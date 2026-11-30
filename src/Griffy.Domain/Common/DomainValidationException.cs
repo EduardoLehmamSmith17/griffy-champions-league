@@ -52,6 +52,26 @@ public sealed class Validator
         return text;
     }
 
+    /// <summary>Like <see cref="Text"/>, but line breaks and tabs are allowed (regulation, notices). Other control characters are not.</summary>
+    public string MultilineText(string? value, string field, string label, int min, int max)
+    {
+        var text = (value ?? string.Empty).Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+        if (text.Length < min)
+        {
+            Add(field, min <= 1 ? $"{label} é obrigatório." : $"{label} precisa ter pelo menos {min} caracteres.");
+        }
+        else if (text.Length > max)
+        {
+            Add(field, $"{label} pode ter no máximo {max} caracteres.");
+        }
+        else if (text.Any(c => char.IsControl(c) && c is not ('\n' or '\t')))
+        {
+            Add(field, $"{label} contém caracteres inválidos.");
+        }
+
+        return text;
+    }
+
     public string? OptionalText(string? value, string field, string label, int max)
     {
         var text = value?.Trim();
