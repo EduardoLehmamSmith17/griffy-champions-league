@@ -55,7 +55,7 @@ public sealed class HonoursService(IAppDbContext db, TimeProvider clock)
 
     private async Task<LeagueSettings> LoadSettingsAsync(CancellationToken ct)
     {
-        var settings = await db.LeagueSettings.FirstOrDefaultAsync(ct);
+        var settings = await db.LeagueSettings.FirstOrDefaultAsync(s => s.Id == LeagueSettings.SingletonId, ct);
         if (settings is null)
         {
             settings = LeagueSettings.Default();

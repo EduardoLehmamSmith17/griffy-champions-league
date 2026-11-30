@@ -21,7 +21,7 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
 
         if (db is not null)
         {
-            var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
+            var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == Domain.Honours.LeagueSettings.SingletonId, cancellationToken);
             league = new PublicLeague(settings?.LeagueName ?? LeagueName, settings?.Tagline);
 
             var participants = await BuildParticipantsAsync(db, now, cancellationToken);

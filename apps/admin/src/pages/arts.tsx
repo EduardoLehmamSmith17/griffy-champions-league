@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Download } from 'lucide-react';
-import { Button, Card, EmptyState, Field, PageHeader, Select } from '@griffy/ui';
+import { Card, EmptyState, Field, PageHeader, Select } from '@griffy/ui';
 import { apiFetch, apiObjectUrl } from '../api';
 import { ErrorMessage, Loading } from '../components';
 import type { AdminPage } from '../navigation';
 import { useSeasons } from '../queries';
+import { SharePanel } from './share-panel';
 
 type ArtFormat = 'Square' | 'Story' | 'OpenGraph';
 
@@ -19,6 +19,7 @@ interface ArtRequest {
   playerA: string | null;
   playerB: string | null;
   drawId: string | null;
+  round: number | null;
 }
 
 const formats: { id: ArtFormat; label: string }[] = [
@@ -27,15 +28,15 @@ const formats: { id: ArtFormat; label: string }[] = [
   { id: 'OpenGraph', label: 'Link (1200 × 630)' },
 ];
 
-function query(request: ArtRequest) {
+function query(request: ArtRequest, endpoint = '/api/arts') {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(request)) if (value) params.set(key, String(value));
-  return `/api/arts?${params.toString()}`;
+  for (const [key, value] of Object.entries(request)) if (value !== null && value !== '') params.set(key, String(value));
+  return `${endpoint}?${params.toString()}`;
 }
 
 /**
  * Arts (PROMPT 08): ready-to-post images built only from confirmed data (results, tables, titles, draws).
- * Preview here, then download the PNG.
+ * Preview here, then share it with an editable caption (PROMPT 10) or download the PNG.
  */
 export function ArtsPage({ page }: { page: AdminPage }) {
   const seasons = useSeasons();
@@ -82,6 +83,8 @@ function ArtPicker({ seasonId }: { seasonId: string }) {
   const [format, setFormat] = useState<ArtFormat>('Square');
   const target = targets.data?.targets[index];
   const path = target ? query({ ...target.request, format }) : null;
+  const sharePath = target ? query({ ...target.request, format }, '/api/arts/share') : null;
+  const fileName = `griffy-${(target?.request.kind ?? 'arte').toLowerCase()}-${format.toLowerCase()}.png`;
   const image = useQuery({
     queryKey: ['art', path],
     enabled: !!path,
@@ -101,7 +104,7 @@ function ArtPicker({ seasonId }: { seasonId: string }) {
     return <p className="text-sm text-charcoal-400">Ainda não há dados confirmados para gerar artes.</p>;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
+    <div className="grid gap-6 lg:grid-cols-[24rem_1fr]">
       <Card className="flex h-fit flex-col gap-4">
         <Field label="Arte" htmlFor="art-target">
           <Select id="art-target" value={index} onChange={(e) => setIndex(Number(e.target.value))}>
@@ -125,13 +128,7 @@ function ArtPicker({ seasonId }: { seasonId: string }) {
           Só entram dados confirmados: resultados oficiais, tabela derivada, títulos encerrados e sorteios
           confirmados.
         </p>
-        {image.data ? (
-          <a href={image.data} download={`griffy-${format.toLowerCase()}.png`}>
-            <Button className="w-full">
-              <Download aria-hidden="true" className="size-4" /> Baixar PNG
-            </Button>
-          </a>
-        ) : null}
+        {sharePath ? <SharePanel sharePath={sharePath} imageUrl={image.data} fileName={fileName} /> : null}
       </Card>
       <div className="flex items-start justify-center">
         {image.isPending ? <Loading what="arte" /> : null}

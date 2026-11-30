@@ -22,7 +22,28 @@ public enum ArtKind
     Rivalry = 4,
     Champion = 5,
     Draw = 6,
+
+    /// <summary>Championship overview: divisions, players and format.</summary>
+    Overview = 7,
+
+    /// <summary>Upcoming games of a round (with deadlines).</summary>
+    RoundFixtures = 8,
+
+    /// <summary>Official results of a round.</summary>
+    RoundResults = 9,
+
+    /// <summary>Fewest goals conceded per game.</summary>
+    BestDefence = 10,
+
+    /// <summary>Games still to play whose deadline is in the next days.</summary>
+    DeadlineAlert = 11,
 }
+
+/// <summary>What the share kit needs: a ready-to-edit caption (pt-BR) and the public link, if configured.</summary>
+public sealed record ArtShare(string Caption, string? SiteUrl);
+
+/// <summary>Public site address used in captions (Publishing:SiteUrl, not a secret). Null while there is no site.</summary>
+public sealed record ShareOptions(string? SiteUrl);
 
 /// <summary>A player on an art: name, photo and club crest (WebP bytes from the published images; optional).</summary>
 public sealed record ArtPerson(string Name, byte[]? Photo, string? Club, byte[]? Crest);

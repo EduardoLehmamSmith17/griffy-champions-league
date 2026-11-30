@@ -10,6 +10,9 @@ public sealed class PublishingOptions
     public string LocalPath { get; set; } = "../../.data/public";
 
     public R2Options R2 { get; set; } = new();
+
+    /// <summary>Public site address shown in share captions (e.g. https://griffy.pages.dev). Not a secret.</summary>
+    public string? SiteUrl { get; set; }
 }
 
 public sealed class R2Options
