@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-30T18:00:00+00:00",
+  "minimumMatches": 10,
+  "dominancePercent": 70,
+  "rivalries": [
+    {
+      "playerA": "0193a000-0000-7000-8000-0000000000aa",
+      "playerB": "0193a000-0000-7000-8000-0000000000ab",
+      "matches": 10,
+      "winsA": 7,
+      "winsB": 3,
+      "draws": 0,
+      "goalsA": 15,
+      "goalsB": 6,
+      "recent": [
+        { "a": 2, "b": 0 },
+        { "a": 0, "b": 1 }
+      ],
+      "biggestWinA": { "a": 4, "b": 0 },
+      "biggestWinB": { "a": 0, "b": 2 },
+      "frequentScores": [{ "a": 2, "b": 0, "count": 4 }],
+      "seasons": ["Griffy Champions League · Temporada 1"],
+      "gameVersions": ["EA SPORTS FC 27"],
+      "label": "Dominance",
+      "dominant": "0193a000-0000-7000-8000-0000000000aa"
+    }
+  ]
+}

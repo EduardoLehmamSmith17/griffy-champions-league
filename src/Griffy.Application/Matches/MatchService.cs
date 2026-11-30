@@ -39,7 +39,10 @@ public sealed record MatchDto(
     int? AwayGoals,
     Guid? ShootoutWinnerId,
     IReadOnlyList<ResultEventDto> Events,
-    IReadOnlyList<EvidenceDto> Evidence);
+    IReadOnlyList<EvidenceDto> Evidence,
+    string? TieId,
+    string? RoundName,
+    int Legs);
 
 public sealed record StandingTableDto(Guid DivisionId, string Division, string? Group, IReadOnlyList<StandingRowDto> Rows);
 
@@ -70,7 +73,7 @@ public sealed record EvidenceLinkInput(string Url);
 /// Fixtures, results and standings (PRD §8). Results are append-only events (ADR-002); standings are always derived
 /// from official results with the season's frozen rules. Each change is published automatically.
 /// </summary>
-public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeProvider clock)
+public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeProvider clock, KnockoutService knockout)
 {
     public async Task<IReadOnlyList<MatchDto>> GenerateFixturesAsync(Guid seasonId, Guid divisionId, CancellationToken ct)
     {
@@ -100,16 +103,23 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
     }
 
     public async Task<MatchDto> ConfirmAsync(Guid matchId, ScoreInput input, CancellationToken ct) =>
-        await MutateAsync(matchId, (m, _) => m.Confirm(input.HomeGoals, input.AwayGoals, input.ShootoutWinnerId, input.PrivateNote, clock.GetUtcNow()), ct);
+        await MutateAsync(matchId, (m, _, level) => m.Confirm(input.HomeGoals, input.AwayGoals, input.ShootoutWinnerId, input.PrivateNote, clock.GetUtcNow(), level(input)), ct);
 
     public async Task<MatchDto> CorrectAsync(Guid matchId, ScoreInput input, CancellationToken ct) =>
-        await MutateAsync(matchId, (m, _) => m.Correct(input.HomeGoals, input.AwayGoals, input.ShootoutWinnerId, input.PublicReason ?? string.Empty, input.PrivateNote, clock.GetUtcNow()), ct);
+        await MutateAsync(matchId, (m, _, level) => m.Correct(input.HomeGoals, input.AwayGoals, input.ShootoutWinnerId, input.PublicReason ?? string.Empty, input.PrivateNote, clock.GetUtcNow(), level(input)), ct);
 
     public async Task<MatchDto> WalkoverAsync(Guid matchId, WalkoverInput input, CancellationToken ct) =>
-        await MutateAsync(matchId, (m, season) => m.Walkover(input.WinnerId, season.Rules, input.PublicReason, clock.GetUtcNow()), ct);
+        await MutateAsync(matchId, (m, season, _) => m.Walkover(input.WinnerId, season.Rules, input.PublicReason, clock.GetUtcNow()), ct);
 
     public async Task<MatchDto> VoidAsync(Guid matchId, VoidInput input, CancellationToken ct) =>
-        await MutateAsync(matchId, (m, _) => m.Void(input.PublicReason, clock.GetUtcNow()), ct);
+        await MutateAsync(matchId, (m, _, _) => m.Void(input.PublicReason, clock.GetUtcNow()), ct);
+
+    /// <summary>Generates the knockout of a "groups then knockout" division from the final group standings (DP-22).</summary>
+    public async Task<IReadOnlyList<MatchDto>> GenerateKnockoutAsync(Guid seasonId, Guid divisionId, CancellationToken ct)
+    {
+        await knockout.GenerateAsync(seasonId, divisionId, ct);
+        return await ListAsync(seasonId, ct);
+    }
 
     public async Task<MatchDto> AddPhotoAsync(Guid matchId, Stream content, CancellationToken ct)
     {
@@ -164,7 +174,7 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
         return tables;
     }
 
-    private async Task<MatchDto> MutateAsync(Guid matchId, Action<Match, Season> change, CancellationToken ct)
+    private async Task<MatchDto> MutateAsync(Guid matchId, Action<Match, Season, Func<ScoreInput, bool>> change, CancellationToken ct)
     {
         var match = await db.Matches.FirstOrDefaultAsync(m => m.Id == matchId, ct) ?? throw new NotFoundException("Partida não encontrada.");
         var season = await LoadSeasonAsync(match.SeasonId, ct);
@@ -173,7 +183,24 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
             throw new DomainValidationException("status", "Campeonato encerrado: resultados só mudam por ação auditada.");
         }
 
-        change(match, season);
+        var division = season.Division(match.DivisionId);
+        if (match.Stage != MatchStage.Knockout && division.Bracket.Count > 0)
+        {
+            throw new DomainValidationException("knockout", "O mata-mata já foi gerado com esta classificação: resultados da fase de grupos não mudam mais.");
+        }
+
+        // Tracked: the knockout progression may schedule (or rebuild unplayed) ties in the same save.
+        var divisionMatches = await db.Matches.Where(m => m.DivisionId == division.Id).ToListAsync(ct);
+        var tie = division.Bracket.FirstOrDefault(t => t.Id == match.TieId);
+        bool Level(ScoreInput input) => KnockoutService.LevelOnAggregate(
+            match, input.HomeGoals, input.AwayGoals, input.ShootoutWinnerId, tie, divisionMatches.Where(m => m.TieId == match.TieId).ToList());
+
+        change(match, season, Level);
+        if (match.Stage == MatchStage.Knockout)
+        {
+            knockout.Advance(season, division, divisionMatches);
+        }
+
         await db.SaveChangesAsync(ct);
         return await GetAsync(season.Id, matchId, ct);
     }
@@ -225,6 +252,8 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
                 club?.CrestAssetId is { } crest ? assets.GetValueOrDefault(crest) : null);
         }
 
+        // Tie ids ("R1-1") repeat across divisions, so the key includes the division.
+        var ties = season.Divisions.SelectMany(d => d.Bracket.Select(t => (Key: (d.Id, t.Id), Tie: t))).ToDictionary(x => x.Key, x => x.Tie);
         return matches.Select(m =>
         {
             var current = m.State is MatchState.Confirmed or MatchState.Walkover ? m.Current : null;
@@ -232,7 +261,10 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
                 m.Id, m.DivisionId, m.Stage, m.GroupName, m.Round, m.Leg, m.Deadline, m.State, Side(m.HomeId), Side(m.AwayId),
                 current?.HomeGoals, current?.AwayGoals, current?.ShootoutWinnerId,
                 m.Events.Select(e => new ResultEventDto(e.Sequence, e.Type, e.HomeGoals, e.AwayGoals, e.ShootoutWinnerId, e.WalkoverWinnerId, e.PublicReason, e.PrivateNote, e.RecordedAt)).ToList(),
-                evidence.Where(e => e.MatchId == m.Id).Select(e => new EvidenceDto(e.Id, e.IsPhoto, e.Url, e.CreatedAt, e.ExpiresAt)).ToList());
+                evidence.Where(e => e.MatchId == m.Id).Select(e => new EvidenceDto(e.Id, e.IsPhoto, e.Url, e.CreatedAt, e.ExpiresAt)).ToList(),
+                m.TieId,
+                ties.GetValueOrDefault((m.DivisionId, m.TieId ?? string.Empty))?.RoundName,
+                ties.GetValueOrDefault((m.DivisionId, m.TieId ?? string.Empty))?.Legs ?? 1);
         }).ToList();
     }
 }

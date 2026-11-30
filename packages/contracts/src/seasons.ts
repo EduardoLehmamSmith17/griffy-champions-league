@@ -15,6 +15,7 @@ export const tieBreakerSchema = z.enum([
   'PlayoffMatch',
 ]);
 export const seasonStatusSchema = z.enum(['Registration', 'Draw', 'InProgress', 'Finished', 'Archived']);
+export const competitionCategorySchema = z.enum(['Main', 'Cup', 'Friendly']);
 export const formatSchema = z.enum(['League', 'Groups', 'Knockout', 'GroupsThenKnockout']);
 export const platformPolicySchema = z.enum(['SamePlatform', 'CompatiblePlatforms', 'Free']);
 export const clubAllocationSchema = z.enum(['DrawFromStarPool', 'AutomaticByStars', 'Manual']);
@@ -25,6 +26,7 @@ export const publicSeasonSchema = z.strictObject({
   edition: z.string().min(1).max(40),
   gameVersion: z.string().min(1).max(80),
   status: seasonStatusSchema,
+  category: competitionCategorySchema,
   frozenAt: z.iso.datetime({ offset: true }).nullable(),
   rulesHash: z
     .string()
@@ -51,6 +53,7 @@ export const publicSeasonSchema = z.strictObject({
       singleLegFinal: z.boolean(),
       thirdPlaceMatch: z.boolean(),
       clubAllocation: clubAllocationSchema,
+      titleWeight: z.number().int().min(1).max(5),
       platformMerges: z.array(
         z.strictObject({
           platforms: z.array(z.string().min(1).max(20)),
@@ -124,4 +127,10 @@ export const clubAllocationLabels: Record<z.infer<typeof clubAllocationSchema>, 
   DrawFromStarPool: 'Sorteio por estrelas',
   AutomaticByStars: 'Automático por estrelas',
   Manual: 'Definido pela organização',
+};
+
+export const competitionCategoryLabels: Record<z.infer<typeof competitionCategorySchema>, string> = {
+  Main: 'Principal',
+  Cup: 'Copa',
+  Friendly: 'Amistoso',
 };

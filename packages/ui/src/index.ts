@@ -13,3 +13,4 @@ export { toast, type ToastItem, type ToastKind } from './toast-store';
 export { Modal, type ModalProps } from './Modal';
 export { Hint } from './Hint';
 export { FormStrip, HighlightsGrid, PlayerRecords, PlayerStatsTable, StatTile, type NameOf } from './Stats';
+export { PodiumCard, RankingCard, RivalryCard, RivalryRules } from './Honours';

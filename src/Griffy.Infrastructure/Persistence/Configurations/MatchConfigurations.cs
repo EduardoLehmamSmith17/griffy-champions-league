@@ -1,5 +1,6 @@
 using Griffy.Domain.Announcements;
 using Griffy.Domain.Competition;
+using Griffy.Domain.Honours;
 using Griffy.Domain.Matches;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -13,6 +14,7 @@ internal sealed class MatchConfiguration : IEntityTypeConfiguration<Match>
         builder.ToTable("matches");
         builder.HasKey(m => m.Id);
         builder.Property(m => m.GroupName).HasMaxLength(4);
+        builder.Property(m => m.TieId).HasMaxLength(12);
         builder.HasIndex(m => new { m.SeasonId, m.DivisionId, m.Round });
         builder.HasOne<Season>().WithMany().HasForeignKey(m => m.SeasonId).OnDelete(DeleteBehavior.Restrict);
         builder.Ignore(m => m.Current);
@@ -56,5 +58,32 @@ internal sealed class AnnouncementConfiguration : IEntityTypeConfiguration<Annou
         builder.HasKey(a => a.Id);
         builder.Property(a => a.Title).HasMaxLength(80);
         builder.Property(a => a.Body).HasMaxLength(500);
+    }
+}
+
+internal sealed class TitleRecordConfiguration : IEntityTypeConfiguration<TitleRecord>
+{
+    public void Configure(EntityTypeBuilder<TitleRecord> builder)
+    {
+        builder.ToTable("title_records");
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.SeasonLabel).HasMaxLength(140);
+        builder.Property(t => t.DivisionName).HasMaxLength(40);
+        builder.Property(t => t.GameVersion).HasMaxLength(80);
+        builder.Property(t => t.PublicReason).HasMaxLength(500);
+        builder.Property(t => t.RevokedReason).HasMaxLength(500);
+        builder.HasIndex(t => t.SeasonId);
+        builder.HasIndex(t => t.ParticipantId);
+        builder.Ignore(t => t.IsActive);
+    }
+}
+
+internal sealed class LeagueSettingsConfiguration : IEntityTypeConfiguration<LeagueSettings>
+{
+    public void Configure(EntityTypeBuilder<LeagueSettings> builder)
+    {
+        builder.ToTable("league_settings");
+        builder.HasKey(s => s.Id);
+        builder.HasData(new { Id = LeagueSettings.SingletonId, RivalryMinimumMatches = 10, RankingMinimumMatches = 10 });
     }
 }

@@ -8,6 +8,7 @@
       "edition": "Temporada 1",
       "gameVersion": "EA SPORTS FC 27",
       "status": "Draw",
+      "category": "Main",
       "frozenAt": "2026-11-28T12:00:00+00:00",
       "rulesHash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
       "rules": {
@@ -31,6 +32,7 @@
           "singleLegFinal": true,
           "thirdPlaceMatch": true,
           "clubAllocation": "DrawFromStarPool",
+          "titleWeight": 5,
           "platformMerges": [
             {
               "platforms": ["PS5", "PC"],

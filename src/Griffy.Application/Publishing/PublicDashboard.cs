@@ -39,7 +39,7 @@ public static class PublicDashboardBuilder
     {
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var announcements = (await db.Announcements.AsNoTracking()
-                .Where(a => (includeDemo || !a.IsDemo) && (a.ExpiresOn == null || a.ExpiresOn >= today))
+                .Where(a => (includeDemo || !a.IsDemo) && a.ArchivedAt == null && (a.ExpiresOn == null || a.ExpiresOn >= today))
                 .OrderByDescending(a => a.CreatedAt)
                 .ToListAsync(ct))
             .Select(a => new PublicAnnouncement(a.Id, a.Title, a.Body, a.ExpiresOn))

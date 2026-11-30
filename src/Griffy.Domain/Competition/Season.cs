@@ -26,6 +26,14 @@ public enum CompetitionFormat
     GroupsThenKnockout = 3,
 }
 
+/// <summary>DP-12/DP-13: friendlies never give titles and stay out of the main career numbers.</summary>
+public enum CompetitionCategory
+{
+    Main = 0,
+    Cup = 1,
+    Friendly = 2,
+}
+
 public enum ClubAllocationMode
 {
     /// <summary>DP-03: verifiable draw from the star pool (PROMPT 04).</summary>
@@ -50,7 +58,8 @@ public sealed record DivisionConfig(
     ClubAllocationMode ClubAllocation,
     int MinimumStarsTenths,
     bool UniqueClubPerDivision,
-    int? RoundDeadlineDays)
+    int? RoundDeadlineDays,
+    int? TitleWeight = null)
 {
     /// <summary>First edition defaults: groups + knockout (DP-01), same platform in the first stage (D1), star-pool draw (DP-03).</summary>
     public static DivisionConfig Default { get; } = new(
@@ -89,6 +98,7 @@ public sealed record DivisionConfig(
         v.Require(Enum.IsDefined(ClubAllocation), $"{prefix}.clubAllocation", "Modo de alocação inválido.");
         v.Require(MinimumStarsTenths is 0 || ClubEdition_IsValidStars(MinimumStarsTenths), $"{prefix}.minimumStars", "Estrelas mínimas inválidas.");
         v.Require(RoundDeadlineDays is null or >= 1 and <= 60, $"{prefix}.roundDeadlineDays", "Prazo por rodada deve ser de 1 a 60 dias.");
+        v.Require(TitleWeight is null or >= 1 and <= 5, $"{prefix}.titleWeight", "Peso do título deve ser de 1 a 5 estrelas.");
     }
 
     private static bool ClubEdition_IsValidStars(int tenths) => Catalog.ClubEdition.IsValidStars(tenths);
@@ -129,6 +139,16 @@ public sealed class Season
 
     public bool IsDemo { get; private set; }
 
+    public CompetitionCategory Category { get; private set; }
+
+    /// <summary>When the organizer confirmed the final standings (PRD §11). Finished seasons only change through audited actions.</summary>
+    public DateTimeOffset? FinishedAt { get; private set; }
+
+    /// <summary>Soft delete: archived championships leave every list and the public site, but nothing is erased.</summary>
+    public DateTimeOffset? ArchivedAt { get; private set; }
+
+    public bool IsArchived => ArchivedAt is not null;
+
     public ScoringRules Rules { get; private set; } = ScoringRules.Default;
 
     public Guid? ClonedFromSeasonId { get; private set; }
@@ -167,6 +187,7 @@ public sealed class Season
         var description = v.OptionalText(data.Description, "description", "Descrição", 2000);
         v.Require(data.StartDate is null || data.EndDate is null || data.EndDate >= data.StartDate, "endDate", "Fim deve ser depois do início.");
         v.Require(data.GameVersionId != Guid.Empty, "gameVersionId", "Escolha a versão do jogo.");
+        v.Require(Enum.IsDefined(data.Category), "category", "Categoria inválida.");
         data.Rules.Validate();
 
         var divisions = data.Divisions;
@@ -191,6 +212,7 @@ public sealed class Season
         StartDate = data.StartDate;
         EndDate = data.EndDate;
         IsDemo = data.IsDemo;
+        Category = data.Category;
         Rules = data.Rules;
 
         if (divisions is not null)
@@ -238,6 +260,35 @@ public sealed class Season
     {
         EnsureEditable();
         Division(divisionId).SetPlatformMerges(merges);
+    }
+
+    /// <summary>Only championships that have not started (draft or open registration) can be archived.</summary>
+    public void Archive(DateTimeOffset now)
+    {
+        if (Status is not (SeasonStatus.Draft or SeasonStatus.Registration))
+        {
+            throw new DomainValidationException("status", "Só campeonatos que ainda não começaram (rascunho ou inscrições) podem ser arquivados.");
+        }
+
+        ArchivedAt ??= now;
+    }
+
+    public void Restore() => ArchivedAt = null;
+
+    /// <summary>Closing (DP-22 decision): the organizer confirms the podium; afterwards the season is read-only.</summary>
+    public void Finish(DateTimeOffset now)
+    {
+        Require(SeasonStatus.InProgress, "Só um campeonato em andamento pode ser encerrado.");
+        Status = SeasonStatus.Finished;
+        FinishedAt = now;
+    }
+
+    /// <summary>Audited action: the caller records the public reason and revokes the titles of this season.</summary>
+    public void Reopen()
+    {
+        Require(SeasonStatus.Finished, "Só um campeonato encerrado pode ser reaberto.");
+        Status = SeasonStatus.InProgress;
+        FinishedAt = null;
     }
 
     public void OpenRegistration()
@@ -333,7 +384,8 @@ public sealed record SeasonData(
     DateOnly? EndDate,
     bool IsDemo,
     ScoringRules Rules,
-    IReadOnlyList<DivisionData>? Divisions);
+    IReadOnlyList<DivisionData>? Divisions,
+    CompetitionCategory Category = CompetitionCategory.Main);
 
 public sealed class Division
 {
@@ -370,6 +422,22 @@ public sealed class Division
 
     /// <summary>Groups exactly as drawn (order of the draw).</summary>
     public List<DrawGroup> Groups { get; private set; } = [];
+
+    /// <summary>Knockout bracket (DP-22), generated once from the final group standings; empty until then.</summary>
+    public List<BracketTie> Bracket { get; private set; } = [];
+
+    /// <summary>DP-13: title importance in stars (1 to 5). Default: division 1 = 5, division 2 = 4, and so on.</summary>
+    public int TitleWeight => Config.TitleWeight ?? Math.Max(1, 6 - Order);
+
+    public void SetBracket(IReadOnlyList<BracketTie> bracket)
+    {
+        if (Bracket.Count > 0)
+        {
+            throw new DomainValidationException("bracket", "O mata-mata desta divisão já foi gerado.");
+        }
+
+        Bracket = [.. bracket];
+    }
 
     internal void Configure(string name, int order, DivisionConfig config)
     {

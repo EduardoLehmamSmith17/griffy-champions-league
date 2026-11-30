@@ -79,7 +79,7 @@ public sealed class ErrorResponseTests(ApiFactory factory) : IClassFixture<ApiFa
     public void Error_codes_match_the_shared_frontend_catalog()
     {
         var catalog = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "messages.ts"));
-        foreach (var code in new[] { ErrorCatalog.Validation, ErrorCatalog.NotFound, ErrorCatalog.Conflict, ErrorCatalog.BadRequest, ErrorCatalog.Unauthorized, ErrorCatalog.Unexpected })
+        foreach (var code in new[] { ErrorCatalog.Validation, ErrorCatalog.NotFound, ErrorCatalog.Conflict, ErrorCatalog.BadRequest, ErrorCatalog.Unauthorized, ErrorCatalog.Unexpected, ErrorCatalog.TooManyRequests })
         {
             catalog.ShouldContain($"{code}:");
         }

@@ -16,6 +16,8 @@ const SeasonsPage = lazy(() => import('./pages/seasons').then((m) => ({ default:
 const DrawPage = lazy(() => import('./pages/draw').then((m) => ({ default: m.DrawPage })));
 const DashboardPage = lazy(() => import('./pages/dashboard').then((m) => ({ default: m.DashboardPage })));
 const StatsPage = lazy(() => import('./pages/stats').then((m) => ({ default: m.StatsPage })));
+const HallOfFamePage = lazy(() => import('./pages/honours').then((m) => ({ default: m.HallOfFamePage })));
+const RivalriesPage = lazy(() => import('./pages/honours').then((m) => ({ default: m.RivalriesPage })));
 const CalendarPage = lazy(() => import('./pages/calendar').then((m) => ({ default: m.CalendarPage })));
 
 const pages: Record<string, ComponentType<PageProps>> = {
@@ -27,6 +29,8 @@ const pages: Record<string, ComponentType<PageProps>> = {
   '/sorteio': DrawPage,
   '/calendario': CalendarPage,
   '/estatisticas': StatsPage,
+  '/hall-da-fama': HallOfFamePage,
+  '/rivalidades': RivalriesPage,
 };
 
 function RootLayout() {

@@ -65,6 +65,7 @@ app.MapSeasonEndpoints();
 app.MapDrawEndpoints();
 app.MapMatchEndpoints();
 app.MapDashboardEndpoints();
+app.MapHonoursEndpoints();
 
 app.Run();
 

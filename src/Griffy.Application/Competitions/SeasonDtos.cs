@@ -12,7 +12,8 @@ public sealed record SeasonSummaryDto(
     SeasonStatus Status,
     bool IsDemo,
     int Registrations,
-    DateTimeOffset? FrozenAt);
+    DateTimeOffset? FrozenAt,
+    bool IsArchived);
 
 public sealed record RegistrationDto(Guid ParticipantId, Guid PlatformId, Guid? ClubEditionId);
 
@@ -40,7 +41,9 @@ public sealed record SeasonDto(
     IReadOnlyList<DivisionDto> Divisions,
     DateTimeOffset? FrozenAt,
     string? FrozenConfigHash,
-    Guid? ClonedFromSeasonId);
+    Guid? ClonedFromSeasonId,
+    CompetitionCategory Category,
+    DateTimeOffset? FinishedAt);
 
 public sealed record DivisionInput(Guid? Id, string Name, DivisionConfig Config);
 
@@ -53,16 +56,17 @@ public sealed record SeasonInput(
     DateOnly? EndDate,
     bool IsDemo,
     ScoringRules? Rules,
-    IReadOnlyList<DivisionInput>? Divisions)
+    IReadOnlyList<DivisionInput>? Divisions,
+    CompetitionCategory Category = CompetitionCategory.Main)
 {
     public SeasonData ToData(ScoringRules fallbackRules) => new(
         Name, Edition, GameVersionId, Description, StartDate, EndDate, IsDemo, Rules ?? fallbackRules,
-        Divisions?.Select(d => new DivisionData(d.Id, d.Name, d.Config)).ToList());
+        Divisions?.Select(d => new DivisionData(d.Id, d.Name, d.Config)).ToList(), Category);
 }
 
 public sealed record CloneInput(string Name, string Edition, Guid? GameVersionId, bool IncludeRegistrations);
 
-public sealed record TemplateDto(Guid Id, string Name, ScoringRules Rules, IReadOnlyList<TemplateDivision> Divisions, DateTimeOffset CreatedAt);
+public sealed record TemplateDto(Guid Id, string Name, ScoringRules Rules, IReadOnlyList<TemplateDivision> Divisions, DateTimeOffset CreatedAt, bool IsArchived);
 
 public sealed record FromTemplateInput(Guid TemplateId, string Name, string Edition, Guid GameVersionId);
 

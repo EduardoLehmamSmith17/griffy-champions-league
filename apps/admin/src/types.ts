@@ -146,6 +146,7 @@ export interface DivisionConfig {
   minimumStarsTenths: number;
   uniqueClubPerDivision: boolean;
   roundDeadlineDays: number | null;
+  titleWeight?: number | null;
 }
 
 export interface Registration {
@@ -183,6 +184,8 @@ export interface Season {
   frozenAt: string | null;
   frozenConfigHash: string | null;
   clonedFromSeasonId: string | null;
+  category: CompetitionCategory;
+  finishedAt: string | null;
 }
 
 export interface SeasonSummary {
@@ -195,6 +198,7 @@ export interface SeasonSummary {
   isDemo: boolean;
   registrations: number;
   frozenAt: string | null;
+  isArchived: boolean;
 }
 
 export interface DivisionPreview {
@@ -225,6 +229,7 @@ export interface CompetitionTemplate {
   id: string;
   name: string;
   createdAt: string;
+  isArchived: boolean;
 }
 
 export const seasonStatusLabels: Record<SeasonStatus, string> = {
@@ -335,6 +340,66 @@ export interface Match {
   shootoutWinnerId: string | null;
   events: ResultEvent[];
   evidence: Evidence[];
+  tieId: string | null;
+  roundName: string | null;
+  legs: number;
+}
+
+export interface ClosingCandidate {
+  participantId: string;
+  name: string;
+}
+
+export interface DivisionClosing {
+  divisionId: string;
+  division: string;
+  format: CompetitionFormat;
+  titleWeight: number;
+  championId: string | null;
+  runnerUpId: string | null;
+  thirdId: string | null;
+  computed: boolean;
+  issue: string | null;
+  pendingMatches: number;
+  candidates: ClosingCandidate[];
+}
+
+export interface ClosingProposal {
+  seasonId: string;
+  category: CompetitionCategory;
+  canClose: boolean;
+  divisions: DivisionClosing[];
+}
+
+export type CompetitionCategory = 'Main' | 'Cup' | 'Friendly';
+
+export interface HonoursSettings {
+  rivalryMinimumMatches: number;
+  rankingMinimumMatches: number;
+}
+
+export interface WithNames<T> {
+  data: T;
+  names: Record<string, string>;
+}
+
+export interface HistoricalRow {
+  line: number;
+  season: string;
+  division: string;
+  gameVersion: string;
+  category: CompetitionCategory;
+  weight: number;
+  podium: string[];
+  hadFinal: boolean;
+  errors: string[];
+}
+
+export interface HistoricalImportResult {
+  applied: boolean;
+  titles: number;
+  fileErrors: string[];
+  rows: HistoricalRow[];
 }
 
 export interface StandingRow {
@@ -384,5 +449,6 @@ export interface Announcement {
   expiresOn: string | null;
   isDemo: boolean;
   isActive: boolean;
+  isArchived: boolean;
   createdAt: string;
 }

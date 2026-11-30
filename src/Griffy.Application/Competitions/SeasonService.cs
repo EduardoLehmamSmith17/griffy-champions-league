@@ -19,7 +19,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         var seasons = await db.Seasons.AsNoTracking().OrderByDescending(s => s.CreatedAt).ToListAsync(ct);
         return seasons.Select(s => new SeasonSummaryDto(
             s.Id, s.Name, s.Edition, s.GameVersionId, versions.GetValueOrDefault(s.GameVersionId, "?"), s.Status, s.IsDemo,
-            s.Divisions.Sum(d => d.Registrations.Count), s.FrozenAt)).ToList();
+            s.Divisions.Sum(d => d.Registrations.Count), s.FrozenAt, s.IsArchived)).ToList();
     }
 
     public async Task<SeasonDto> GetAsync(Guid id, CancellationToken ct) => ToDto(await LoadAsync(id, ct, tracking: false));
@@ -90,6 +90,39 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         return ToDto(season);
     }
 
+    /// <summary>Soft delete: hides a championship that never started. Nothing is erased; it can be restored.</summary>
+    public async Task<SeasonDto> ArchiveAsync(Guid id, bool archive, CancellationToken ct)
+    {
+        var season = await LoadAsync(id, ct);
+        if (archive)
+        {
+            season.Archive(clock.GetUtcNow());
+        }
+        else
+        {
+            season.Restore();
+        }
+
+        await db.SaveChangesAsync(ct);
+        return ToDto(season);
+    }
+
+    public async Task<TemplateDto> ArchiveTemplateAsync(Guid id, bool archive, CancellationToken ct)
+    {
+        var template = await db.CompetitionTemplates.FirstOrDefaultAsync(t => t.Id == id, ct) ?? throw new NotFoundException("Modelo não encontrado.");
+        if (archive)
+        {
+            template.Archive(clock.GetUtcNow());
+        }
+        else
+        {
+            template.Restore();
+        }
+
+        await db.SaveChangesAsync(ct);
+        return ToDto(template);
+    }
+
     public async Task<SeasonDto> OpenRegistrationAsync(Guid id, CancellationToken ct)
     {
         var season = await LoadAsync(id, ct);
@@ -126,7 +159,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         var versionId = input.GameVersionId ?? source.GameVersionId;
         await EnsureGameVersionAsync(versionId, ct);
         var data = new SeasonData(input.Name, input.Edition, versionId, source.Description, null, null, source.IsDemo, source.Rules,
-            source.Divisions.OrderBy(d => d.Order).Select(d => new DivisionData(null, d.Name, d.Config)).ToList());
+            source.Divisions.OrderBy(d => d.Order).Select(d => new DivisionData(null, d.Name, d.Config)).ToList(), source.Category);
         var clone = Season.Create(data, clock.GetUtcNow(), clonedFrom: source.Id);
         await EnsureUniqueNameAsync(clone, ct);
 
@@ -168,6 +201,11 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
     {
         var template = await db.CompetitionTemplates.AsNoTracking().FirstOrDefaultAsync(t => t.Id == input.TemplateId, ct)
             ?? throw new NotFoundException("Modelo não encontrado.");
+        if (template.ArchivedAt is not null)
+        {
+            throw new DomainValidationException("templateId", "Este modelo está arquivado. Restaure-o para usar.");
+        }
+
         await EnsureGameVersionAsync(input.GameVersionId, ct);
         var data = new SeasonData(input.Name, input.Edition, input.GameVersionId, null, null, null, false, template.Rules,
             template.Divisions.Select(d => new DivisionData(null, d.Name, d.Config)).ToList());
@@ -323,7 +361,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
             d.Id, d.Name, d.Order, d.Config,
             d.Registrations.Select(r => new RegistrationDto(r.ParticipantId, r.PlatformId, r.ClubEditionId)).ToList(),
             d.PlatformMerges.Select(m => new PlatformMergeDto(m.PlatformIds, m.PublicReason)).ToList())).ToList(),
-        s.FrozenAt, s.FrozenConfigHash, s.ClonedFromSeasonId);
+        s.FrozenAt, s.FrozenConfigHash, s.ClonedFromSeasonId, s.Category, s.FinishedAt);
 
-    private static TemplateDto ToDto(CompetitionTemplate t) => new(t.Id, t.Name, t.Rules, t.Divisions, t.CreatedAt);
+    private static TemplateDto ToDto(CompetitionTemplate t) => new(t.Id, t.Name, t.Rules, t.Divisions, t.CreatedAt, t.ArchivedAt is not null);
 }

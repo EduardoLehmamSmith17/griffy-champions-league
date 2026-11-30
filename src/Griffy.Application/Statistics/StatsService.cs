@@ -19,7 +19,7 @@ public sealed class StatsService(IAppDbContext db, TimeProvider clock)
     {
         var stats = await PublicStatsBuilder.BuildAsync(db, clock.GetUtcNow(), ct, includeDemo: true);
         var names = await db.Participants.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.DisplayName, ct);
-        var seasons = await db.Seasons.AsNoTracking().Where(s => s.Status != SeasonStatus.Draft).OrderByDescending(s => s.CreatedAt)
+        var seasons = await db.Seasons.AsNoTracking().Where(s => s.Status != SeasonStatus.Draft && s.ArchivedAt == null).OrderByDescending(s => s.CreatedAt)
             .Select(s => new SeasonName(s.Id, s.Name + " · " + s.Edition, s.IsDemo)).ToListAsync(ct);
         return new AdminStats(stats, names, seasons);
     }
@@ -28,7 +28,7 @@ public sealed class StatsService(IAppDbContext db, TimeProvider clock)
     public async Task<AdminDashboard> DashboardAsync(CancellationToken ct)
     {
         var current = await db.Seasons.AsNoTracking()
-            .Where(s => s.Status == SeasonStatus.Registration || s.Status == SeasonStatus.Draw || s.Status == SeasonStatus.InProgress)
+            .Where(s => s.ArchivedAt == null && (s.Status == SeasonStatus.Registration || s.Status == SeasonStatus.Draw || s.Status == SeasonStatus.InProgress))
             .OrderByDescending(s => s.CreatedAt)
             .Select(s => new SeasonName(s.Id, s.Name + " · " + s.Edition, s.IsDemo))
             .FirstOrDefaultAsync(ct);

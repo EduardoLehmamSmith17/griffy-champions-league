@@ -59,10 +59,13 @@ public sealed class Match
 
     public DateOnly? Deadline { get; private set; }
 
+    /// <summary>Knockout tie this match belongs to (bracket id such as "R1-2"); null outside the knockout.</summary>
+    public string? TieId { get; private set; }
+
     /// <summary>History in recording order. The database does not guarantee load order, so always sort by sequence.</summary>
     public IReadOnlyList<ResultEvent> Events => [.. _events.OrderBy(e => e.Sequence)];
 
-    public static Match Schedule(Guid seasonId, Guid divisionId, MatchStage stage, string? group, int round, int leg, Guid home, Guid away, DateOnly? deadline)
+    public static Match Schedule(Guid seasonId, Guid divisionId, MatchStage stage, string? group, int round, int leg, Guid home, Guid away, DateOnly? deadline, string? tieId = null)
     {
         if (home == away)
         {
@@ -81,6 +84,7 @@ public sealed class Match
             HomeId = home,
             AwayId = away,
             Deadline = deadline,
+            TieId = tieId,
         };
     }
 
@@ -106,16 +110,17 @@ public sealed class Match
         ? new MatchResult(HomeId, AwayId, e.HomeGoals!.Value, e.AwayGoals!.Value)
         : null;
 
-    public ResultEvent Confirm(int homeGoals, int awayGoals, Guid? shootoutWinner, string? privateNote, DateTimeOffset now)
+    /// <param name="levelOnAggregate">Two-legged knockout: the tie is level on aggregate after this second leg, so a shootout is allowed even if this match was not a draw.</param>
+    public ResultEvent Confirm(int homeGoals, int awayGoals, Guid? shootoutWinner, string? privateNote, DateTimeOffset now, bool levelOnAggregate = false)
     {
         Require(State == MatchState.Scheduled, "Esta partida já tem resultado. Use Corrigir.");
-        return Append(ResultEventType.Confirmed, homeGoals, awayGoals, shootoutWinner, null, null, privateNote, now);
+        return Append(ResultEventType.Confirmed, homeGoals, awayGoals, shootoutWinner, null, null, privateNote, now, levelOnAggregate);
     }
 
-    public ResultEvent Correct(int homeGoals, int awayGoals, Guid? shootoutWinner, string publicReason, string? privateNote, DateTimeOffset now)
+    public ResultEvent Correct(int homeGoals, int awayGoals, Guid? shootoutWinner, string publicReason, string? privateNote, DateTimeOffset now, bool levelOnAggregate = false)
     {
         Require(State is MatchState.Confirmed or MatchState.Walkover, "Só é possível corrigir uma partida com resultado.");
-        return Append(ResultEventType.Corrected, homeGoals, awayGoals, shootoutWinner, null, RequireReason(publicReason), privateNote, now);
+        return Append(ResultEventType.Corrected, homeGoals, awayGoals, shootoutWinner, null, RequireReason(publicReason), privateNote, now, levelOnAggregate);
     }
 
     /// <summary>DP-07: the walkover score (rules) counts everywhere, like a normal result.</summary>
@@ -142,7 +147,7 @@ public sealed class Match
     }
 
     private ResultEvent Append(
-        ResultEventType type, int? home, int? away, Guid? shootoutWinner, Guid? walkoverWinner, string? publicReason, string? privateNote, DateTimeOffset now)
+        ResultEventType type, int? home, int? away, Guid? shootoutWinner, Guid? walkoverWinner, string? publicReason, string? privateNote, DateTimeOffset now, bool levelOnAggregate = false)
     {
         var v = new Validator();
         if (type != ResultEventType.Voided)
@@ -151,7 +156,8 @@ public sealed class Match
         }
 
         v.Require(shootoutWinner is null || shootoutWinner == HomeId || shootoutWinner == AwayId, "shootoutWinner", "Vencedor nos pênaltis inválido.");
-        v.Require(shootoutWinner is null || home == away, "shootoutWinner", "Pênaltis só existem quando o placar terminou empatado.");
+        v.Require(shootoutWinner is null || home == away || levelOnAggregate, "shootoutWinner", "Pênaltis só existem quando o confronto terminou empatado.");
+        v.Require(shootoutWinner is null || Stage == MatchStage.Knockout, "shootoutWinner", "Pênaltis só existem no mata-mata.");
         var note = v.OptionalText(privateNote, "privateNote", "Observação", 500);
         v.ThrowIfInvalid();
 

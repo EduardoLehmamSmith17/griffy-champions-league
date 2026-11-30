@@ -356,3 +356,52 @@ test('player profile shows season and career numbers', async ({ page }) => {
   await expect(page.getByTestId('profile-season')).toContainText('100%');
   await expect(page.getByTestId('profile-career')).toContainText('Sem partidas oficiais ainda.');
 });
+
+async function serveHonours(page: Page, revokedReason = 'Lançado por engano.') {
+  const hall = structuredClone(fixture('hall-of-fame.example.json')) as { revoked: { reason: string }[] };
+  const revoked = hall.revoked[0];
+  if (revoked) revoked.reason = revokedReason;
+  const files = {
+    hallOfFame: hall,
+    rivalries: fixture('rivalries.example.json'),
+    participants: participantsFixture,
+  };
+  await serveManifest(page, {
+    ...manifest('Griffy Champions League'),
+    files: Object.fromEntries(
+      Object.keys(files).map((key, i) => [key, { path: `${key}.json`, sha256: String(i).repeat(64) }]),
+    ),
+  });
+  for (const [key, body] of Object.entries(files)) {
+    await page.route(`**/data/${key}.json`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
+    );
+  }
+}
+
+test('hall of fame shows champions, weighted rankings and their composition', async ({ page }) => {
+  await serveHonours(page);
+  await page.goto('/hall-da-fama');
+  await expect(page.getByTestId('podium')).toContainText('Jogador Exemplo');
+  const champions = page.getByTestId('ranking-champions');
+  await expect(champions).toContainText('5');
+  await champions.getByRole('button', { name: /Jogador Exemplo/ }).click();
+  await expect(champions.getByLabel('Composição')).toContainText('5★');
+  await expect(page.getByText('Lançado por engano.')).toBeVisible();
+});
+
+test('rivalries explain the label with the numbers behind it', async ({ page }) => {
+  await serveHonours(page);
+  await page.goto('/rivalidades');
+  await expect(page.getByTestId('rivalry-label')).toContainText('carrasco');
+  await expect(page.getByTestId('rivalry')).toContainText('7');
+  await expect(page.getByText('pelo menos 70% das vitórias')).toBeVisible();
+});
+
+test('revoked title reasons with XSS payloads are rendered as text (D10)', async ({ page }) => {
+  const payload = '<img src=x onerror="window.__xss=1">';
+  await serveHonours(page, payload);
+  await page.goto('/hall-da-fama');
+  await expect(page.getByText(payload, { exact: false })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+});

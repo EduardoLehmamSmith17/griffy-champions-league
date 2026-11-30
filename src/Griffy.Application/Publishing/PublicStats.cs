@@ -73,7 +73,7 @@ public static class PublicStatsBuilder
     public static async Task<PublicStats> BuildAsync(IAppDbContext db, DateTimeOffset now, CancellationToken ct, bool includeDemo = false)
     {
         var seasons = await db.Seasons.AsNoTracking()
-            .Where(s => s.Status != SeasonStatus.Draft && (includeDemo || !s.IsDemo))
+            .Where(s => s.Status != SeasonStatus.Draft && s.ArchivedAt == null && (includeDemo || !s.IsDemo))
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync(ct);
         var seasonIds = seasons.Select(s => s.Id).ToList();
@@ -82,7 +82,7 @@ public static class PublicStatsBuilder
         var demoParticipants = includeDemo ? [] : await db.Participants.AsNoTracking().Where(p => p.IsDemo).Select(p => p.Id).ToHashSetAsync(ct);
 
         var bySeason = seasons.ToDictionary(s => s.Id, s => ToStatMatches(s, matches.Where(m => m.SeasonId == s.Id), demoParticipants));
-        var real = seasons.Where(s => !s.IsDemo).ToList();
+        var real = seasons.Where(s => !s.IsDemo && s.Category != CompetitionCategory.Friendly).ToList();
 
         return new PublicStats(
             PublicStats.CurrentSchemaVersion,

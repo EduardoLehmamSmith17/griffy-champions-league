@@ -6,6 +6,7 @@ using Griffy.Application.Catalog;
 using Griffy.Application.Common;
 using Griffy.Application.Competitions;
 using Griffy.Application.Draws;
+using Griffy.Application.Honours;
 using Griffy.Application.Matches;
 using Griffy.Application.Participants;
 using Griffy.Application.Publishing;
@@ -45,9 +46,12 @@ public static class DependencyInjection
         services.AddScoped<ParticipantService>();
         services.AddScoped<SeasonService>();
         services.AddScoped<DrawService>();
+        services.AddScoped<KnockoutService>();
         services.AddScoped<MatchService>();
         services.AddScoped<AnnouncementService>();
         services.AddScoped<StatsService>();
+        services.AddScoped<ClosingService>();
+        services.AddScoped<HonoursService>();
         return services;
     }
 

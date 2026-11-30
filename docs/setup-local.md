@@ -82,6 +82,8 @@ Pendente da criação das contas Cloudflare e Neon (com 2FA):
 2. R2: bucket público somente leitura para os read models e token de API restrito ao bucket; configurar CORS do bucket para a origem do site.
 3. Pages: criar o projeto e preencher secrets/variables acima. O workflow `deploy-public.yml` só roda com `CLOUDFLARE_PAGES_ENABLED=true`.
 4. Rodar a API com `--launch-profile Production`.
+5. Proteção contra abuso no site público (painel da Cloudflare, plano gratuito): ativar **Bot Fight Mode**, deixar **Always Use HTTPS** ligado e criar uma regra de **rate limiting** para `/*` (por exemplo, 100 requisições por 10 s por IP, ação "Block" por 1 minuto). O site é estático e os dados são JSON em cache; a API nunca fica exposta na internet.
+6. Roteiro de teste completo das duas visões: [docs/roteiro-de-teste.md](roteiro-de-teste.md).
 
 ## 7. Logs e diagnóstico
 

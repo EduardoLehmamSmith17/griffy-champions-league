@@ -17,7 +17,10 @@ Hub de campeonatos de EA SPORTS FC entre amigos: gestão, sorteios verificáveis
 | Sorteio | Commit-reveal verificável (`griffy-draw/1`), modo apresentação em tela cheia, modo teste, verificador público no navegador |
 | Jogos e resultados | Calendário gerado do sorteio (ou pontos corridos) com prazos, lançamento de placar com leitor por foto, correção com motivo público, WO que conta em tudo, anulação, evidências privadas (foto por 1 ano, vídeo por link), classificação derivada |
 | Painel e estatísticas | Painel do campeonato atual (resumo, destaques, últimos e próximos jogos, avisos), estatísticas por temporada, carreira e versão do jogo, recordes (maior goleada, sequências, invencibilidade, jejum), perfil do jogador |
-| Site público | Início com o painel, Campeonato atual, Tabelas, Jogos, Jogadores (com perfil) e Transparência (sorteios e histórico de correções) |
+| Mata-mata e encerramento | Mata-mata gerado da classificação dos grupos (1º x 2º cruzado), ida e volta, prorrogação e pênaltis, avanço automático, encerramento com pódio proposto pelo sistema e confirmado pelo organizador, reabertura auditada |
+| Hall da Fama e rivalidades | Rankings históricos somando todas as versões (títulos com peso por estrelas), pódios, importação de títulos antigos por CSV, rivalidades com rótulos transparentes (freguesia a partir de 70% das vitórias, mínimo configurável de confrontos) |
+| Site público | Início com o painel, Campeonato atual, Tabelas, Jogos (com mata-mata), Jogadores (com perfil), Rivalidades, Hall da Fama e Transparência (sorteios e histórico de correções) |
+| Segurança e usabilidade | Telas responsivas (celular a monitor grande), arquivar em vez de excluir, limite de requisições na API, CSP restritiva no site |
 | Ferramentas | Leitor de placar por foto (beta, OCR local, dentro do lançamento de resultado) |
 
 ## Começando
@@ -58,6 +61,7 @@ O CI roda tudo isso, além de auditoria de dependências e gitleaks. A branch `m
 - [Modelo de domínio](docs/domain-model.md)
 - [Roadmap e decisões pendentes](docs/roadmap.md)
 - [Setup local](docs/setup-local.md)
+- [Roteiro de teste das duas visões](docs/roteiro-de-teste.md)
 
 ## Estrutura
 

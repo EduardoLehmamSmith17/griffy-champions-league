@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Text;
+using Griffy.Application.Common;
 using Griffy.Domain.Catalog;
 
 namespace Griffy.Application.Catalog;
@@ -43,14 +43,14 @@ public static class ClubCsv
     {
         var errors = new List<string>();
         var rows = new List<ClubCsvRow>();
-        var lines = SplitRecords(text.TrimStart('﻿'));
+        var lines = Csv.SplitRecords(text.TrimStart('﻿'));
         if (lines.Count == 0)
         {
             return new ClubCsvParseResult(rows, ["Arquivo vazio."]);
         }
 
         var delimiter = lines[0].Contains(';', StringComparison.Ordinal) ? ';' : ',';
-        var header = ParseFields(lines[0], delimiter).Select(h => h.Trim().ToLowerInvariant()).ToList();
+        var header = Csv.ParseFields(lines[0], delimiter).Select(h => h.Trim().ToLowerInvariant()).ToList();
         foreach (var required in RequiredColumns.Where(r => !header.Contains(r)))
         {
             errors.Add($"Coluna obrigatória ausente: {required}.");
@@ -78,7 +78,7 @@ public static class ClubCsv
                 continue;
             }
 
-            var fields = ParseFields(lines[i], delimiter);
+            var fields = Csv.ParseFields(lines[i], delimiter);
             string Get(string column)
             {
                 var index = header.IndexOf(column);
@@ -163,86 +163,6 @@ public static class ClubCsv
 
         errors.Add($"Valor inválido em {column}: \"{value}\" (1 a 99).");
         return null;
-    }
-
-    /// <summary>Splits records honouring quoted fields that contain line breaks.</summary>
-    private static List<string> SplitRecords(string text)
-    {
-        var records = new List<string>();
-        var current = new StringBuilder();
-        var inQuotes = false;
-        foreach (var c in text)
-        {
-            if (c == '"')
-            {
-                inQuotes = !inQuotes;
-            }
-
-            if (c == '\r' && !inQuotes)
-            {
-                continue;
-            }
-
-            if (c == '\n' && !inQuotes)
-            {
-                // Every physical line is kept (even blank ones) so reported line numbers match the file.
-                records.Add(current.ToString());
-                current.Clear();
-                continue;
-            }
-
-            current.Append(c);
-        }
-
-        if (current.Length > 0)
-        {
-            records.Add(current.ToString());
-        }
-
-        return records.Count == 1 && records[0].Length == 0 ? [] : records;
-    }
-
-    private static List<string> ParseFields(string line, char delimiter)
-    {
-        var fields = new List<string>();
-        var current = new StringBuilder();
-        var inQuotes = false;
-        for (var i = 0; i < line.Length; i++)
-        {
-            var c = line[i];
-            if (inQuotes)
-            {
-                if (c == '"' && i + 1 < line.Length && line[i + 1] == '"')
-                {
-                    current.Append('"');
-                    i++;
-                }
-                else if (c == '"')
-                {
-                    inQuotes = false;
-                }
-                else
-                {
-                    current.Append(c);
-                }
-            }
-            else if (c == '"')
-            {
-                inQuotes = true;
-            }
-            else if (c == delimiter)
-            {
-                fields.Add(current.ToString());
-                current.Clear();
-            }
-            else
-            {
-                current.Append(c);
-            }
-        }
-
-        fields.Add(current.ToString());
-        return fields;
     }
 }
 

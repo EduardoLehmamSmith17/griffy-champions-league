@@ -29,6 +29,11 @@ public static class SeasonEndpoints
             await Publication.AfterChangeAsync(http, await s.OpenRegistrationAsync(id, ct)));
         seasons.MapPost("/{id:guid}/back-to-draft", async (Guid id, SeasonService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.BackToDraftAsync(id, ct)));
+        // Soft delete: never-started championships are archived, never erased.
+        seasons.MapPost("/{id:guid}/archive", async (Guid id, SeasonService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.ArchiveAsync(id, true, ct)));
+        seasons.MapPost("/{id:guid}/restore", async (Guid id, SeasonService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.ArchiveAsync(id, false, ct)));
         seasons.MapPost("/{id:guid}/freeze", async (Guid id, SeasonService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.CloseAndFreezeAsync(id, ct)));
 
@@ -40,6 +45,8 @@ public static class SeasonEndpoints
 
         var templates = app.MapGroup("/api/competition-templates");
         templates.MapGet("/", (SeasonService s, CancellationToken ct) => s.ListTemplatesAsync(ct));
+        templates.MapPost("/{id:guid}/archive", (Guid id, SeasonService s, CancellationToken ct) => s.ArchiveTemplateAsync(id, true, ct));
+        templates.MapPost("/{id:guid}/restore", (Guid id, SeasonService s, CancellationToken ct) => s.ArchiveTemplateAsync(id, false, ct));
         templates.MapPost("/create-season", async (FromTemplateInput input, SeasonService s, CancellationToken ct) =>
             Results.Json(await s.CreateFromTemplateAsync(input, ct), statusCode: StatusCodes.Status201Created));
     }

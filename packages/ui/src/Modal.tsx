@@ -37,18 +37,18 @@ export function Modal({ title, onClose, children, size = 'md' }: ModalProps) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-charcoal-950/80 p-4 backdrop-blur-sm sm:items-center">
+    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto overscroll-contain bg-charcoal-950/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          'my-8 w-full rounded-[var(--radius-card)] border border-charcoal-700 bg-charcoal-850 p-5 shadow-2xl',
-          size === 'lg' ? 'max-w-3xl' : 'max-w-xl',
+          'min-h-dvh w-full border-charcoal-700 bg-charcoal-850 px-4 pb-6 shadow-2xl sm:my-8 sm:min-h-0 sm:rounded-[var(--radius-card)] sm:border sm:px-5 sm:pb-5',
+          size === 'lg' ? 'sm:max-w-3xl xl:max-w-4xl' : 'sm:max-w-xl',
         )}
       >
-        <div className="mb-4 flex items-center justify-between gap-4">
+        <div className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between gap-4 border-b border-charcoal-700 bg-charcoal-850 px-4 py-3 sm:-mx-5 sm:px-5">
           <h2 id={titleId} className="font-display text-lg font-semibold">
             {title}
           </h2>

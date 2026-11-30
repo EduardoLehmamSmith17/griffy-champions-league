@@ -11,6 +11,9 @@ public static class MatchEndpoints
         app.MapPost("/api/seasons/{seasonId:guid}/divisions/{divisionId:guid}/fixtures",
             async (Guid seasonId, Guid divisionId, MatchService s, HttpContext http, CancellationToken ct) =>
                 await Publication.AfterChangeAsync(http, await s.GenerateFixturesAsync(seasonId, divisionId, ct), StatusCodes.Status201Created));
+        app.MapPost("/api/seasons/{seasonId:guid}/divisions/{divisionId:guid}/knockout",
+            async (Guid seasonId, Guid divisionId, MatchService s, HttpContext http, CancellationToken ct) =>
+                await Publication.AfterChangeAsync(http, await s.GenerateKnockoutAsync(seasonId, divisionId, ct), StatusCodes.Status201Created));
 
         // Every result change is a new immutable event, published automatically (corrections keep a public reason).
         var matches = app.MapGroup("/api/matches");

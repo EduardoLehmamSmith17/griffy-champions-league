@@ -180,15 +180,6 @@ public sealed class CatalogService(IAppDbContext db, AssetService assets)
         return await GetClubAsync(clubId, ct);
     }
 
-    public async Task<ClubDto> DeleteEditionAsync(Guid clubId, Guid gameVersionId, CancellationToken ct)
-    {
-        var edition = await db.ClubEditions.FirstOrDefaultAsync(e => e.ClubId == clubId && e.GameVersionId == gameVersionId, ct)
-            ?? throw new NotFoundException("Este clube não está cadastrado nesta versão.");
-        db.ClubEditions.Remove(edition);
-        await db.SaveChangesAsync(ct);
-        return await GetClubAsync(clubId, ct);
-    }
-
     private async Task EnsureUniqueClubAsync(Club club, CancellationToken ct)
     {
         if (await db.Clubs.AnyAsync(c => c.Id != club.Id && c.Name == club.Name && c.Country == club.Country, ct))

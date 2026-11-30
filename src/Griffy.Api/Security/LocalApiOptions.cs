@@ -13,4 +13,10 @@ public sealed class LocalApiOptions
 
     /// <summary>The only origin allowed by CORS: the local admin app.</summary>
     public string AdminOrigin { get; set; } = "http://localhost:5173";
+
+    /// <summary>Rate limit (requests per minute). Protects against runaway scripts or a malicious page hammering the API.</summary>
+    public int RequestsPerMinute { get; set; } = 1200;
+
+    /// <summary>Largest JSON body accepted (uploads have their own, larger, per-endpoint limit).</summary>
+    public long MaxBodyBytes { get; set; } = 1024 * 1024;
 }

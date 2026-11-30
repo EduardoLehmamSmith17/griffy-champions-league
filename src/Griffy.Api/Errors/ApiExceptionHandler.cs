@@ -100,6 +100,10 @@ public static class ErrorCatalog
     public const string BadRequest = "bad_request";
     public const string Unauthorized = "unauthorized";
     public const string Unexpected = "unexpected_error";
+    public const string TooManyRequests = "too_many_requests";
+
+    public const string TooManyRequestsTitle = "Muitas solicitações em pouco tempo.";
+    public const string TooManyRequestsDetail = "Aguarde um minuto e tente de novo.";
 
     public const string ValidationTitle = "Alguns dados precisam de ajuste.";
     public const string ValidationDetail = "Revise os campos destacados e tente novamente.";
