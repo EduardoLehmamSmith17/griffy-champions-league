@@ -7,7 +7,7 @@
     "played": 1,
     "pending": 1,
     "goals": 3,
-    "averageGoals": 3.0,
+    "averageGoals": 3,
     "recentMatchIds": ["0196f3a0-0000-7000-8000-000000000101"],
     "upcomingMatchIds": ["0196f3a0-0000-7000-8000-000000000102"]
   },
@@ -18,5 +18,23 @@
       "body": "Prazo até domingo às 22h.",
       "expiresOn": "2026-12-14"
     }
-  ]
+  ],
+  "lastChampion": {
+    "season": "Griffy Champions League · Temporada 1",
+    "division": "Divisão única",
+    "gameVersion": "EA SPORTS FC 27",
+    "championId": "0193a000-0000-7000-8000-0000000000aa",
+    "runnerUpId": "0193a000-0000-7000-8000-0000000000ab",
+    "club": "Clube Exemplo",
+    "crestPath": null,
+    "final": [
+      {
+        "homeId": "0193a000-0000-7000-8000-0000000000aa",
+        "awayId": "0193a000-0000-7000-8000-0000000000ab",
+        "homeGoals": 2,
+        "awayGoals": 1,
+        "shootoutWinnerId": null
+      }
+    ]
+  }
 }

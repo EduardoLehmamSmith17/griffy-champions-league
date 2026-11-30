@@ -18,6 +18,7 @@ import {
 import { apiFetch, fieldError } from '../api';
 import { ErrorMessage, Loading, Panel } from '../components';
 import type { AdminPage } from '../navigation';
+import { toPersonOf } from '../people';
 import type { AdminDashboard, AdminStats, Announcement, Match } from '../types';
 
 const dateOnly = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR');
@@ -41,7 +42,7 @@ export function DashboardPage({ page }: { page: AdminPage }) {
   const current = dashboard.data?.dashboard.currentSeason ?? null;
   const season = dashboard.data?.season ?? null;
   const block = stats.data?.stats.seasons.find((s) => s.seasonId === season?.id);
-  const nameOf = (id: string) => stats.data?.names[id] ?? 'Jogador';
+  const personOf = toPersonOf(dashboard.data?.people ?? stats.data?.people);
   const byId = new Map((matches.data ?? []).map((m) => [m.id, m]));
 
   return (
@@ -75,7 +76,7 @@ export function DashboardPage({ page }: { page: AdminPage }) {
               hint="Gols por partida oficial."
             />
           </div>
-          {block ? <HighlightsGrid highlights={block.highlights} nameOf={nameOf} /> : null}
+          {block ? <HighlightsGrid highlights={block.highlights} personOf={personOf} /> : null}
           <div className="grid gap-4 lg:grid-cols-2">
             <MatchList title="Últimos resultados" ids={current.recentMatchIds} byId={byId} />
             <MatchList title="Próximos jogos" ids={current.upcomingMatchIds} byId={byId} />

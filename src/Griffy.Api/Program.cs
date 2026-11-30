@@ -66,6 +66,8 @@ app.MapDrawEndpoints();
 app.MapMatchEndpoints();
 app.MapDashboardEndpoints();
 app.MapHonoursEndpoints();
+app.MapArtEndpoints();
+app.MapAdminEndpoints();
 
 app.Run();
 

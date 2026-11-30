@@ -18,7 +18,10 @@
 | PROMPT 06 — Dashboard, estatísticas e perfis | Concluída em 28/11/2026 |
 | Ajustes de 30/11/2026 (pedido do organizador) | Concluídos: telas responsivas (celular, tablet, notebook e monitores grandes), arquivamento no lugar de exclusão, modais que fecham ao salvar (já era assim), nenhum ID de banco na interface, limite de requisições e limites do servidor na API |
 | PROMPT 07 — Rivalidades, freguesia e Hall da Fama | Concluída em 30/11/2026 (inclui o mata-mata a partir dos grupos e o encerramento de temporada) |
-| PROMPT 08 — Gerador de artes e pré-visualização de links | Próxima |
+| Ajustes de 30/11/2026 (2º pedido do organizador) | Concluídos: último campeão no início, foto e escudo em todas as listas, árvore animada do mata-mata, refazer sorteio só pelo admin, hash do sorteio fora das telas, punições (derrota dupla, anti-jogo, exclusão), regra dos 4 minutos no regulamento |
+| PROMPT 08 — Gerador de artes e pré-visualização de links | Concluída em 30/11/2026 |
+| PROMPT 09 — Regulamento, configurações, auditoria e backup | Concluída em 30/11/2026 (backup automático na nuvem preparado e desligado até existirem Neon e R2) |
+| PROMPT 10 — Automações e IA opcional | Próxima |
 
 ## Decisões pendentes
 
@@ -52,6 +55,8 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-21 | Leitor de placar por foto | OCR local no admin (tesseract.js), que só sugere o placar; o organizador confirma. Desde o PROMPT 05 fica dentro do formulário de resultado, junto da foto de evidência. Falta validar a precisão com fotos reais da tela de fim de jogo do FC 27. | Com fotos reais |
 | DP-22 | ~~Cruzamento dos grupos para o mata-mata~~ **Resolvida em 28/11/2026** | **Cruzado 1º x 2º**: 1º do A x 2º do B, 1º do B x 2º do A, e assim por diante; o mais bem colocado decide em casa (jogo de volta). Com número ímpar de grupos ou BYEs, completa pelas melhores campanhas (DP-16/DP-18). Mesmo grupo não se cruza na 1ª fase quando possível. Também decidido: **encerramento automático com confirmação** (pontos corridos: 1º, 2º e 3º da tabela; mata-mata: final e disputa de 3º; só grupos: organizador define o pódio com motivo público); temporada encerrada fica imutável, salvo ação auditada. **Rivalidades**: mínimo de confrontos configurável (padrão 10); freguesia/carrasco quando um lado tem pelo menos 70% das vitórias do confronto; equilibrada quando a diferença de vitórias é no máximo 1; fora disso, sem rótulo; números sempre exibidos. | — |
 | DP-23 | Mata-mata direto (sem grupos) | Como ordenar os inscritos no chaveamento quando não há fase de grupos: sorteio verificável, ranking histórico do Hall da Fama ou campanha da edição anterior? Até decidir, o formato "Mata-mata" não gera calendário (grupos + mata-mata funciona). | Antes de usar o formato |
+| DP-24 | ~~Punições por jogo sujo~~ **Resolvida em 30/11/2026** | **Resultado combinado**: derrota dupla por 0 x 3 para os dois jogadores e −3 pontos na tabela para cada um; reincidência pode levar à exclusão do campeonato (jogos restantes viram WO). **Segurar o resultado** (anti-jogo), com provas: o infrator perde por 1 x 0. Partidas de 4 minutos por tempo, ida e volta (regra de procedimento, no regulamento). Derrota dupla não existe no mata-mata (alguém precisa avançar). | — |
+| DP-25 | ~~Refazer sorteio~~ **Resolvida em 30/11/2026** | Só o organizador e só até o primeiro resultado da divisão. O sorteio anterior fica público como "substituído" com o motivo (semente e resultado continuam verificáveis); o calendário não jogado é desfeito. | — |
 
 ### Técnicas e operacionais
 

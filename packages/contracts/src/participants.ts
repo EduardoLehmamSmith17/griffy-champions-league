@@ -10,6 +10,12 @@ export const PARTICIPANTS_SCHEMA_VERSION = 1;
 /** Only hash-named images produced by the API are accepted, so published data can never point elsewhere. */
 export const imagePathSchema = z.string().regex(/^images\/(participants|crests)\/[a-f0-9]{64}\.webp$/);
 
+export const clubBadgeSchema = z.strictObject({
+  name: z.string().min(1).max(80),
+  crestPath: imagePathSchema.nullable(),
+  primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+});
+
 export const publicParticipantSchema = z.strictObject({
   id: z.uuid(),
   displayName: z.string().min(1).max(40),
@@ -21,6 +27,8 @@ export const publicParticipantSchema = z.strictObject({
       value: z.string().min(1).max(64),
     }),
   ),
+  /** Club the player is defending now (latest championship), shown next to the photo. */
+  club: clubBadgeSchema.nullable(),
 });
 
 export const publicParticipantsSchema = z.strictObject({

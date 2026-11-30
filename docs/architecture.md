@@ -258,7 +258,8 @@ Eventos ──▶ EffectiveResult (por partida) ──▶ Motor (puro)
 | `hall-of-fame.json` (implementado no PROMPT 07) | Rankings (maiores campeões por peso, finais, vices, participações, vitórias, gols, aproveitamento, jogos) com a composição de cada total, pódios dos campeonatos encerrados e importados, e o histórico público de títulos revogados |
 | `transparency.json` (implementado no PROMPT 04) | Sorteios oficiais: entradas canônicas, hash das entradas, compromisso, semente (depois da confirmação), resultado, motivo de cancelamento |
 | Histórico de correções | Exibido na Transparência a partir do `history` de `matches.json` (sem arquivo separado) |
-| `regulations/{slug}/{version}.json` | Regulamento congelado (Markdown a ser sanitizado no cliente) |
+| `regulations.json` (implementado no PROMPT 09) | Texto atual de cada campeonato com as regras do motor preenchidas e o histórico público de versões. O site sanitiza o Markdown com DOMPurify (lista fechada de tags) |
+| `og/{página}.png` (PROMPT 08) | Imagens de pré-visualização de links (1200 × 630), regeradas a cada publicação; o build do site escreve um HTML por página apontando para elas |
 
 Nomes de arquivo versionados por hash (`*.{hash}.json`) com manifesto sem cache longo permitem cache agressivo na borda. Detalhar no PROMPT 01/11.
 
@@ -279,6 +280,9 @@ Nomes de arquivo versionados por hash (`*.{hash}.json`) com manifesto sem cache 
 | Leitor de CSV (clubes, títulos históricos) | `Griffy.Application/Common/Csv.cs` | importações |
 | Seções do calendário (rodadas e fases do mata-mata) | `packages/contracts` (`matchSections`) | admin e site |
 | Hall da Fama e rivalidades (RankingCard, PodiumCard, RivalryCard) | `packages/ui` | admin e site |
+| Jogador com foto e escudo (PlayerChip), tabela (StandingsTable), chaveamento (BracketTree), regulamento seguro (SafeMarkdown) | `packages/ui` | admin e site |
+| Índice de pessoas (foto + clube atual) | `Griffy.Application/Publishing/PeopleIndex.cs` | participants.json, artes e telas do admin |
+| Renderizador de artes (SkiaSharp + Inter) | `Griffy.Infrastructure/Images/SkiaArtRenderer.cs` | artes e Open Graph |
 | Regras e cálculos | `Griffy.Domain` (motor puro) | API e testes |
 | Validação de entrada | `Griffy.Domain.Common.Validator` | todas as entidades |
 | Publicação automática | `Griffy.Api/Endpoints/Publication` | todos os endpoints que mudam dado público |
@@ -314,6 +318,7 @@ Resumo das camadas; requisitos completos no PRD §16. Cada controle tem teste ob
 | Banco e segredos | TLS obrigatório (`sslmode=verify-full`); usuário da aplicação com privilégios mínimos separado do de migrations; segredos em user-secrets/.env e GitHub Secrets; `.env.example` sem valores; 2FA em GitHub/Cloudflare/Neon | 01, 09 |
 | Cadeia de dependências | Lockfiles (`pnpm-lock.yaml`, `packages.lock.json` com `RestoreLockedMode` no CI); `nuget.config` só nuget.org com `<clear/>`; scripts de instalação bloqueados no pnpm (`onlyBuiltDependencies`); `pnpm audit`, `dotnet list package --vulnerable`; gitleaks; Dependabot; Actions fixadas por SHA com `permissions` mínimas | 01 |
 | Integridade | Commit-reveal; eventos imutáveis; auditoria pública de correções; teste de vazamento de campos privados e de dados de demonstração | 04, 05 |
+| Auditoria e recuperação | Log de auditoria em toda gravação (só nomes, nunca valores); backup com pg_dump (local e, quando ativado, diário para R2 privado); restauração sempre validada em banco separado e com confirmação digitada | 09 |
 
 Entrega do token local ao admin: o organizador cola o token uma vez, ele fica no `localStorage` da origem do admin e vai no cabeçalho `X-Griffy-Token`, que exige preflight CORS. Decisão e alternativas rejeitadas no ADR-005.
 

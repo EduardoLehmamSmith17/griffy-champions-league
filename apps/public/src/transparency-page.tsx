@@ -109,11 +109,18 @@ function DrawCard({ draw }: { draw: PublicDraw }) {
         <Badge>{drawStatusLabels[draw.status]}</Badge>
       </div>
 
-      <dl className="grid gap-2 text-xs">
-        <Hash label="Compromisso (SHA-256 da semente)" value={draw.commitment} />
-        <Hash label="Hash das entradas" value={draw.inputsHash} />
-        {draw.seed ? <Hash label="Semente revelada" value={draw.seed} testId="draw-seed" /> : null}
-      </dl>
+      <details className="rounded-lg bg-charcoal-900 p-3 text-sm">
+        <summary className="cursor-pointer font-medium">Dados técnicos da verificação</summary>
+        <p className="mt-2 text-xs text-charcoal-400">
+          Códigos matemáticos (hashes) que provam o sorteio. Não identificam ninguém; servem para qualquer
+          pessoa conferir.
+        </p>
+        <dl className="mt-2 grid gap-2 text-xs">
+          <Hash label="Compromisso (SHA-256 da semente)" value={draw.commitment} />
+          <Hash label="Hash das entradas" value={draw.inputsHash} />
+          {draw.seed ? <Hash label="Semente revelada" value={draw.seed} testId="draw-seed" /> : null}
+        </dl>
+      </details>
 
       {inputs.success ? (
         <details className="rounded-lg bg-charcoal-900 p-3 text-sm">

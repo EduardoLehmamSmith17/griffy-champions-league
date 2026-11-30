@@ -190,3 +190,89 @@
 @utility animate-ball-out {
   animation: griffy-ball-out 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
+
+/* Knockout tree: each round slides in after the previous one (BracketTree). */
+@keyframes bracket-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.bracket-in {
+  animation: bracket-in 450ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bracket-in {
+    animation: none;
+  }
+}
+
+/* Regulation (SafeMarkdown): readable typography without inline styles. */
+.regulation {
+  line-height: 1.65;
+}
+.regulation h1 {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 700;
+  margin: 0 0 1rem;
+}
+.regulation h2 {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 1.75rem 0 0.75rem;
+  color: var(--color-gold-300);
+}
+.regulation h3 {
+  font-weight: 600;
+  margin: 1.25rem 0 0.5rem;
+}
+.regulation p {
+  margin: 0.5rem 0;
+}
+.regulation ul,
+.regulation ol {
+  margin: 0.5rem 0 0.5rem 1.25rem;
+  list-style: disc;
+}
+.regulation ol {
+  list-style: decimal;
+}
+.regulation li {
+  margin: 0.25rem 0;
+}
+.regulation a {
+  color: var(--color-gold-300);
+  text-decoration: underline;
+}
+
+/* Print / "Exportar PDF": only the printable area, black on white. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    color: #111;
+    padding: 2rem;
+  }
+  .print-area .regulation h2 {
+    color: #6b4f16;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

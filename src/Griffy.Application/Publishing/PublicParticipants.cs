@@ -16,7 +16,8 @@ public sealed record PublicParticipant(
     string DisplayName,
     string? PhotoPath,
     IReadOnlyList<PublicPlatform> Platforms,
-    IReadOnlyList<PublicIdentity> Identities);
+    IReadOnlyList<PublicIdentity> Identities,
+    PublicClubBadge? Club);
 
 public sealed record PublicPlatform(string Code, string Name);
 

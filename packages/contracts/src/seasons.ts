@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { imagePathSchema } from './participants';
 
 /**
  * Public championships (seasons.json). Mirror of Griffy.Application.Publishing.PublicSeasons (C#),
@@ -74,6 +75,22 @@ export const publicSeasonSchema = z.strictObject({
           platform: z.string().min(1).max(20),
           club: z.string().min(1).max(80).nullable(),
           clubDefinedByOrganizer: z.boolean(),
+          crestPath: imagePathSchema.nullable(),
+        }),
+      ),
+      /** Knockout tree (DP-22): sides, aggregate and winner calculated by the engine. Empty before the knockout. */
+      bracket: z.array(
+        z.strictObject({
+          id: z.string().min(1).max(12),
+          roundName: z.string().min(1).max(40),
+          roundOrder: z.number().int().min(0),
+          legs: z.number().int().min(1).max(2),
+          homeId: z.uuid().nullable(),
+          awayId: z.uuid().nullable(),
+          homeGoals: z.number().int().min(0).nullable(),
+          awayGoals: z.number().int().min(0).nullable(),
+          shootoutWinnerId: z.uuid().nullable(),
+          winnerId: z.uuid().nullable(),
         }),
       ),
     }),
@@ -134,3 +151,5 @@ export const competitionCategoryLabels: Record<z.infer<typeof competitionCategor
   Cup: 'Copa',
   Friendly: 'Amistoso',
 };
+
+export type PublicBracketTie = z.infer<typeof publicSeasonSchema>['divisions'][number]['bracket'][number];

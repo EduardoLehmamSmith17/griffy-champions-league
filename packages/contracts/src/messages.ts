@@ -42,6 +42,7 @@ export const successMessages = {
   tokenSaved: 'Token salvo neste navegador.',
   drawPrepared: 'Sorteio preparado: compromisso publicado. Abra o modo apresentação quando quiser.',
   drawConfirmed: 'Sorteio confirmado: semente revelada e resultado publicado.',
+  drawRedone: 'Sorteio desfeito. Prepare o novo sorteio oficial; o anterior fica público como substituído.',
   drawCancelled: 'Sorteio cancelado. O compromisso fica visível no histórico público.',
   seasonFrozen: 'Inscrições fechadas e regras congeladas.',
   fixturesGenerated: 'Calendário gerado e publicado.',
@@ -50,6 +51,8 @@ export const successMessages = {
   knockoutGenerated: 'Mata-mata gerado pelo cruzamento 1º x 2º e publicado.',
   seasonClosed: 'Campeonato encerrado. Os títulos já estão no Hall da Fama.',
   seasonReopened: 'Campeonato reaberto. Os títulos foram revogados com o motivo público.',
+  punishmentApplied: 'Punição aplicada e publicada com o motivo.',
+  participantExcluded: 'Jogador excluído: os jogos restantes viraram WO para os adversários.',
   matchVoided: 'Partida anulada. O motivo aparece no histórico público.',
 } as const;
 

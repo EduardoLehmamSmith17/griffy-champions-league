@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { localPublishedData } from '../../tools/vite/local-published-data.ts';
+import { openGraphPages } from '../../tools/vite/og-pages.ts';
 import { vendorChunk } from '../../tools/vite/chunks.ts';
 import { buildHeadersFile, normalizeDataOrigin } from './security-headers.ts';
 
@@ -32,6 +33,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       localPublishedData(resolve(import.meta.dirname, '../..')),
       securityHeaders(dataOrigin),
+      openGraphPages(dataOrigin ?? '/data'),
     ],
     define: {
       'import.meta.env.VITE_PUBLIC_DATA_URL': JSON.stringify(dataOrigin ?? '/data'),

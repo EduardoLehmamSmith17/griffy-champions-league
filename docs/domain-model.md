@@ -321,6 +321,12 @@ Calendário: `FixtureGenerator` usa o motor puro (`RoundRobin`) sobre os grupos 
 
 Resultado oficial: o último evento, se for `Confirmed`, `Corrected` ou `Walkover`. Anulação tira a partida da tabela.
 
+### Punições (PROMPT 07+, DP-24)
+- `MatchState.DoubleDefeat` (evento `DoubleDefeat`): os dois perdem 0 x 3 (sem pontos, 3 gols sofridos cada). Só fora do mata-mata.
+- `MatchState.Forfeit` (evento `Forfeit`): anti-jogo, o infrator perde por 1 x 0.
+- `PointPenalty`: pontos descontados da tabela (−3 por jogador na combinação), sempre com motivo público; revogada (nunca apagada) quando o resultado punido muda.
+- Exclusão: os jogos restantes do jogador viram WO para os adversários (DP-07).
+
 ### MatchEvidence
 **Priv** (DP-09). Foto do placar (PNG/JPEG/WebP validada pela assinatura e regravada em WebP sem EXIF, guardada no banco) ou link https da gravação. Retenção de 1 ano (`ExpiresAt`). Nunca publicada.
 
@@ -341,6 +347,15 @@ Pódio (1º, 2º, 3º) de cada divisão encerrada ou importada do histórico: ca
 
 ### LeagueSettings
 Linha única: mínimo de confrontos para rótulo de rivalidade (padrão 10) e mínimo de partidas para o ranking de aproveitamento (padrão 10).
+
+### RegulationVersion (PROMPT 09)
+Regulamento em Markdown por campeonato, com `{{regras-do-motor}}` preenchido a partir da configuração. Rascunho editável até o fim das inscrições; congela junto com as regras; depois, cada mudança é uma nova versão pública com motivo; campeonato encerrado não muda.
+
+### AuditEntry (PROMPT 09)
+Escrito automaticamente em cada gravação (interceptor do EF): entidade, chave, ação e nomes dos campos alterados. Nunca guarda valores.
+
+### SeasonDraw.Superseded (DP-25)
+Sorteio confirmado e depois refeito pelo organizador antes de qualquer resultado; continua público e verificável.
 
 ## 8. Derivados (projeções)
 

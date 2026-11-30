@@ -1,6 +1,7 @@
 using Amazon.Runtime;
 using Amazon.S3;
 using Griffy.Application.Announcements;
+using Griffy.Application.Arts;
 using Griffy.Application.Assets;
 using Griffy.Application.Catalog;
 using Griffy.Application.Common;
@@ -10,6 +11,7 @@ using Griffy.Application.Honours;
 using Griffy.Application.Matches;
 using Griffy.Application.Participants;
 using Griffy.Application.Publishing;
+using Griffy.Application.Regulations;
 using Griffy.Application.Statistics;
 using Griffy.Infrastructure.Images;
 using Griffy.Infrastructure.Persistence;
@@ -25,8 +27,10 @@ public static class DependencyInjection
     public static IServiceCollection AddGriffyInfrastructure(this IServiceCollection services, IConfiguration configuration, string contentRoot)
     {
         var connectionString = configuration.GetConnectionString(PersistenceSetup.ConnectionStringName);
-        services.AddDbContext<GriffyDbContext>(options =>
+        services.AddSingleton<AuditInterceptor>();
+        services.AddDbContext<GriffyDbContext>((sp, options) =>
         {
+            options.AddInterceptors(sp.GetRequiredService<AuditInterceptor>());
             if (!string.IsNullOrWhiteSpace(connectionString))
             {
                 options.UseNpgsql(connectionString, PersistenceSetup.ConfigureNpgsql);
@@ -38,6 +42,7 @@ public static class DependencyInjection
         services.AddSingleton<IObjectStorage>(_ => CreateStorage(publishing, contentRoot));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
+        services.AddSingleton<IArtRenderer, SkiaArtRenderer>();
 
         services.AddScoped<ManifestPublisher>();
         services.AddScoped<AssetService>();
@@ -52,6 +57,8 @@ public static class DependencyInjection
         services.AddScoped<StatsService>();
         services.AddScoped<ClosingService>();
         services.AddScoped<HonoursService>();
+        services.AddScoped<ArtService>();
+        services.AddScoped<RegulationService>();
         return services;
     }
 

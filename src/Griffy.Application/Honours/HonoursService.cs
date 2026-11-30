@@ -8,6 +8,8 @@ namespace Griffy.Application.Honours;
 
 public sealed record SettingsDto(int RivalryMinimumMatches, int RankingMinimumMatches);
 
+public sealed record BrandDto(string LeagueName, string? Tagline);
+
 public sealed record HistoricalImportRequest(string Csv, string Source);
 
 public sealed record HistoricalRow(int Line, string Season, string Division, string GameVersion, CompetitionCategory Category, int Weight, IReadOnlyList<string> Podium, bool HadFinal, IReadOnlyList<string> Errors);
@@ -35,6 +37,20 @@ public sealed class HonoursService(IAppDbContext db, TimeProvider clock)
         s.Update(input.RivalryMinimumMatches, input.RankingMinimumMatches);
         await db.SaveChangesAsync(ct);
         return new SettingsDto(s.RivalryMinimumMatches, s.RankingMinimumMatches);
+    }
+
+    public async Task<BrandDto> BrandAsync(CancellationToken ct)
+    {
+        var s = await LoadSettingsAsync(ct);
+        return new BrandDto(s.LeagueName, s.Tagline);
+    }
+
+    public async Task<BrandDto> UpdateBrandAsync(BrandDto input, CancellationToken ct)
+    {
+        var s = await LoadSettingsAsync(ct);
+        s.UpdateBrand(input.LeagueName, input.Tagline);
+        await db.SaveChangesAsync(ct);
+        return new BrandDto(s.LeagueName, s.Tagline);
     }
 
     private async Task<LeagueSettings> LoadSettingsAsync(CancellationToken ct)

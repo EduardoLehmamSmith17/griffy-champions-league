@@ -11,7 +11,8 @@ public sealed record StandingRow(
     int GoalsAgainst,
     int Points,
     TieBreaker? DecidedBy,
-    bool UnresolvedTie)
+    bool UnresolvedTie,
+    int PenaltyPoints = 0)
 {
     public int GoalDifference => GoalsFor - GoalsAgainst;
 }
@@ -36,12 +37,21 @@ public static class StandingsCalculator
         public int GoalDifference => GoalsFor - GoalsAgainst;
     }
 
-    public static IReadOnlyList<StandingRow> Calculate(IReadOnlyCollection<Guid> participants, IEnumerable<MatchResult> results, ScoringRules rules)
+    /// <param name="penalties">Points removed from the table (punishments with a public reason), applied before ordering.</param>
+    public static IReadOnlyList<StandingRow> Calculate(
+        IReadOnlyCollection<Guid> participants, IEnumerable<MatchResult> results, ScoringRules rules, IReadOnlyDictionary<Guid, int>? penalties = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         var set = participants.ToHashSet();
         var relevant = results.Where(r => set.Contains(r.Home) && set.Contains(r.Away) && r.Home != r.Away).ToList();
         var stats = Accumulate(set, relevant, rules);
+        foreach (var (id, points) in penalties ?? new Dictionary<Guid, int>())
+        {
+            if (stats.TryGetValue(id, out var s))
+            {
+                s.Points -= points;
+            }
+        }
 
         var decidedBy = new Dictionary<Guid, TieBreaker?>();
         var unresolved = new HashSet<Guid>();
@@ -51,7 +61,7 @@ public static class StandingsCalculator
         {
             var s = stats[id];
             return new StandingRow(index + 1, id, s.Played, s.Wins, s.Draws, s.Losses, s.GoalsFor, s.GoalsAgainst, s.Points,
-                decidedBy.GetValueOrDefault(id), unresolved.Contains(id));
+                decidedBy.GetValueOrDefault(id), unresolved.Contains(id), penalties?.GetValueOrDefault(id) ?? 0);
         }).ToList();
     }
 
@@ -64,6 +74,18 @@ public static class StandingsCalculator
             var away = stats[r.Away];
             home.Played++;
             away.Played++;
+            if (r.BothLose)
+            {
+                foreach (var side in new[] { home, away })
+                {
+                    side.Losses++;
+                    side.GoalsAgainst += MatchResult.DoubleDefeatGoals;
+                    side.Points += rules.PointsLoss;
+                }
+
+                continue;
+            }
+
             home.GoalsFor += r.HomeGoals;
             home.GoalsAgainst += r.AwayGoals;
             away.GoalsFor += r.AwayGoals;

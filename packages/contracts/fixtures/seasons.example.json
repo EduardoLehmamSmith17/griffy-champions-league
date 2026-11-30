@@ -45,7 +45,8 @@
               "displayName": "Jogador Exemplo",
               "platform": "PS5",
               "club": null,
-              "clubDefinedByOrganizer": false
+              "clubDefinedByOrganizer": false,
+              "crestPath": null
             }
           ],
           "groups": [
@@ -53,6 +54,20 @@
               "name": "A",
               "platforms": ["PC", "PS5"],
               "participantIds": ["0193a000-0000-7000-8000-0000000000aa"]
+            }
+          ],
+          "bracket": [
+            {
+              "id": "F",
+              "roundName": "Final",
+              "roundOrder": 1,
+              "legs": 1,
+              "homeId": "0193a000-0000-7000-8000-0000000000aa",
+              "awayId": "0193a000-0000-7000-8000-0000000000ab",
+              "homeGoals": 1,
+              "awayGoals": 1,
+              "shootoutWinnerId": "0193a000-0000-7000-8000-0000000000aa",
+              "winnerId": "0193a000-0000-7000-8000-0000000000aa"
             }
           ]
         }

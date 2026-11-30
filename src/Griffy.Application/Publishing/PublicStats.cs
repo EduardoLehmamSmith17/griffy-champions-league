@@ -101,7 +101,7 @@ public static class PublicStatsBuilder
             .Where(m => m.OfficialResult is not null && !excluded.Contains(m.HomeId) && !excluded.Contains(m.AwayId))
             .Select(m => new StatMatch(
                 m.Id, m.HomeId, m.AwayId, m.OfficialResult!.HomeGoals, m.OfficialResult.AwayGoals, m.FirstRecordedAt!.Value,
-                season.Rules.PointsWin, season.Rules.PointsDraw, season.Rules.PointsLoss))
+                season.Rules.PointsWin, season.Rules.PointsDraw, season.Rules.PointsLoss, m.OfficialResult.BothLose))
             .ToList();
 
     private static T Block<T>(IEnumerable<StatMatch> matches, Func<IReadOnlyList<PublicPlayerStats>, PublicHighlights, T> create)

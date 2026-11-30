@@ -19,8 +19,11 @@ Hub de campeonatos de EA SPORTS FC entre amigos: gestão, sorteios verificáveis
 | Painel e estatísticas | Painel do campeonato atual (resumo, destaques, últimos e próximos jogos, avisos), estatísticas por temporada, carreira e versão do jogo, recordes (maior goleada, sequências, invencibilidade, jejum), perfil do jogador |
 | Mata-mata e encerramento | Mata-mata gerado da classificação dos grupos (1º x 2º cruzado), ida e volta, prorrogação e pênaltis, avanço automático, encerramento com pódio proposto pelo sistema e confirmado pelo organizador, reabertura auditada |
 | Hall da Fama e rivalidades | Rankings históricos somando todas as versões (títulos com peso por estrelas), pódios, importação de títulos antigos por CSV, rivalidades com rótulos transparentes (freguesia a partir de 70% das vitórias, mínimo configurável de confrontos) |
-| Site público | Início com o painel, Campeonato atual, Tabelas, Jogos (com mata-mata), Jogadores (com perfil), Rivalidades, Hall da Fama e Transparência (sorteios e histórico de correções) |
-| Segurança e usabilidade | Telas responsivas (celular a monitor grande), arquivar em vez de excluir, limite de requisições na API, CSP restritiva no site |
+| Site público | Início com o último campeão e o painel, Campeonato atual (com árvore do mata-mata), Tabelas, Jogos, Jogadores (com perfil), Rivalidades, Hall da Fama, Regulamento e Transparência |
+| Punições e sorteio | Derrota dupla (0 x 3 e −3 pontos), anti-jogo (derrota por 1 x 0), exclusão de jogador, refazer sorteio só pelo admin antes do 1º resultado |
+| Artes e links | Pré-jogo, resultado, tabela, artilharia, rivalidade, campeão e sorteio em 1080×1080, 1080×1920 e 1200×630, só com dados confirmados; pré-visualização de link por página |
+| Regulamento e operação | Regulamento versionado com as regras do motor preenchidas, exportação em PDF, marca da liga, auditoria de tudo, backup e restauração validada |
+| Segurança e usabilidade | Telas responsivas (celular a monitor grande), foto e escudo em todas as listas, arquivar em vez de excluir, limite de requisições na API, CSP restritiva no site |
 | Ferramentas | Leitor de placar por foto (beta, OCR local, dentro do lançamento de resultado) |
 
 ## Começando

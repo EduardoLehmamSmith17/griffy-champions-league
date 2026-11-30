@@ -1,0 +1,46 @@
+name: Backup database
+
+# Daily pg_dump of the official database (Neon) to a PRIVATE R2 bucket (PROMPT 09). Disabled until the accounts
+# exist: set repository variable BACKUP_ENABLED=true and the secrets NEON_BACKUP_URL (read-only role),
+# R2_BACKUP_ACCESS_KEY_ID, R2_BACKUP_SECRET_ACCESS_KEY, R2_ACCOUNT_ID and the variable R2_BACKUP_BUCKET.
+# No third-party actions: only the runner's docker and aws cli.
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-database
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: ${{ vars.BACKUP_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - name: Dump (pg_dump from the same Postgres major version)
+        env:
+          DATABASE_URL: ${{ secrets.NEON_BACKUP_URL }}
+        run: |
+          set -euo pipefail
+          file="griffy-$(date -u +%Y%m%d-%H%M%S).dump"
+          docker run --rm -e DATABASE_URL -v "$PWD:/out" postgres:19.0-alpine3.24 \
+            sh -c 'pg_dump "$DATABASE_URL" -Fc -f "/out/'"$file"'"'
+          test -s "$file"
+          echo "FILE=$file" >> "$GITHUB_ENV"
+      - name: Upload to the private R2 bucket
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          BUCKET: ${{ vars.R2_BACKUP_BUCKET }}
+        run: |
+          set -euo pipefail
+          aws s3 cp "$FILE" "s3://$BUCKET/db/$FILE" --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          rm -f "$FILE"

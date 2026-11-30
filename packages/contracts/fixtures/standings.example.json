@@ -19,7 +19,8 @@
           "goalDifference": 1,
           "points": 3,
           "decidedBy": "Points",
-          "unresolvedTie": false
+          "unresolvedTie": false,
+          "penaltyPoints": 0
         },
         {
           "position": 2,
@@ -33,9 +34,21 @@
           "goalDifference": -1,
           "points": 0,
           "decidedBy": "Points",
-          "unresolvedTie": false
+          "unresolvedTie": false,
+          "penaltyPoints": 0
         }
       ]
+    }
+  ],
+  "penalties": [
+    {
+      "seasonId": "0193a000-0000-7000-8000-0000000000c1",
+      "divisionId": "0193a000-0000-7000-8000-0000000000d1",
+      "participantId": "0193a000-0000-7000-8000-0000000000ab",
+      "matchId": null,
+      "points": 3,
+      "publicReason": "Resultado combinado comprovado pela gravação.",
+      "createdAt": "2026-11-30T18:00:00+00:00"
     }
   ]
 }

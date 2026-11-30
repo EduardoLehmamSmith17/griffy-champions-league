@@ -356,6 +356,18 @@ public sealed class Season
         }
     }
 
+    /// <summary>Undoes a confirmed draw (organizer action, before any result): groups, drawn clubs and bracket are cleared.</summary>
+    public void UndoDraw(Guid divisionId)
+    {
+        if (Status is not (SeasonStatus.Draw or SeasonStatus.InProgress))
+        {
+            throw new DomainValidationException("status", "O sorteio só pode ser refeito com o campeonato em andamento e antes de qualquer resultado.");
+        }
+
+        Division(divisionId).UndoDraw();
+        Status = SeasonStatus.Draw;
+    }
+
     private void Require(SeasonStatus expected, string message)
     {
         if (Status != expected)
@@ -507,6 +519,22 @@ public sealed class Division
         foreach (var assignment in result.Clubs)
         {
             _registrations.Single(r => r.ParticipantId == assignment.ParticipantId).AssignDrawnClub(assignment.ClubId);
+        }
+    }
+
+    internal void UndoDraw()
+    {
+        if (DrawId is null)
+        {
+            throw new DomainValidationException("draw", "Esta divisão ainda não tem sorteio confirmado.");
+        }
+
+        DrawId = null;
+        Groups = [];
+        Bracket = [];
+        foreach (var registration in _registrations.Where(r => r.ClubSource == ClubSource.Draw))
+        {
+            registration.ClearClub();
         }
     }
 

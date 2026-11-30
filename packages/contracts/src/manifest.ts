@@ -15,7 +15,10 @@ export const publicFileRefSchema = z.strictObject({
 export const publicManifestSchema = z.strictObject({
   schemaVersion: z.literal(MANIFEST_SCHEMA_VERSION),
   generatedAt: z.iso.datetime({ offset: true }),
-  league: z.strictObject({ name: z.string().min(1).max(120) }),
+  league: z.strictObject({
+    name: z.string().min(1).max(120),
+    tagline: z.string().min(1).max(140).nullable(),
+  }),
   currentSeason: z.string().min(1).nullable(),
   files: z.record(z.string(), publicFileRefSchema),
 });

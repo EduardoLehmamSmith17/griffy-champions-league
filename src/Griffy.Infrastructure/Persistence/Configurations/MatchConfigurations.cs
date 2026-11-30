@@ -1,7 +1,9 @@
 using Griffy.Domain.Announcements;
+using Griffy.Domain.Audit;
 using Griffy.Domain.Competition;
 using Griffy.Domain.Honours;
 using Griffy.Domain.Matches;
+using Griffy.Domain.Regulations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -84,6 +86,49 @@ internal sealed class LeagueSettingsConfiguration : IEntityTypeConfiguration<Lea
     {
         builder.ToTable("league_settings");
         builder.HasKey(s => s.Id);
-        builder.HasData(new { Id = LeagueSettings.SingletonId, RivalryMinimumMatches = 10, RankingMinimumMatches = 10 });
+        builder.Property(s => s.LeagueName).HasMaxLength(80);
+        builder.Property(s => s.Tagline).HasMaxLength(140);
+        builder.HasData(new { Id = LeagueSettings.SingletonId, RivalryMinimumMatches = 10, RankingMinimumMatches = 10, LeagueName = LeagueSettings.DefaultLeagueName });
+    }
+}
+
+internal sealed class PointPenaltyConfiguration : IEntityTypeConfiguration<PointPenalty>
+{
+    public void Configure(EntityTypeBuilder<PointPenalty> builder)
+    {
+        builder.ToTable("point_penalties");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.PublicReason).HasMaxLength(500);
+        builder.HasIndex(x => new { x.SeasonId, x.DivisionId });
+        builder.Ignore(x => x.IsActive);
+    }
+}
+
+internal sealed class RegulationVersionConfiguration : IEntityTypeConfiguration<RegulationVersion>
+{
+    public void Configure(EntityTypeBuilder<RegulationVersion> builder)
+    {
+        builder.ToTable("regulation_versions");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Markdown).HasMaxLength(RegulationVersion.MaxLength);
+        builder.Property(x => x.PublicReason).HasMaxLength(500);
+        builder.HasIndex(x => new { x.SeasonId, x.Number }).IsUnique();
+        builder.Ignore(x => x.IsFrozen);
+    }
+}
+
+internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEntry>
+{
+    public void Configure(EntityTypeBuilder<AuditEntry> builder)
+    {
+        builder.ToTable("audit_log");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).UseIdentityAlwaysColumn();
+        builder.Property(x => x.Entity).HasMaxLength(80);
+        builder.Property(x => x.EntityKey).HasMaxLength(80);
+        builder.Property(x => x.Action).HasMaxLength(20);
+        builder.Property(x => x.Fields).HasMaxLength(1000);
+        builder.Property(x => x.Reference).HasMaxLength(40);
+        builder.HasIndex(x => x.At);
     }
 }

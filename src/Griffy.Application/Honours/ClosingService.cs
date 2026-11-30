@@ -47,11 +47,12 @@ public sealed class ClosingService(IAppDbContext db, TimeProvider clock)
         var ids = season.Divisions.SelectMany(d => d.Registrations).Select(r => r.ParticipantId).ToList();
         var names = await db.Participants.AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.DisplayName, ct);
 
-        var divisions = season.Divisions.OrderBy(d => d.Order).Select(d => Propose(season, d, matches.Where(m => m.DivisionId == d.Id).ToList(), names)).ToList();
+        var penalties = await db.PointPenalties.AsNoTracking().Where(x => x.SeasonId == seasonId && x.RevokedAt == null).ToListAsync(ct);
+        var divisions = season.Divisions.OrderBy(d => d.Order).Select(d => Propose(season, d, matches.Where(m => m.DivisionId == d.Id).ToList(), names, MatchService.PenaltiesOf(penalties, d.Id))).ToList();
         return new ClosingProposalDto(season.Id, season.Category, season.Status == SeasonStatus.InProgress && divisions.All(d => d.PendingMatches == 0), divisions);
     }
 
-    private static DivisionClosingDto Propose(Season season, Division division, List<Match> matches, Dictionary<Guid, string> names)
+    private static DivisionClosingDto Propose(Season season, Division division, List<Match> matches, Dictionary<Guid, string> names, Dictionary<Guid, int> penalties)
     {
         var pending = matches.Count(m => m.State == MatchState.Scheduled);
         var candidates = division.Registrations
@@ -68,7 +69,8 @@ public sealed class ClosingService(IAppDbContext db, TimeProvider clock)
                     var table = StandingsCalculator.Calculate(
                         division.Registrations.Select(r => r.ParticipantId).ToList(),
                         matches.Select(m => m.OfficialResult).OfType<MatchResult>().ToList(),
-                        season.Rules);
+                        season.Rules,
+                        penalties);
                     if (table.Take(3).Any(r => r.UnresolvedTie))
                     {
                         return Result(null, null, null, false, "Empate sem critério no pódio: defina com a partida de desempate ou escolha com motivo público.");

@@ -149,6 +149,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         }
 
         season.CloseRegistrationAndFreeze(clock.GetUtcNow());
+        await Griffy.Application.Regulations.RegulationService.FreezeAsync(db, season, clock.GetUtcNow(), ct);
         await db.SaveChangesAsync(ct);
         return ToDto(season);
     }

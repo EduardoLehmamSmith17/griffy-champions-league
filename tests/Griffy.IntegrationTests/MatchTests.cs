@@ -119,6 +119,38 @@ public sealed class MatchTests(ApiWithDatabase api) : IClassFixture<ApiWithDatab
         Keys(standings.GetProperty("tables")[0].GetProperty("rows")[0]).ShouldBe(Keys(standingsFixture.GetProperty("tables")[0].GetProperty("rows")[0]));
     }
 
+    [Fact]
+    public async Task Punishments_change_the_table_publicly_and_follow_later_corrections()
+    {
+        var client = api.Client();
+        var (season, matches) = await ArrangeAsync(client, "Pun");
+        var groupA = matches.Where(m => m.GroupName == "A").ToList();
+        var fixedMatch = groupA[0];
+
+        await api.ReadAsync<MatchDto>(await Post(client, $"/api/matches/{fixedMatch.Id}/collusion", new CollusionInput("Resultado combinado comprovado pela gravação.")));
+        var table = (await api.ReadAsync<List<StandingTableDto>>(await client.GetAsync($"/api/seasons/{season.Id}/standings", Ct))).Single(t => t.Group == "A");
+        var home = table.Rows.Single(r => r.ParticipantId == fixedMatch.Home.ParticipantId);
+        (home.Losses, home.GoalsAgainst, home.Points, home.PenaltyPoints).ShouldBe((1, 3, -3, 3));
+
+        var standings = await PublishedAsync("standings.json");
+        standings.GetProperty("penalties").EnumerateArray().Count(p => p.GetProperty("matchId").GetString() == fixedMatch.Id.ToString()).ShouldBe(2);
+
+        // Correcting the punished match revokes its penalties (nothing is deleted).
+        await api.ReadAsync<MatchDto>(await Post(client, $"/api/matches/{fixedMatch.Id}/correct", new ScoreInput(1, 0, null, "Combinação não confirmada após revisão.", null)));
+        table = (await api.ReadAsync<List<StandingTableDto>>(await client.GetAsync($"/api/seasons/{season.Id}/standings", Ct))).Single(t => t.Group == "A");
+        table.Rows.ShouldAllBe(r => r.PenaltyPoints == 0);
+
+        // Anti-game: the offender loses 1 x 0.
+        var anti = await api.ReadAsync<MatchDto>(await Post(client, $"/api/matches/{groupA[1].Id}/anti-game", new AntiGameInput(groupA[1].Home.ParticipantId, "Segurou o resultado, provas anexadas.")));
+        (anti.State, anti.HomeGoals, anti.AwayGoals).ShouldBe((MatchState.Forfeit, 0, 1));
+
+        // Exclusion: every remaining match of the player becomes a walkover for the opponent.
+        var excluded = groupA[2].Away.ParticipantId;
+        var after = await api.ReadAsync<List<MatchDto>>(await Post(client, $"/api/seasons/{season.Id}/exclude", new ExcludeInput(excluded, "Reincidência em resultado combinado.")));
+        after.Where(m => m.Home.ParticipantId == excluded || m.Away.ParticipantId == excluded).ShouldAllBe(m => m.State != MatchState.Scheduled);
+        after.Where(m => m.State == MatchState.Walkover).ShouldAllBe(m => m.Events[m.Events.Count - 1].PublicReason!.StartsWith("Exclusão", StringComparison.Ordinal));
+    }
+
     private static List<string> Keys(JsonElement element) =>
         element.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToList();
 }

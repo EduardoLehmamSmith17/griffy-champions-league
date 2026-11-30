@@ -13,6 +13,12 @@ public enum DrawStatus
 
     /// <summary>Discarded before confirmation, with a public reason (stays visible in the public history).</summary>
     Cancelled = 2,
+
+    /// <summary>
+    /// Confirmed, then replaced by the organizer before any result (decided on 30/11/2026). Stays public with the
+    /// reason (stored in the cancel fields); a new verifiable draw is prepared.
+    /// </summary>
+    Superseded = 3,
 }
 
 /// <summary>
@@ -99,6 +105,21 @@ public sealed class SeasonDraw
         Status = DrawStatus.Cancelled;
         CancelledAt = now;
         CancelReason = string.IsNullOrEmpty(text) ? null : text;
+    }
+
+    public void Supersede(string reason, DateTimeOffset now)
+    {
+        if (Status != DrawStatus.Confirmed || IsTest)
+        {
+            throw new DomainValidationException("status", "Só um sorteio oficial confirmado pode ser refeito.");
+        }
+
+        var v = new Validator();
+        var text = v.Text(reason, "reason", "Motivo público", 10, 500);
+        v.ThrowIfInvalid();
+        Status = DrawStatus.Superseded;
+        CancelledAt = now;
+        CancelReason = text;
     }
 
     private void EnsureCommitted()

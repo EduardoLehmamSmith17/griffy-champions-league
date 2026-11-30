@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarPlus, Camera, Link2, Pencil, RotateCcw, Swords, Trophy } from 'lucide-react';
-import { formatScore, matchSections, matchStateLabels, resultEventLabels } from '@griffy/contracts';
-import { ClosingForm, ReopenForm } from './closing';
+import { CalendarPlus, Camera, Link2, Pencil, RotateCcw, Swords, Trophy, UserX } from 'lucide-react';
+import {
+  formatScore,
+  matchSections,
+  matchStateLabels,
+  resultEventLabels,
+  type PublicBracketTie,
+} from '@griffy/contracts';
+import { ClosingForm, ExcludeForm, ReopenForm } from './closing';
 import {
   Avatar,
   Badge,
@@ -15,6 +21,10 @@ import {
   Select,
   Tabs,
   TextInput,
+  BracketTree,
+  StandingsTable,
+  unknownPerson,
+  type Person,
 } from '@griffy/ui';
 import { apiFetch, apiObjectUrl, fieldError, publicDataUrl, uploadFile } from '../api';
 import { ErrorMessage, Loading, Panel } from '../components';
@@ -84,7 +94,7 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
   });
   const [tab, setTab] = useState<'games' | 'table'>('games');
   const [editing, setEditing] = useState<string | null>(null);
-  const [closing, setClosing] = useState<'close' | 'reopen' | null>(null);
+  const [closing, setClosing] = useState<'close' | 'reopen' | 'exclude' | null>(null);
   const knockout = useMutation({
     meta: { success: 'knockoutGenerated' },
     mutationFn: (divisionId: string) =>
@@ -116,6 +126,11 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-end gap-2">
         {season.data.status === 'InProgress' && matches.data.length > 0 ? (
+          <Button variant="ghost" onClick={() => setClosing('exclude')}>
+            <UserX aria-hidden="true" className="size-4" /> Excluir jogador
+          </Button>
+        ) : null}
+        {season.data.status === 'InProgress' && matches.data.length > 0 ? (
           <Button variant="outline" onClick={() => setClosing('close')}>
             <Trophy aria-hidden="true" className="size-4" /> Encerrar campeonato
           </Button>
@@ -135,7 +150,7 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
           { id: 'table', label: 'Tabela' },
         ]}
       />
-      {tab === 'table' ? <Standings seasonId={seasonId} /> : null}
+      {tab === 'table' ? <Standings seasonId={seasonId} matches={matches.data} /> : null}
       {tab === 'games'
         ? season.data.divisions.map((division) => {
             const list = matches.data.filter((m) => m.divisionId === division.id);
@@ -182,6 +197,19 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
       <ErrorMessage error={generate.error ?? knockout.error} />
       {closing === 'close' ? <ClosingForm seasonId={seasonId} onClose={() => setClosing(null)} /> : null}
       {closing === 'reopen' ? <ReopenForm seasonId={seasonId} onClose={() => setClosing(null)} /> : null}
+      {closing === 'exclude' ? (
+        <ExcludeForm
+          seasonId={seasonId}
+          players={[
+            ...new Map(
+              matches.data.flatMap((m) => [m.home, m.away]).map((p) => [p.participantId, p.name]),
+            ).entries(),
+          ]
+            .map(([id, name]) => ({ id, name }))
+            .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))}
+          onClose={() => setClosing(null)}
+        />
+      ) : null}
       {current ? (
         <ResultForm key={current.id} seasonId={seasonId} match={current} onClose={() => setEditing(null)} />
       ) : null}
@@ -218,7 +246,7 @@ function Rounds({ matches, onEdit }: { matches: Match[]; onEdit: ((id: string) =
                   <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2">
                     <Side side={m.home} align="right" />
                     <span className="min-w-14 text-center font-display text-lg font-bold text-gold-300">
-                      {formatScore({ ...m, homeId: m.home.participantId })}
+                      {formatScore({ ...m, homeId: m.home.participantId, state: m.state })}
                     </span>
                     <Side side={m.away} align="left" />
                   </div>
@@ -251,15 +279,21 @@ function Rounds({ matches, onEdit }: { matches: Match[]; onEdit: ((id: string) =
 }
 
 function Side({ side, align }: { side: MatchSide; align: 'left' | 'right' }) {
+  // Photo with the club crest (requested on 30/11/2026), name, club and platform.
   return (
     <span
       className={`flex min-w-0 items-center gap-2 ${align === 'right' ? 'flex-row-reverse text-right' : ''}`}
     >
-      <Avatar
-        name={side.name}
-        src={publicDataUrl(side.photoPath)}
-        className="hidden size-8 shrink-0 text-xs sm:flex"
-      />
+      <span className="relative hidden shrink-0 sm:block">
+        <Avatar name={side.name} src={publicDataUrl(side.photoPath)} className="size-9 text-xs" />
+        {side.crestPath ? (
+          <img
+            src={publicDataUrl(side.crestPath) ?? ''}
+            alt={side.club ? `Escudo do ${side.club}` : 'Escudo'}
+            className="absolute -bottom-1 -right-1 size-5 rounded-full bg-charcoal-900 object-contain p-0.5"
+          />
+        ) : null}
+      </span>
       <span className="flex min-w-0 flex-col leading-tight">
         <span className="truncate font-medium">{side.name}</span>
         <span className="truncate text-xs text-charcoal-400">
@@ -270,7 +304,8 @@ function Side({ side, align }: { side: MatchSide; align: 'left' | 'right' }) {
   );
 }
 
-type Mode = 'score' | 'walkover' | 'void';
+type Mode = 'score' | 'walkover' | 'penalty' | 'void';
+type Penalty = 'antiGame' | 'collusion';
 
 /** One modal saves everything (result + evidence) and closes. Every change is a new event in the history. */
 function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Match; onClose: () => void }) {
@@ -283,6 +318,7 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [winner, setWinner] = useState(match.home.participantId);
+  const [penalty, setPenalty] = useState<Penalty>('antiGame');
   const [photo, setPhoto] = useState<File | null>(null);
   const [link, setLink] = useState('');
   const level = home !== '' && home === away;
@@ -293,7 +329,14 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
 
   const save = useMutation({
     meta: {
-      success: mode === 'walkover' ? 'walkoverApplied' : mode === 'void' ? 'matchVoided' : 'resultSaved',
+      success:
+        mode === 'walkover'
+          ? 'walkoverApplied'
+          : mode === 'void'
+            ? 'matchVoided'
+            : mode === 'penalty'
+              ? 'punishmentApplied'
+              : 'resultSaved',
     },
     mutationFn: async () => {
       const base = `/api/matches/${match.id}`;
@@ -312,6 +355,12 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
         await apiFetch<Match>(`${base}/walkover`, {
           method: 'POST',
           json: { winnerId: winner, publicReason: reason },
+        });
+      } else if (mode === 'penalty') {
+        await apiFetch<Match>(penalty === 'collusion' ? `${base}/collusion` : `${base}/anti-game`, {
+          method: 'POST',
+          json:
+            penalty === 'collusion' ? { publicReason: reason } : { offenderId: winner, publicReason: reason },
         });
       } else {
         await apiFetch<Match>(`${base}/void`, { method: 'POST', json: { publicReason: reason } });
@@ -347,6 +396,7 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
           tabs={[
             { id: 'score', label: hasResult ? 'Corrigir placar' : 'Placar' },
             { id: 'walkover', label: 'WO' },
+            { id: 'penalty', label: 'Punição' },
             { id: 'void', label: 'Anular' },
           ]}
         />
@@ -417,6 +467,37 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
               <option value={match.away.participantId}>{match.away.name}</option>
             </Select>
           </Field>
+        ) : null}
+
+        {mode === 'penalty' ? (
+          <div className="flex flex-col gap-3">
+            <Field label="Infração" htmlFor="r-penalty">
+              <Select id="r-penalty" value={penalty} onChange={(e) => setPenalty(e.target.value as Penalty)}>
+                <option value="antiGame">Segurar o resultado (anti-jogo): infrator perde por 1 x 0</option>
+                {match.stage !== 'Knockout' ? (
+                  <option value="collusion">
+                    Resultado combinado: derrota dupla 0 x 3 e −3 pontos para os dois
+                  </option>
+                ) : null}
+              </Select>
+            </Field>
+            {penalty === 'antiGame' ? (
+              <Field label="Jogador punido" htmlFor="r-offender">
+                <Select id="r-offender" value={winner} onChange={(e) => setWinner(e.target.value)}>
+                  <option value={match.home.participantId}>{match.home.name}</option>
+                  <option value={match.away.participantId}>{match.away.name}</option>
+                </Select>
+              </Field>
+            ) : (
+              <p className="text-sm text-charcoal-300">
+                Os dois perdem por 0 x 3 e cada um perde 3 pontos na tabela. Na reincidência, use "Excluir
+                jogador" no calendário.
+              </p>
+            )}
+            <p className="text-xs text-charcoal-400">
+              Aplique só com provas (gravação). O motivo aparece no site.
+            </p>
+          </div>
         ) : null}
 
         {mode === 'void' ? (
@@ -561,68 +642,53 @@ function History({ match }: { match: Match }) {
   );
 }
 
-function Standings({ seasonId }: { seasonId: string }) {
+function Standings({ seasonId, matches }: { seasonId: string; matches: Match[] }) {
   const standings = useQuery({
     queryKey: standingsKey(seasonId),
     queryFn: () => apiFetch<StandingTable[]>(`/api/seasons/${seasonId}/standings`),
   });
+  const bracket = useQuery({
+    queryKey: ['bracket', seasonId, matches.length],
+    queryFn: () =>
+      apiFetch<{ divisionId: string; division: string; ties: PublicBracketTie[] }[]>(
+        `/api/seasons/${seasonId}/bracket`,
+      ),
+  });
+  // Photos and clubs come from the match sides already loaded for the calendar.
+  const sides = new Map(matches.flatMap((m) => [m.home, m.away]).map((side) => [side.participantId, side]));
+  const personOf = (id: string): Person => {
+    const side = sides.get(id);
+    return side
+      ? {
+          name: side.name,
+          photoUrl: publicDataUrl(side.photoPath),
+          club: side.club,
+          crestUrl: publicDataUrl(side.crestPath),
+        }
+      : unknownPerson;
+  };
   if (standings.isPending) return <Loading what="tabela" />;
   if (standings.isError) return <ErrorMessage error={standings.error} />;
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      {standings.data.map((t) => (
-        <Card key={`${t.divisionId}-${t.group ?? ''}`} className="overflow-x-auto p-0">
-          <h3 className="px-4 pt-3 font-display font-semibold">
-            {t.division}
-            {t.group ? ` · Grupo ${t.group}` : ''}
-          </h3>
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs uppercase tracking-wider text-charcoal-400">
-              <tr>
-                <th className="px-3 py-2">#</th>
-                <th className="px-3 py-2">Jogador</th>
-                <th className="px-2 py-2 text-right">
-                  <Hint label="P">Pontos</Hint>
-                </th>
-                <th className="px-2 py-2 text-right">
-                  <Hint label="J">Jogos</Hint>
-                </th>
-                <th className="px-2 py-2 text-right">
-                  <Hint label="V">Vitórias</Hint>
-                </th>
-                <th className="px-2 py-2 text-right">
-                  <Hint label="E">Empates</Hint>
-                </th>
-                <th className="px-2 py-2 text-right">
-                  <Hint label="D">Derrotas</Hint>
-                </th>
-                <th className="px-2 py-2 text-right">
-                  <Hint label="SG">Saldo de gols</Hint>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {t.rows.map((r) => (
-                <tr key={r.participantId} className="border-t border-charcoal-800">
-                  <td className="px-3 py-2">{r.position}</td>
-                  <td className="px-3 py-2">
-                    {r.name}
-                    {r.unresolvedTie && r.played > 0 ? (
-                      <Badge className="ml-2 border-warning text-warning">empate</Badge>
-                    ) : null}
-                  </td>
-                  <td className="px-2 py-2 text-right font-semibold text-gold-300">{r.points}</td>
-                  <td className="px-2 py-2 text-right">{r.played}</td>
-                  <td className="px-2 py-2 text-right">{r.wins}</td>
-                  <td className="px-2 py-2 text-right">{r.draws}</td>
-                  <td className="px-2 py-2 text-right">{r.losses}</td>
-                  <td className="px-2 py-2 text-right">{r.goalDifference}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      ))}
+    <div className="flex flex-col gap-6">
+      {(bracket.data ?? [])
+        .filter((d) => d.ties.length > 0)
+        .map((d) => (
+          <section key={d.divisionId} className="flex flex-col gap-3">
+            <h3 className="font-display text-lg font-semibold">Mata-mata · {d.division}</h3>
+            <BracketTree ties={d.ties} personOf={personOf} />
+          </section>
+        ))}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {standings.data.map((t) => (
+          <StandingsTable
+            key={`${t.divisionId}-${t.group ?? ''}`}
+            title={`${t.division}${t.group ? ` · Grupo ${t.group}` : ''}`}
+            rows={t.rows}
+            personOf={personOf}
+          />
+        ))}
+      </div>
     </div>
   );
 }

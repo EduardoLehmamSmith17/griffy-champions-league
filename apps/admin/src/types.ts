@@ -1,4 +1,5 @@
 import type { MatchState, PublicDashboard, PublicStats, ResultEventType } from '@griffy/contracts';
+import type { PersonView } from './people';
 
 /** DTOs of the local API (Griffy.Application). Enums travel as strings. */
 
@@ -243,7 +244,7 @@ export const seasonStatusLabels: Record<SeasonStatus, string> = {
 
 // ---------------------------------------------------------------- Draws (PROMPT 04)
 
-export type DrawStatus = 'Committed' | 'Confirmed' | 'Cancelled';
+export type DrawStatus = 'Committed' | 'Confirmed' | 'Cancelled' | 'Superseded';
 
 export interface DrawSummary {
   id: string;
@@ -290,6 +291,7 @@ export const drawStatusAdminLabels: Record<DrawStatus, string> = {
   Committed: 'Preparado (compromisso publicado)',
   Confirmed: 'Confirmado',
   Cancelled: 'Cancelado',
+  Superseded: 'Substituído (refeito pelo organizador)',
 };
 
 export type MatchStage = 'Group' | 'League' | 'Knockout';
@@ -381,6 +383,7 @@ export interface HonoursSettings {
 export interface WithNames<T> {
   data: T;
   names: Record<string, string>;
+  people: Record<string, PersonView>;
 }
 
 export interface HistoricalRow {
@@ -416,6 +419,7 @@ export interface StandingRow {
   points: number;
   decidedBy: TieBreaker | null;
   unresolvedTie: boolean;
+  penaltyPoints: number;
 }
 
 export interface StandingTable {
@@ -435,11 +439,13 @@ export interface AdminStats {
   stats: PublicStats;
   names: Record<string, string>;
   seasons: SeasonName[];
+  people: Record<string, PersonView>;
 }
 
 export interface AdminDashboard {
   dashboard: PublicDashboard;
   season: SeasonName | null;
+  people: Record<string, PersonView>;
 }
 
 export interface Announcement {

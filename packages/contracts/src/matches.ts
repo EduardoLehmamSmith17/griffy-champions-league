@@ -13,8 +13,22 @@ export const STANDINGS_SCHEMA_VERSION = 1;
 const goals = z.number().int().min(0).max(99);
 const datetime = z.iso.datetime({ offset: true });
 
-export const matchStateSchema = z.enum(['Scheduled', 'Confirmed', 'Walkover', 'Voided']);
-export const resultEventTypeSchema = z.enum(['Confirmed', 'Corrected', 'Walkover', 'Voided']);
+export const matchStateSchema = z.enum([
+  'Scheduled',
+  'Confirmed',
+  'Walkover',
+  'Voided',
+  'DoubleDefeat',
+  'Forfeit',
+]);
+export const resultEventTypeSchema = z.enum([
+  'Confirmed',
+  'Corrected',
+  'Walkover',
+  'Voided',
+  'DoubleDefeat',
+  'Forfeit',
+]);
 
 export const publicResultEventSchema = z.strictObject({
   sequence: z.number().int().min(1),
@@ -66,6 +80,7 @@ export const publicStandingRowSchema = z.strictObject({
   points: z.number().int(),
   decidedBy: tieBreakerSchema.nullable(),
   unresolvedTie: z.boolean(),
+  penaltyPoints: z.number().int().min(0),
 });
 
 export const publicStandingsSchema = z.strictObject({
@@ -77,6 +92,17 @@ export const publicStandingsSchema = z.strictObject({
       divisionId: z.uuid(),
       group: z.string().min(1).max(4).nullable(),
       rows: z.array(publicStandingRowSchema),
+    }),
+  ),
+  penalties: z.array(
+    z.strictObject({
+      seasonId: z.uuid(),
+      divisionId: z.uuid(),
+      participantId: z.uuid(),
+      matchId: z.uuid().nullable(),
+      points: z.number().int().min(1),
+      publicReason: z.string().min(1).max(500),
+      createdAt: datetime,
     }),
   ),
 });
@@ -103,6 +129,8 @@ export const matchStateLabels: Record<MatchState, string> = {
   Confirmed: 'Encerrado',
   Walkover: 'WO',
   Voided: 'Anulado',
+  DoubleDefeat: 'Derrota dupla',
+  Forfeit: 'Punição (anti-jogo)',
 };
 
 export const resultEventLabels: Record<ResultEventType, string> = {
@@ -110,12 +138,16 @@ export const resultEventLabels: Record<ResultEventType, string> = {
   Corrected: 'Resultado corrigido',
   Walkover: 'WO aplicado',
   Voided: 'Partida anulada',
+  DoubleDefeat: 'Derrota dupla (resultado combinado)',
+  Forfeit: 'Derrota por anti-jogo',
 };
 
 /** "2 x 1" or "1 x 1 (pên.)" — shootouts are never goals (DP-08). */
 export function formatScore(
-  match: Pick<PublicMatch, 'homeGoals' | 'awayGoals' | 'shootoutWinnerId' | 'homeId'>,
+  match: Pick<PublicMatch, 'homeGoals' | 'awayGoals' | 'shootoutWinnerId' | 'homeId'> & { state?: string },
 ): string {
+  // Fixed result: both players lose 0 x 3 (decided on 30/11/2026).
+  if (match.state === 'DoubleDefeat') return 'Derrota dupla';
   if (match.homeGoals == null || match.awayGoals == null) return '–';
   const base = `${String(match.homeGoals)} x ${String(match.awayGoals)}`;
   if (!match.shootoutWinnerId) return base;

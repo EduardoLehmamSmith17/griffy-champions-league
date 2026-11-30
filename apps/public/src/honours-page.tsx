@@ -1,5 +1,5 @@
 import { Card, EmptyState, PageHeader, PodiumCard, RankingCard, RivalryCard, RivalryRules } from '@griffy/ui';
-import { useHallOfFame, useNames, useRivalries } from './data';
+import { useHallOfFame, usePeople, useRivalries } from './data';
 import type { PublicPage } from './navigation';
 
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'America/Sao_Paulo' });
@@ -18,7 +18,8 @@ function Loading({ page, what }: { page: PublicPage; what: string }) {
 /** Hall of Fame (PRD §11): rankings across every game version, podiums and the public history of revoked titles. */
 export function HallOfFamePage({ page }: { page: PublicPage }) {
   const hall = useHallOfFame();
-  const nameOf = useNames();
+  const personOf = usePeople();
+  const nameOf = (id: string) => personOf(id).name;
   if (hall.isPending) return <Loading page={page} what="Hall da Fama" />;
   const data = hall.data;
   if (!data || (data.podiums.length === 0 && data.rankings.every((r) => r.entries.length === 0))) {
@@ -42,7 +43,7 @@ export function HallOfFamePage({ page }: { page: PublicPage }) {
           <h2 className="font-display text-xl font-semibold">Campeões</h2>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {data.podiums.map((p) => (
-              <PodiumCard key={`${p.season}-${p.division}`} podium={p} nameOf={nameOf} />
+              <PodiumCard key={`${p.season}-${p.division}`} podium={p} personOf={personOf} />
             ))}
           </div>
         </section>
@@ -55,7 +56,7 @@ export function HallOfFamePage({ page }: { page: PublicPage }) {
         </p>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {data.rankings.map((r) => (
-            <RankingCard key={r.key} ranking={r} nameOf={nameOf} />
+            <RankingCard key={r.key} ranking={r} personOf={personOf} />
           ))}
         </div>
       </section>
@@ -79,7 +80,7 @@ export function HallOfFamePage({ page }: { page: PublicPage }) {
 /** Rivalries (PRD §10): pairs that met most, labels with transparent criteria and the numbers behind them. */
 export function RivalriesPage({ page }: { page: PublicPage }) {
   const rivalries = useRivalries();
-  const nameOf = useNames();
+  const personOf = usePeople();
   if (rivalries.isPending) return <Loading page={page} what="rivalidades" />;
   const data = rivalries.data;
   if (!data || data.rivalries.length === 0) {
@@ -103,7 +104,7 @@ export function RivalriesPage({ page }: { page: PublicPage }) {
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         {data.rivalries.slice(0, 30).map((r) => (
-          <RivalryCard key={`${r.playerA}-${r.playerB}`} rivalry={r} nameOf={nameOf} />
+          <RivalryCard key={`${r.playerA}-${r.playerB}`} rivalry={r} personOf={personOf} />
         ))}
       </div>
     </>

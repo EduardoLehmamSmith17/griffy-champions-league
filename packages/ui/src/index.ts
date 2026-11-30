@@ -14,3 +14,8 @@ export { Modal, type ModalProps } from './Modal';
 export { Hint } from './Hint';
 export { FormStrip, HighlightsGrid, PlayerRecords, PlayerStatsTable, StatTile, type NameOf } from './Stats';
 export { PodiumCard, RankingCard, RivalryCard, RivalryRules } from './Honours';
+export { PlayerChip } from './Person';
+export { unknownPerson, type Person, type PersonOf } from './person-utils';
+export { BracketTree } from './Bracket';
+export { StandingsTable, type StandingRowView } from './Standings';
+export { SafeMarkdown } from './Markdown';

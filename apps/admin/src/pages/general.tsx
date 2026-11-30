@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, CircleAlert, Upload } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, PageHeader } from '@griffy/ui';
-import { apiFetch, getLocalToken, isTokenAutomatic, setLocalToken } from '../api';
+import { Badge, Button, Card, EmptyState, Field, PageHeader, TextInput } from '@griffy/ui';
+import { apiFetch, fieldError, getLocalToken, isTokenAutomatic, setLocalToken } from '../api';
+import { ErrorMessage } from '../components';
 import type { AdminPage } from '../navigation';
 
 function useApiHealth() {
@@ -50,6 +51,7 @@ export function SettingsPage({ page }: { page: AdminPage }) {
     <>
       <PageHeader eyebrow="Administração" title={page.label} description={page.description} />
       <div className="grid gap-4 lg:grid-cols-2">
+        <BrandCard />
         <Card>
           <h2 className="font-display text-lg font-semibold">Token local da API</h2>
           {isTokenAutomatic() ? (
@@ -120,5 +122,79 @@ export function SectionPage({ page }: { page: AdminPage }) {
         description={`Funcionalidade prevista no ${page.step} do PRD.`}
       />
     </>
+  );
+}
+
+interface Brand {
+  leagueName: string;
+  tagline: string | null;
+}
+
+/** Brand (PROMPT 09): league name and tagline used by the site, the arts and the link previews. */
+function BrandCard() {
+  const brand = useQuery({ queryKey: ['brand'], queryFn: () => apiFetch<Brand>('/api/settings/brand') });
+  if (brand.isPending) return <Card>Carregando marca…</Card>;
+  if (brand.isError)
+    return (
+      <Card>
+        <ErrorMessage error={brand.error} />
+      </Card>
+    );
+  return <BrandForm key={brand.data.leagueName + (brand.data.tagline ?? '')} initial={brand.data} />;
+}
+
+function BrandForm({ initial }: { initial: Brand }) {
+  const queryClient = useQueryClient();
+  const [leagueName, setLeagueName] = useState(initial.leagueName);
+  const [tagline, setTagline] = useState(initial.tagline ?? '');
+  const save = useMutation({
+    meta: { success: 'saved' },
+    mutationFn: () =>
+      apiFetch<Brand>('/api/settings/brand', {
+        method: 'PUT',
+        json: { leagueName, tagline: tagline.trim() || null },
+      }),
+    onSuccess: (data) => queryClient.setQueryData(['brand'], data),
+  });
+  return (
+    <Card>
+      <h2 className="font-display text-lg font-semibold">Marca</h2>
+      <form
+        className="mt-3 flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <Field label="Nome da liga" htmlFor="brand-name" error={fieldError(save.error, 'leagueName')}>
+          <TextInput
+            id="brand-name"
+            required
+            maxLength={80}
+            value={leagueName}
+            onChange={(e) => setLeagueName(e.target.value)}
+          />
+        </Field>
+        <Field
+          label="Frase de apresentação (opcional)"
+          htmlFor="brand-tagline"
+          hint="Aparece no início do site e nas pré-visualizações de link."
+          error={fieldError(save.error, 'tagline')}
+        >
+          <TextInput
+            id="brand-tagline"
+            maxLength={140}
+            value={tagline}
+            onChange={(e) => setTagline(e.target.value)}
+          />
+        </Field>
+        <ErrorMessage error={save.error} />
+        <div>
+          <Button type="submit" disabled={save.isPending}>
+            Salvar marca
+          </Button>
+        </div>
+      </form>
+    </Card>
   );
 }

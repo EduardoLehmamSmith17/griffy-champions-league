@@ -1,4 +1,5 @@
 using Griffy.Application.Matches;
+using Microsoft.EntityFrameworkCore;
 
 namespace Griffy.Api.Endpoints;
 
@@ -7,6 +8,15 @@ public static class MatchEndpoints
     public static void MapMatchEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/seasons/{seasonId:guid}/matches", (Guid seasonId, MatchService s, CancellationToken ct) => s.ListAsync(seasonId, ct));
+        app.MapGet("/api/seasons/{seasonId:guid}/bracket", async (Guid seasonId, Griffy.Application.Common.IAppDbContext db, CancellationToken ct) =>
+        {
+            var season = await db.Seasons.AsNoTracking().FirstOrDefaultAsync(s => s.Id == seasonId, ct)
+                ?? throw new Griffy.Application.Common.NotFoundException("Campeonato não encontrado.");
+            var matches = await db.Matches.AsNoTracking().Where(m => m.SeasonId == seasonId && m.Stage == Griffy.Domain.Matches.MatchStage.Knockout).ToListAsync(ct);
+            return season.Divisions.OrderBy(d => d.Order)
+                .Select(d => new { DivisionId = d.Id, Division = d.Name, Ties = Griffy.Application.Publishing.PublicSeasonsBuilder.Bracket(d, matches.Where(m => m.DivisionId == d.Id).ToList()) })
+                .ToList();
+        });
         app.MapGet("/api/seasons/{seasonId:guid}/standings", (Guid seasonId, MatchService s, CancellationToken ct) => s.StandingsAsync(seasonId, ct));
         app.MapPost("/api/seasons/{seasonId:guid}/divisions/{divisionId:guid}/fixtures",
             async (Guid seasonId, Guid divisionId, MatchService s, HttpContext http, CancellationToken ct) =>
@@ -23,6 +33,13 @@ public static class MatchEndpoints
             await Publication.AfterChangeAsync(http, await s.CorrectAsync(id, input, ct)));
         matches.MapPost("/{id:guid}/walkover", async (Guid id, WalkoverInput input, MatchService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.WalkoverAsync(id, input, ct)));
+        // Punishments (decided on 30/11/2026), always with a public reason.
+        matches.MapPost("/{id:guid}/collusion", async (Guid id, CollusionInput input, MatchService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.CollusionAsync(id, input, ct)));
+        matches.MapPost("/{id:guid}/anti-game", async (Guid id, AntiGameInput input, MatchService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.AntiGameAsync(id, input, ct)));
+        app.MapPost("/api/seasons/{seasonId:guid}/exclude", async (Guid seasonId, ExcludeInput input, MatchService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.ExcludeAsync(seasonId, input, ct)));
         matches.MapPost("/{id:guid}/void", async (Guid id, VoidInput input, MatchService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.VoidAsync(id, input, ct)));
 

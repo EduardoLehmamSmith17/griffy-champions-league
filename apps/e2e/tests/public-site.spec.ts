@@ -12,7 +12,7 @@ function builtCsp(): string {
 const manifest = (leagueName: string) => ({
   schemaVersion: 1,
   generatedAt: '2026-11-28T12:00:00.1234567+00:00',
-  league: { name: leagueName },
+  league: { name: leagueName, tagline: null },
   currentSeason: null,
   files: {},
 });
@@ -113,6 +113,7 @@ const player = (displayName: string, extra: Record<string, unknown> = {}) => ({
   photoPath: null,
   platforms: [{ code: 'PS5', name: 'PlayStation 5' }],
   identities: [{ kind: 'Psn', value: 'psn-publica' }],
+  club: null,
   ...extra,
 });
 
@@ -179,7 +180,7 @@ test('current season shows frozen rules, platform exception and entrants', async
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Griffy Champions League · Temporada 1');
   await expect(page.getByText('Só um jogador de PC inscrito nesta edição.')).toBeVisible();
   await expect(page.getByTestId('rules-hash')).toHaveText('9f86d081884c7d65');
-  await expect(page.getByTestId('entrant-name')).toHaveText('Jogador Exemplo');
+  await expect(page.getByTestId('entrant-name')).toContainText('Jogador Exemplo');
   await expect(page.getByText('Confronto direto')).toBeVisible();
 });
 
@@ -404,4 +405,68 @@ test('revoked title reasons with XSS payloads are rendered as text (D10)', async
   await page.goto('/hall-da-fama');
   await expect(page.getByText(payload, { exact: false })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+});
+
+test('home highlights the last champion with the final and the opponent', async ({ page }) => {
+  await serveStats(page);
+  await page.goto('/');
+  await expect(page.getByTestId('champion-name')).toHaveText('Jogador Exemplo');
+  await expect(page.getByTestId('champion-final')).toContainText('2 x 1');
+});
+
+test('tables show the knockout tree with the aggregate and the winner', async ({ page }) => {
+  await serveResults(page);
+  await page.goto('/tabelas');
+  const tie = page.getByTestId('bracket-tie');
+  await expect(tie).toHaveCount(1);
+  await expect(tie).toContainText('pênaltis');
+});
+
+async function serveRegulation(page: Page, markdown?: string) {
+  const regulations = structuredClone(fixture('regulations.example.json')) as {
+    regulations: { markdown: string }[];
+  };
+  const first = regulations.regulations[0];
+  if (markdown && first) first.markdown = markdown;
+  await serveManifest(page, {
+    ...manifest('Griffy Champions League'),
+    league: { name: 'Griffy Champions League', tagline: 'Todo domingo tem final' },
+    currentSeason: seasonsFixture.seasons[0]?.id ?? null,
+    files: {
+      regulations: { path: 'regulations.json', sha256: 'c'.repeat(64) },
+      seasons: { path: 'seasons.json', sha256: 'd'.repeat(64) },
+    },
+  });
+  await page.route('**/data/regulations.json', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(regulations) }),
+  );
+  await page.route('**/data/seasons.json', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(seasonsFixture) }),
+  );
+}
+
+test('regulation is rendered with its public version history', async ({ page }) => {
+  await serveRegulation(page);
+  await page.goto('/regulamento');
+  await expect(page.getByTestId('regulation').getByRole('heading', { name: 'Jogo limpo' })).toBeVisible();
+  await expect(page.getByTestId('regulation')).toContainText('4 minutos');
+  await expect(page.getByTestId('regulation-history')).toContainText('Correção de digitação.');
+});
+
+test('regulation markdown is sanitized: scripts and handlers never run (D10)', async ({ page }) => {
+  await serveRegulation(
+    page,
+    '# Regras\n\n<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>\n\n[link](javascript:alert(1))',
+  );
+  await page.goto('/regulamento');
+  await expect(page.getByTestId('regulation').getByRole('heading', { name: 'Regras' })).toBeVisible();
+  await expect(page.getByTestId('regulation').locator('img, script')).toHaveCount(0);
+  await expect(page.getByTestId('regulation').locator('a[href^="javascript"]')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+});
+
+test('home shows the league tagline from the brand settings', async ({ page }) => {
+  await serveRegulation(page);
+  await page.goto('/');
+  await expect(page.getByTestId('league-tagline')).toHaveText('Todo domingo tem final');
 });

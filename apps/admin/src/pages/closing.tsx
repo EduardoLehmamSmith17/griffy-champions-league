@@ -280,3 +280,84 @@ export function ReopenForm({ seasonId, onClose }: { seasonId: string; onClose: (
     </Panel>
   );
 }
+
+/** Exclusion (repeat offence or withdrawal): every remaining match of the player becomes a walkover (DP-07). */
+export function ExcludeForm({
+  seasonId,
+  players,
+  onClose,
+}: {
+  seasonId: string;
+  players: { id: string; name: string }[];
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [participantId, setParticipantId] = useState('');
+  const [reason, setReason] = useState('');
+  const exclude = useMutation({
+    meta: { success: 'participantExcluded' },
+    mutationFn: () =>
+      apiFetch(`/api/seasons/${seasonId}/exclude`, {
+        method: 'POST',
+        json: { participantId, publicReason: reason },
+      }),
+    onSuccess: async () => {
+      await Promise.all(
+        [['matches', seasonId], ['standings', seasonId], ['stats'], ['dashboard']].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      );
+      onClose();
+    },
+  });
+  return (
+    <Panel title="Excluir jogador do campeonato" onClose={onClose}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          exclude.mutate();
+        }}
+      >
+        <p className="text-sm text-charcoal-300">
+          Para reincidência em resultado combinado ou desistência. Todos os jogos que ainda faltam viram WO
+          para os adversários, com o motivo público. Resultados já jogados continuam valendo.
+        </p>
+        <Field label="Jogador" htmlFor="ex-player" error={fieldError(exclude.error, 'participantId')}>
+          <Select
+            id="ex-player"
+            required
+            value={participantId}
+            onChange={(e) => setParticipantId(e.target.value)}
+          >
+            <option value="">Escolha</option>
+            {players.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Motivo público" htmlFor="ex-reason" error={fieldError(exclude.error, 'publicReason')}>
+          <TextInput
+            id="ex-reason"
+            required
+            minLength={5}
+            maxLength={480}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Field>
+        <ErrorMessage error={exclude.error} />
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" variant="danger" disabled={exclude.isPending}>
+            Excluir
+          </Button>
+        </div>
+      </form>
+    </Panel>
+  );
+}

@@ -14,7 +14,8 @@ public sealed record PublicDashboard(
     int SchemaVersion,
     DateTimeOffset GeneratedAt,
     PublicDashboardSeason? CurrentSeason,
-    IReadOnlyList<PublicAnnouncement> Announcements)
+    IReadOnlyList<PublicAnnouncement> Announcements,
+    PublicLastChampion? LastChampion)
 {
     public const int CurrentSchemaVersion = 1;
     public const string Key = "dashboard.json";
@@ -32,6 +33,22 @@ public sealed record PublicDashboardSeason(
     IReadOnlyList<Guid> UpcomingMatchIds);
 
 public sealed record PublicAnnouncement(Guid Id, string Title, string Body, DateOnly? ExpiresOn);
+
+/// <summary>
+/// Banner of the latest champion (requested on 30/11/2026): who won, with which club, against whom and the score of
+/// the final (one entry per leg). League titles have no final; historical imports have no club.
+/// </summary>
+public sealed record PublicLastChampion(
+    string Season,
+    string Division,
+    string GameVersion,
+    Guid ChampionId,
+    Guid? RunnerUpId,
+    string? Club,
+    string? CrestPath,
+    IReadOnlyList<PublicFinalLeg> Final);
+
+public sealed record PublicFinalLeg(Guid HomeId, Guid AwayId, int HomeGoals, int AwayGoals, Guid? ShootoutWinnerId);
 
 public static class PublicDashboardBuilder
 {
@@ -65,6 +82,47 @@ public static class PublicDashboardBuilder
                     .Take(PublicDashboard.CardCount).Select(m => m.Id).ToList());
         }
 
-        return new PublicDashboard(PublicDashboard.CurrentSchemaVersion, now, current, announcements);
+        return new PublicDashboard(PublicDashboard.CurrentSchemaVersion, now, current, announcements, await LastChampionAsync(db, includeDemo, ct));
+    }
+
+    private static async Task<PublicLastChampion?> LastChampionAsync(IAppDbContext db, bool includeDemo, CancellationToken ct)
+    {
+        var hidden = includeDemo ? [] : await db.Seasons.AsNoTracking().Where(s => s.IsDemo || s.ArchivedAt != null).Select(s => s.Id).ToListAsync(ct);
+        var demoPeople = includeDemo ? [] : await db.Participants.AsNoTracking().Where(p => p.IsDemo).Select(p => p.Id).ToListAsync(ct);
+        var titles = await db.TitleRecords.AsNoTracking()
+            .Where(t => t.RevokedAt == null && (t.SeasonId == null || !hidden.Contains(t.SeasonId.Value)) && !demoPeople.Contains(t.ParticipantId))
+            .OrderByDescending(t => t.RecordedAt)
+            .ToListAsync(ct);
+        var champion = titles.FirstOrDefault(t => t.Position == 1);
+        if (champion is null)
+        {
+            return null;
+        }
+
+        var runnerUp = titles.FirstOrDefault(t => t.Position == 2 && t.SeasonLabel == champion.SeasonLabel && t.DivisionName == champion.DivisionName && t.SeasonId == champion.SeasonId);
+        string? club = null;
+        string? crest = null;
+        var final = new List<PublicFinalLeg>();
+        if (champion.SeasonId is { } seasonId && await db.Seasons.AsNoTracking().FirstOrDefaultAsync(s => s.Id == seasonId, ct) is { } season
+            && season.Divisions.FirstOrDefault(d => d.Id == champion.DivisionId) is { } division)
+        {
+            if (division.Registrations.FirstOrDefault(r => r.ParticipantId == champion.ParticipantId)?.ClubEditionId is { } edition)
+            {
+                var row = await db.ClubEditions.AsNoTracking().Where(e => e.Id == edition)
+                    .Join(db.Clubs.AsNoTracking(), e => e.ClubId, c => c.Id, (e, c) => new { c.Name, c.CrestAssetId }).FirstOrDefaultAsync(ct);
+                club = row?.Name;
+                crest = row?.CrestAssetId is { } asset ? await db.Assets.AsNoTracking().Where(a => a.Id == asset).Select(a => a.StorageKey).FirstOrDefaultAsync(ct) : null;
+            }
+
+            var finalTie = Griffy.Domain.Competition.Engine.BracketProgress.Final(division.Bracket);
+            if (finalTie is not null)
+            {
+                var legs = await db.Matches.AsNoTracking().Where(m => m.DivisionId == division.Id && m.TieId == finalTie.Id).OrderBy(m => m.Leg).ToListAsync(ct);
+                final.AddRange(legs.Where(m => m.OfficialResult is not null).Select(m => new PublicFinalLeg(
+                    m.HomeId, m.AwayId, m.OfficialResult!.HomeGoals, m.OfficialResult.AwayGoals, m.Current?.ShootoutWinnerId)));
+            }
+        }
+
+        return new PublicLastChampion(champion.SeasonLabel, champion.DivisionName, champion.GameVersion, champion.ParticipantId, runnerUp?.ParticipantId, club, crest, final);
     }
 }
