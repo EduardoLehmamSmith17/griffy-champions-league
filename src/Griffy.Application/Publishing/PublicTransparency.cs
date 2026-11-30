@@ -51,7 +51,8 @@ public static class PublicTransparencyBuilder
                 continue;
             }
 
-            var confirmed = draw.Status == DrawStatus.Confirmed;
+            // Superseded draws were confirmed before: seed and result stay public so they remain verifiable.
+            var confirmed = draw.Status is DrawStatus.Confirmed or DrawStatus.Superseded;
             list.Add(new PublicDraw(
                 draw.Id,
                 season.Id,

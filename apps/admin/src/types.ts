@@ -243,7 +243,7 @@ export const seasonStatusLabels: Record<SeasonStatus, string> = {
 
 // ---------------------------------------------------------------- Draws (PROMPT 04)
 
-export type DrawStatus = 'Committed' | 'Confirmed' | 'Cancelled';
+export type DrawStatus = 'Committed' | 'Confirmed' | 'Cancelled' | 'Superseded';
 
 export interface DrawSummary {
   id: string;
@@ -290,6 +290,7 @@ export const drawStatusAdminLabels: Record<DrawStatus, string> = {
   Committed: 'Preparado (compromisso publicado)',
   Confirmed: 'Confirmado',
   Cancelled: 'Cancelado',
+  Superseded: 'Substituído (refeito pelo organizador)',
 };
 
 export type MatchStage = 'Group' | 'League' | 'Knockout';

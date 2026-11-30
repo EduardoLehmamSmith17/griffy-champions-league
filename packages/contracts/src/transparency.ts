@@ -15,7 +15,7 @@ export const publicDrawSchema = z.strictObject({
   seasonId: z.uuid(),
   season: z.string().min(1).max(140),
   division: z.string().min(1).max(40),
-  status: z.enum(['Committed', 'Confirmed', 'Cancelled']),
+  status: z.enum(['Committed', 'Confirmed', 'Cancelled', 'Superseded']),
   algorithm: z.string().min(1).max(40),
   createdAt: z.iso.datetime({ offset: true }),
   inputsCanonical: z.string().min(2),
@@ -45,4 +45,5 @@ export const drawStatusLabels: Record<PublicDraw['status'], string> = {
   Committed: 'Compromisso publicado — aguardando o sorteio',
   Confirmed: 'Confirmado — semente revelada',
   Cancelled: 'Cancelado antes da confirmação',
+  Superseded: 'Substituído pelo organizador antes de qualquer resultado',
 };

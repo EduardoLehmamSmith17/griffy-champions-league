@@ -134,6 +134,29 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock)
         return Summary(draw, season);
     }
 
+    /// <summary>
+    /// Organizer-only redraw (decided on 30/11/2026): allowed while no match of the division has a result. The old
+    /// draw stays public as "substituído" with the reason; unplayed fixtures are rebuilt after the new draw.
+    /// </summary>
+    public async Task<DrawSummaryDto> RedrawAsync(Guid seasonId, Guid divisionId, CancelDrawInput input, CancellationToken ct)
+    {
+        var season = await db.Seasons.FirstOrDefaultAsync(s => s.Id == seasonId, ct) ?? throw new NotFoundException("Campeonato não encontrado.");
+        var division = season.Division(divisionId);
+        var drawId = division.DrawId ?? throw new DomainValidationException("draw", "Esta divisão ainda não tem sorteio confirmado.");
+        var matches = await db.Matches.Where(m => m.DivisionId == divisionId).ToListAsync(ct);
+        if (matches.Any(m => m.Events.Count > 0))
+        {
+            throw new DomainValidationException("draw", "Já há resultado lançado nesta divisão: o sorteio não pode mais ser refeito.");
+        }
+
+        var draw = await db.SeasonDraws.FirstAsync(d => d.Id == drawId, ct);
+        draw.Supersede(input.Reason, clock.GetUtcNow());
+        season.UndoDraw(divisionId);
+        db.Matches.RemoveRange(matches); // never played: the calendar is generated again after the new draw
+        await db.SaveChangesAsync(ct);
+        return Summary(draw, season);
+    }
+
     public async Task<DrawSummaryDto> CancelAsync(Guid drawId, CancelDrawInput input, CancellationToken ct)
     {
         var draw = await db.SeasonDraws.FirstOrDefaultAsync(d => d.Id == drawId, ct) ?? throw new NotFoundException("Sorteio não encontrado.");

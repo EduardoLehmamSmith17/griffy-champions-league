@@ -42,6 +42,7 @@ export const successMessages = {
   tokenSaved: 'Token salvo neste navegador.',
   drawPrepared: 'Sorteio preparado: compromisso publicado. Abra o modo apresentação quando quiser.',
   drawConfirmed: 'Sorteio confirmado: semente revelada e resultado publicado.',
+  drawRedone: 'Sorteio desfeito. Prepare o novo sorteio oficial; o anterior fica público como substituído.',
   drawCancelled: 'Sorteio cancelado. O compromisso fica visível no histórico público.',
   seasonFrozen: 'Inscrições fechadas e regras congeladas.',
   fixturesGenerated: 'Calendário gerado e publicado.',

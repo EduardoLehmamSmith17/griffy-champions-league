@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Dices, FlaskConical, Play, X } from 'lucide-react';
-import { shortHash } from '@griffy/contracts';
+import { Dices, FlaskConical, Play, RotateCcw, X } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, Field, PageHeader, Select, TextInput } from '@griffy/ui';
 import { apiFetch, fieldError } from '../api';
 import { ErrorMessage, Loading } from '../components';
@@ -78,6 +77,21 @@ function SeasonDraws({ seasonId }: { seasonId: string }) {
   const [presenting, setPresenting] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [reason, setReason] = useState('');
+  const [redrawing, setRedrawing] = useState<string | null>(null);
+  const redraw = useMutation({
+    meta: { success: 'drawRedone' },
+    mutationFn: (divisionId: string) =>
+      apiFetch<DrawSummary>(`/api/seasons/${seasonId}/divisions/${divisionId}/redraw`, {
+        method: 'POST',
+        json: { reason },
+      }),
+    onSuccess: async () => {
+      setRedrawing(null);
+      setReason('');
+      await refresh();
+      await queryClient.invalidateQueries({ queryKey: ['matches', seasonId] });
+    },
+  });
 
   const refresh = async () => {
     await Promise.all([
@@ -142,6 +156,48 @@ function SeasonDraws({ seasonId }: { seasonId: string }) {
                 </Button>
               </div>
             </div>
+            {draws.data.some((d) => d.divisionId === division.id && !d.isTest && d.status === 'Confirmed') &&
+            s.status === 'InProgress' ? (
+              <div className="flex flex-col gap-2">
+                {redrawing === division.id ? (
+                  <div className="flex flex-col gap-2 rounded-lg border border-warning/50 p-3">
+                    <p className="text-sm text-charcoal-300">
+                      Só é possível antes de qualquer resultado. O sorteio atual fica público como
+                      "substituído" com o motivo, o calendário não jogado é desfeito e um novo sorteio
+                      verificável precisa ser preparado.
+                    </p>
+                    <Field
+                      label="Motivo público"
+                      htmlFor={`redraw-${division.id}`}
+                      error={fieldError(redraw.error, 'reason')}
+                    >
+                      <TextInput
+                        id={`redraw-${division.id}`}
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                      />
+                    </Field>
+                    <ErrorMessage error={redraw.error} />
+                    <div className="flex gap-2">
+                      <Button variant="ghost" onClick={() => setRedrawing(null)}>
+                        Voltar
+                      </Button>
+                      <Button
+                        variant="danger"
+                        onClick={() => redraw.mutate(division.id)}
+                        disabled={redraw.isPending}
+                      >
+                        Confirmar novo sorteio
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <Button variant="ghost" className="self-start" onClick={() => setRedrawing(division.id)}>
+                    <RotateCcw aria-hidden="true" className="size-4" /> Refazer sorteio (admin)
+                  </Button>
+                )}
+              </div>
+            ) : null}
             {s.status === 'Registration' ? (
               <p className="text-xs text-charcoal-400">
                 O sorteio oficial só fica disponível depois de fechar as inscrições e congelar as regras (aba
@@ -160,7 +216,6 @@ function SeasonDraws({ seasonId }: { seasonId: string }) {
               <th className="px-4 py-2">Divisão</th>
               <th className="px-4 py-2">Tipo</th>
               <th className="px-4 py-2">Status</th>
-              <th className="px-4 py-2">Compromisso</th>
               <th className="px-4 py-2">Preparado em</th>
               <th className="px-4 py-2" />
             </tr>
@@ -168,7 +223,7 @@ function SeasonDraws({ seasonId }: { seasonId: string }) {
           <tbody>
             {draws.data.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-charcoal-400">
+                <td colSpan={5} className="px-4 py-6 text-center text-charcoal-400">
                   Nenhum sorteio ainda.
                 </td>
               </tr>
@@ -186,9 +241,6 @@ function SeasonDraws({ seasonId }: { seasonId: string }) {
                 <td className="px-4 py-2 text-charcoal-300">
                   {drawStatusAdminLabels[d.status]}
                   {d.cancelReason ? <span className="block text-xs">Motivo: {d.cancelReason}</span> : null}
-                </td>
-                <td className="px-4 py-2 font-mono text-xs text-gold-300" title={d.commitment}>
-                  {shortHash(d.commitment)}
                 </td>
                 <td className="px-4 py-2 text-charcoal-300">{dateTime.format(new Date(d.createdAt))}</td>
                 <td className="px-4 py-2 text-right">

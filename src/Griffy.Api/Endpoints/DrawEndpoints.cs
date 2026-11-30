@@ -23,5 +23,10 @@ public static class DrawEndpoints
             await Publication.AfterChangeAsync(http, await s.ConfirmAsync(id, ct)));
         draws.MapPost("/{id:guid}/cancel", async (Guid id, CancelDrawInput input, DrawService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.CancelAsync(id, input, ct)));
+
+        // Organizer-only redraw before any result; the replaced draw stays in the public history with its reason.
+        app.MapPost("/api/seasons/{seasonId:guid}/divisions/{divisionId:guid}/redraw",
+            async (Guid seasonId, Guid divisionId, CancelDrawInput input, DrawService s, HttpContext http, CancellationToken ct) =>
+                await Publication.AfterChangeAsync(http, await s.RedrawAsync(seasonId, divisionId, input, ct)));
     }
 }
