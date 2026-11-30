@@ -4,6 +4,7 @@ using Griffy.Domain.Assets;
 using Griffy.Domain.Catalog;
 using Griffy.Domain.Competition;
 using Griffy.Domain.Draw;
+using Griffy.Domain.Honours;
 using Griffy.Domain.Matches;
 using Griffy.Domain.Participants;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +38,10 @@ public sealed class GriffyDbContext(DbContextOptions<GriffyDbContext> options) :
     public DbSet<MatchEvidence> MatchEvidence => Set<MatchEvidence>();
 
     public DbSet<Announcement> Announcements => Set<Announcement>();
+
+    public DbSet<TitleRecord> TitleRecords => Set<TitleRecord>();
+
+    public DbSet<LeagueSettings> LeagueSettings => Set<LeagueSettings>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -39,6 +39,12 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
 
             var dashboard = await PublicDashboardBuilder.BuildAsync(db, currentSeason, now, cancellationToken);
             files["dashboard"] = await PutJsonAsync(PublicDashboard.Key, dashboard, cancellationToken);
+
+            var hallOfFame = await PublicHonoursBuilder.BuildHallOfFameAsync(db, now, cancellationToken);
+            files["hallOfFame"] = await PutJsonAsync(PublicHallOfFame.Key, hallOfFame, cancellationToken);
+
+            var rivalries = await PublicHonoursBuilder.BuildRivalriesAsync(db, now, cancellationToken);
+            files["rivalries"] = await PutJsonAsync(PublicRivalries.Key, rivalries, cancellationToken);
         }
 
         var manifest = new PublicManifest(

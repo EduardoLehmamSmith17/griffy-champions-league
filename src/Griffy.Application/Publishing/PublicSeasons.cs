@@ -20,6 +20,7 @@ public sealed record PublicSeason(
     string Edition,
     string GameVersion,
     string Status,
+    string Category,
     DateTimeOffset? FrozenAt,
     string? RulesHash,
     PublicRules Rules,
@@ -39,6 +40,7 @@ public sealed record PublicDivision(
     bool SingleLegFinal,
     bool ThirdPlaceMatch,
     string ClubAllocation,
+    int TitleWeight,
     IReadOnlyList<PublicPlatformMerge> PlatformMerges,
     IReadOnlyList<PublicEntrant> Entrants,
     IReadOnlyList<PublicGroup> Groups);
@@ -74,6 +76,7 @@ public static class PublicSeasonsBuilder
             s.Edition,
             versions.GetValueOrDefault(s.GameVersionId, "?"),
             s.Status.ToString(),
+            s.Category.ToString(),
             s.FrozenAt,
             s.FrozenConfigHash,
             new PublicRules(s.Rules.PointsWin, s.Rules.PointsDraw, s.Rules.PointsLoss, s.Rules.TieBreakers.Select(t => t.ToString()).ToList(),
@@ -90,6 +93,7 @@ public static class PublicSeasonsBuilder
                 d.Config.Knockout.SingleLegFinal,
                 d.Config.Knockout.ThirdPlaceMatch,
                 d.Config.ClubAllocation.ToString(),
+                d.TitleWeight,
                 d.PlatformMerges.Select(m => new PublicPlatformMerge(m.PlatformIds.Select(id => platforms.GetValueOrDefault(id, "?")).ToList(), m.PublicReason)).ToList(),
                 d.Registrations
                     .Where(r => participants.ContainsKey(r.ParticipantId))

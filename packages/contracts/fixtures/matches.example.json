@@ -18,6 +18,8 @@
       "awayGoals": 1,
       "shootoutWinnerId": null,
       "walkoverWinnerId": null,
+      "tieId": null,
+      "roundName": null,
       "history": [
         {
           "sequence": 1,
@@ -55,6 +57,8 @@
       "awayGoals": null,
       "shootoutWinnerId": null,
       "walkoverWinnerId": null,
+      "tieId": null,
+      "roundName": null,
       "history": []
     }
   ]

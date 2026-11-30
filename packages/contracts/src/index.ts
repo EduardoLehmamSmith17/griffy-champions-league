@@ -1,5 +1,6 @@
 export * from './draw';
 export * from './format';
+export * from './honours';
 export * from './manifest';
 export * from './matches';
 export * from './messages';

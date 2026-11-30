@@ -68,14 +68,19 @@ public sealed class MatchTests
     }
 
     [Fact]
-    public void Shootout_only_when_level_and_never_counts_as_goals()
+    public void Shootout_only_in_level_knockout_ties_and_never_counts_as_goals()
     {
-        var match = NewMatch();
+        Should.Throw<DomainValidationException>(() => NewMatch().Confirm(1, 1, Home, null, Now)); // group stage: no shootouts
+        var match = Match.Schedule(Guid.CreateVersion7(), Guid.CreateVersion7(), MatchStage.Knockout, null, 1, 1, Home, Away, null, "F");
         Should.Throw<DomainValidationException>(() => match.Confirm(2, 1, Home, null, Now));
         Should.Throw<DomainValidationException>(() => match.Confirm(1, 1, Guid.CreateVersion7(), null, Now));
 
         match.Confirm(1, 1, Home, null, Now);
         match.OfficialResult.ShouldBe(new MatchResult(Home, Away, 1, 1)); // DP-08: draw for standings and career
+
+        // Second leg 0x1 after a 1x0 first leg: level on aggregate, so the shootout is allowed.
+        var secondLeg = Match.Schedule(Guid.CreateVersion7(), Guid.CreateVersion7(), MatchStage.Knockout, null, 1, 2, Home, Away, null, "R1-1");
+        secondLeg.Confirm(0, 1, Away, null, Now, levelOnAggregate: true).ShootoutWinnerId.ShouldBe(Away);
     }
 
     [Fact]

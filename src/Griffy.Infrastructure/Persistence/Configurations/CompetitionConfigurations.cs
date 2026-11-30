@@ -55,6 +55,7 @@ internal sealed class SeasonConfiguration : IEntityTypeConfiguration<Season>
             division.Property(d => d.Name).HasMaxLength(40).IsRequired();
             division.Property(d => d.Config).AsJson().IsRequired();
             division.Property(d => d.Groups).AsJson().IsRequired();
+            division.Property(d => d.Bracket).AsJson().IsRequired();
 
             division.OwnsMany(d => d.Registrations, registration =>
             {

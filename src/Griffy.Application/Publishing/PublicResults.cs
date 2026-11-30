@@ -33,6 +33,8 @@ public sealed record PublicMatch(
     int? AwayGoals,
     Guid? ShootoutWinnerId,
     Guid? WalkoverWinnerId,
+    string? TieId,
+    string? RoundName,
     IReadOnlyList<PublicResultEvent> History);
 
 public sealed record PublicResultEvent(int Sequence, string Type, int? HomeGoals, int? AwayGoals, Guid? ShootoutWinnerId, string? PublicReason, DateTimeOffset RecordedAt);
@@ -72,12 +74,15 @@ public static class PublicResultsBuilder
         var matches = await db.Matches.AsNoTracking().Where(m => seasonIds.Contains(m.SeasonId))
             .OrderBy(m => m.Round).ThenBy(m => m.GroupName).ToListAsync(ct);
 
+        // Tie ids repeat across divisions: the key includes the division.
+        var ties = seasons.SelectMany(s => s.Divisions).SelectMany(d => d.Bracket.Select(t => (Key: (d.Id, t.Id), Tie: t))).ToDictionary(x => x.Key, x => x.Tie);
         var publicMatches = matches.Select(m =>
         {
             var official = m.State is MatchState.Confirmed or MatchState.Walkover ? m.Current : null;
             return new PublicMatch(
                 m.Id, m.SeasonId, m.DivisionId, m.Stage.ToString(), m.GroupName, m.Round, m.Leg, m.Deadline, m.HomeId, m.AwayId,
                 m.State.ToString(), official?.HomeGoals, official?.AwayGoals, official?.ShootoutWinnerId, official?.WalkoverWinnerId,
+                m.TieId, ties.GetValueOrDefault((m.DivisionId, m.TieId ?? string.Empty))?.RoundName,
                 m.Events.Select(e => new PublicResultEvent(e.Sequence, e.Type.ToString(), e.HomeGoals, e.AwayGoals, e.ShootoutWinnerId, e.PublicReason, e.RecordedAt)).ToList());
         }).ToList();
 

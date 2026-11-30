@@ -42,6 +42,8 @@ export const publicMatchSchema = z.strictObject({
   awayGoals: goals.nullable(),
   shootoutWinnerId: z.uuid().nullable(),
   walkoverWinnerId: z.uuid().nullable(),
+  tieId: z.string().min(1).max(12).nullable(),
+  roundName: z.string().min(1).max(40).nullable(),
   history: z.array(publicResultEventSchema),
 });
 
