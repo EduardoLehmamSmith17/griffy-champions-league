@@ -40,7 +40,7 @@ public sealed record PublicMatch(
 public sealed record PublicResultEvent(int Sequence, string Type, int? HomeGoals, int? AwayGoals, Guid? ShootoutWinnerId, string? PublicReason, DateTimeOffset RecordedAt);
 
 /// <summary>Standings derived from official results with the season's frozen rules (standings.json).</summary>
-public sealed record PublicStandings(int SchemaVersion, DateTimeOffset GeneratedAt, IReadOnlyList<PublicStandingTable> Tables)
+public sealed record PublicStandings(int SchemaVersion, DateTimeOffset GeneratedAt, IReadOnlyList<PublicStandingTable> Tables, IReadOnlyList<PublicPenalty> Penalties)
 {
     public const int CurrentSchemaVersion = 1;
     public const string Key = "standings.json";
@@ -60,7 +60,11 @@ public sealed record PublicStandingRow(
     int GoalDifference,
     int Points,
     string? DecidedBy,
-    bool UnresolvedTie);
+    bool UnresolvedTie,
+    int PenaltyPoints);
+
+/// <summary>Points removed from a table as punishment, always with the public reason.</summary>
+public sealed record PublicPenalty(Guid SeasonId, Guid DivisionId, Guid ParticipantId, Guid? MatchId, int Points, string PublicReason, DateTimeOffset CreatedAt);
 
 public static class PublicResultsBuilder
 {
@@ -78,7 +82,7 @@ public static class PublicResultsBuilder
         var ties = seasons.SelectMany(s => s.Divisions).SelectMany(d => d.Bracket.Select(t => (Key: (d.Id, t.Id), Tie: t))).ToDictionary(x => x.Key, x => x.Tie);
         var publicMatches = matches.Select(m =>
         {
-            var official = m.State is MatchState.Confirmed or MatchState.Walkover ? m.Current : null;
+            var official = m.HasOfficialResult ? m.Current : null;
             return new PublicMatch(
                 m.Id, m.SeasonId, m.DivisionId, m.Stage.ToString(), m.GroupName, m.Round, m.Leg, m.Deadline, m.HomeId, m.AwayId,
                 m.State.ToString(), official?.HomeGoals, official?.AwayGoals, official?.ShootoutWinnerId, official?.WalkoverWinnerId,
@@ -86,6 +90,7 @@ public static class PublicResultsBuilder
                 m.Events.Select(e => new PublicResultEvent(e.Sequence, e.Type.ToString(), e.HomeGoals, e.AwayGoals, e.ShootoutWinnerId, e.PublicReason, e.RecordedAt)).ToList());
         }).ToList();
 
+        var penalties = await db.PointPenalties.AsNoTracking().Where(x => seasonIds.Contains(x.SeasonId)).ToListAsync(ct);
         var tables = new List<PublicStandingTable>();
         foreach (var season in seasons)
         {
@@ -95,13 +100,16 @@ public static class PublicResultsBuilder
                 continue;
             }
 
-            tables.AddRange(MatchService.BuildStandings(season, seasonMatches, new Dictionary<Guid, string>())
+            tables.AddRange(MatchService.BuildStandings(season, seasonMatches, new Dictionary<Guid, string>(), penalties)
                 .Where(t => seasonMatches.Any(m => m.DivisionId == t.DivisionId))
                 .Select(t => new PublicStandingTable(season.Id, t.DivisionId, t.Group, t.Rows.Select(r => new PublicStandingRow(
                     r.Position, r.ParticipantId, r.Played, r.Wins, r.Draws, r.Losses, r.GoalsFor, r.GoalsAgainst, r.GoalDifference, r.Points,
-                    r.DecidedBy?.ToString(), r.UnresolvedTie)).ToList())));
+                    r.DecidedBy?.ToString(), r.UnresolvedTie, r.PenaltyPoints)).ToList())));
         }
 
-        return (new PublicMatches(PublicMatches.CurrentSchemaVersion, now, publicMatches), new PublicStandings(PublicStandings.CurrentSchemaVersion, now, tables));
+        var publicPenalties = penalties.Where(x => x.IsActive).OrderBy(x => x.CreatedAt)
+            .Select(x => new PublicPenalty(x.SeasonId, x.DivisionId, x.ParticipantId, x.MatchId, x.Points, x.PublicReason, x.CreatedAt)).ToList();
+
+        return (new PublicMatches(PublicMatches.CurrentSchemaVersion, now, publicMatches), new PublicStandings(PublicStandings.CurrentSchemaVersion, now, tables, publicPenalties));
     }
 }

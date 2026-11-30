@@ -106,6 +106,7 @@ export const useStandings = () =>
     schemaVersion: 1,
     generatedAt,
     tables: [],
+    penalties: [],
   }));
 
 export const useStats = () =>

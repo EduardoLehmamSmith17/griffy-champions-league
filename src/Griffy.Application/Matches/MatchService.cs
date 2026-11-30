@@ -59,7 +59,8 @@ public sealed record StandingRowDto(
     int GoalDifference,
     int Points,
     TieBreaker? DecidedBy,
-    bool UnresolvedTie);
+    bool UnresolvedTie,
+    int PenaltyPoints);
 
 public sealed record ScoreInput(int HomeGoals, int AwayGoals, Guid? ShootoutWinnerId, string? PublicReason, string? PrivateNote);
 
@@ -68,6 +69,15 @@ public sealed record WalkoverInput(Guid WinnerId, string PublicReason);
 public sealed record VoidInput(string PublicReason);
 
 public sealed record EvidenceLinkInput(string Url);
+
+/// <summary>Fixed result (decided on 30/11/2026): double defeat 0 x 3 and 3 points lost by each player.</summary>
+public sealed record CollusionInput(string PublicReason);
+
+/// <summary>Anti-game ("segurar o resultado"): the offender loses 1 x 0.</summary>
+public sealed record AntiGameInput(Guid OffenderId, string PublicReason);
+
+/// <summary>Exclusion (repeat offence or withdrawal): every remaining match becomes a walkover for the opponent (DP-07).</summary>
+public sealed record ExcludeInput(Guid ParticipantId, string PublicReason);
 
 /// <summary>
 /// Fixtures, results and standings (PRD §8). Results are append-only events (ADR-002); standings are always derived
@@ -114,6 +124,44 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
     public async Task<MatchDto> VoidAsync(Guid matchId, VoidInput input, CancellationToken ct) =>
         await MutateAsync(matchId, (m, _, _) => m.Void(input.PublicReason, clock.GetUtcNow()), ct);
 
+    public async Task<MatchDto> CollusionAsync(Guid matchId, CollusionInput input, CancellationToken ct) =>
+        await MutateAsync(matchId, (m, season, _) =>
+        {
+            var now = clock.GetUtcNow();
+            m.DoubleDefeat(input.PublicReason, now);
+            foreach (var player in new[] { m.HomeId, m.AwayId })
+            {
+                db.PointPenalties.Add(PointPenalty.Create(season.Id, m.DivisionId, player, m.Id, PointPenalty.CollusionPoints, input.PublicReason, now));
+            }
+        }, ct);
+
+    public async Task<MatchDto> AntiGameAsync(Guid matchId, AntiGameInput input, CancellationToken ct) =>
+        await MutateAsync(matchId, (m, _, _) => m.Forfeit(input.OffenderId, input.PublicReason, clock.GetUtcNow()), ct);
+
+    /// <summary>Every scheduled match of the player becomes a walkover for the opponent, with the public reason.</summary>
+    public async Task<IReadOnlyList<MatchDto>> ExcludeAsync(Guid seasonId, ExcludeInput input, CancellationToken ct)
+    {
+        var season = await LoadSeasonAsync(seasonId, ct);
+        if (season.Status != SeasonStatus.InProgress)
+        {
+            throw new DomainValidationException("status", "Exclusão só com o campeonato em andamento.");
+        }
+
+        var division = season.Divisions.FirstOrDefault(d => d.Registrations.Any(r => r.ParticipantId == input.ParticipantId))
+            ?? throw new DomainValidationException("participantId", "Jogador não inscrito neste campeonato.");
+        var reason = $"Exclusão do campeonato: {input.PublicReason}";
+        var matches = await db.Matches.Where(m => m.DivisionId == division.Id).ToListAsync(ct);
+        var now = clock.GetUtcNow();
+        foreach (var m in matches.Where(m => m.State == MatchState.Scheduled && (m.HomeId == input.ParticipantId || m.AwayId == input.ParticipantId)))
+        {
+            m.Walkover(m.HomeId == input.ParticipantId ? m.AwayId : m.HomeId, season.Rules, reason, now);
+        }
+
+        knockout.Advance(season, division, matches);
+        await db.SaveChangesAsync(ct);
+        return await ListAsync(seasonId, ct);
+    }
+
     /// <summary>Generates the knockout of a "groups then knockout" division from the final group standings (DP-22).</summary>
     public async Task<IReadOnlyList<MatchDto>> GenerateKnockoutAsync(Guid seasonId, Guid divisionId, CancellationToken ct)
     {
@@ -148,10 +196,12 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
         var season = await LoadSeasonAsync(seasonId, ct);
         var matches = await db.Matches.AsNoTracking().Where(m => m.SeasonId == seasonId && m.Stage != MatchStage.Knockout).ToListAsync(ct);
         var names = await NamesAsync(season, ct);
-        return BuildStandings(season, matches, names);
+        var penalties = await db.PointPenalties.AsNoTracking().Where(x => x.SeasonId == seasonId && x.RevokedAt == null).ToListAsync(ct);
+        return BuildStandings(season, matches, names, penalties);
     }
 
-    public static IReadOnlyList<StandingTableDto> BuildStandings(Season season, IReadOnlyList<Match> matches, IReadOnlyDictionary<Guid, string> names)
+    /// <param name="penalties">Active point penalties of the season (subtracted in the division tables).</param>
+    public static IReadOnlyList<StandingTableDto> BuildStandings(Season season, IReadOnlyList<Match> matches, IReadOnlyDictionary<Guid, string> names, IReadOnlyList<PointPenalty>? penalties = null)
     {
         var tables = new List<StandingTableDto>();
         foreach (var division in season.Divisions.OrderBy(d => d.Order))
@@ -164,15 +214,20 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
             {
                 var results = matches.Where(m => m.DivisionId == division.Id && m.GroupName == group)
                     .Select(m => m.OfficialResult).OfType<MatchResult>().ToList();
-                var rows = StandingsCalculator.Calculate(members, results, season.Rules).Select(r => new StandingRowDto(
+                var rows = StandingsCalculator.Calculate(members, results, season.Rules, PenaltiesOf(penalties, division.Id)).Select(r => new StandingRowDto(
                     r.Position, r.ParticipantId, names.GetValueOrDefault(r.ParticipantId, "?"), r.Played, r.Wins, r.Draws, r.Losses,
-                    r.GoalsFor, r.GoalsAgainst, r.GoalDifference, r.Points, r.DecidedBy, r.UnresolvedTie)).ToList();
+                    r.GoalsFor, r.GoalsAgainst, r.GoalDifference, r.Points, r.DecidedBy, r.UnresolvedTie, r.PenaltyPoints)).ToList();
                 tables.Add(new StandingTableDto(division.Id, division.Name, group, rows));
             }
         }
 
         return tables;
     }
+
+    /// <summary>Active penalty points per player of one division.</summary>
+    public static Dictionary<Guid, int> PenaltiesOf(IReadOnlyList<PointPenalty>? penalties, Guid divisionId) =>
+        (penalties ?? []).Where(x => x.DivisionId == divisionId && x.IsActive)
+            .GroupBy(x => x.ParticipantId).ToDictionary(g => g.Key, g => g.Sum(x => x.Points));
 
     private async Task<MatchDto> MutateAsync(Guid matchId, Action<Match, Season, Func<ScoreInput, bool>> change, CancellationToken ct)
     {
@@ -195,7 +250,14 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
         bool Level(ScoreInput input) => KnockoutService.LevelOnAggregate(
             match, input.HomeGoals, input.AwayGoals, input.ShootoutWinnerId, tie, divisionMatches.Where(m => m.TieId == match.TieId).ToList());
 
+        // Penalties tied to a punished result follow it: any later change (correction, WO, void) revokes them.
+        var linked = await db.PointPenalties.Where(x => x.MatchId == match.Id && x.RevokedAt == null).ToListAsync(ct);
         change(match, season, Level);
+        if (match.State != MatchState.DoubleDefeat)
+        {
+            linked.ForEach(x => x.Revoke(clock.GetUtcNow()));
+        }
+
         if (match.Stage == MatchStage.Knockout)
         {
             knockout.Advance(season, division, divisionMatches);
@@ -256,7 +318,7 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
         var ties = season.Divisions.SelectMany(d => d.Bracket.Select(t => (Key: (d.Id, t.Id), Tie: t))).ToDictionary(x => x.Key, x => x.Tie);
         return matches.Select(m =>
         {
-            var current = m.State is MatchState.Confirmed or MatchState.Walkover ? m.Current : null;
+            var current = m.HasOfficialResult ? m.Current : null;
             return new MatchDto(
                 m.Id, m.DivisionId, m.Stage, m.GroupName, m.Round, m.Leg, m.Deadline, m.State, Side(m.HomeId), Side(m.AwayId),
                 current?.HomeGoals, current?.AwayGoals, current?.ShootoutWinnerId,

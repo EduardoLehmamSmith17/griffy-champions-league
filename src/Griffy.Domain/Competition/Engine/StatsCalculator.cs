@@ -14,7 +14,8 @@ public sealed record StatMatch(
     DateTimeOffset Order,
     int PointsWin,
     int PointsDraw,
-    int PointsLoss);
+    int PointsLoss,
+    bool BothLose = false);
 
 public enum Outcome
 {
@@ -81,6 +82,13 @@ public static class StatsCalculator
 
         foreach (var m in ordered)
         {
+            if (m.BothLose)
+            {
+                Add(m.Home, new PlayerMatch(m.MatchId, m.Home, m.Away, 0, MatchResult.DoubleDefeatGoals), m);
+                Add(m.Away, new PlayerMatch(m.MatchId, m.Away, m.Home, 0, MatchResult.DoubleDefeatGoals), m);
+                continue;
+            }
+
             Add(m.Home, new PlayerMatch(m.MatchId, m.Home, m.Away, m.HomeGoals, m.AwayGoals), m);
             Add(m.Away, new PlayerMatch(m.MatchId, m.Away, m.Home, m.AwayGoals, m.HomeGoals), m);
         }
@@ -127,8 +135,8 @@ public static class StatsCalculator
             Longest(games, o => o != Outcome.Loss),
             Longest(games, o => o != Outcome.Win),
             games.TakeLast(RecentFormSize).Select(g => g.Outcome).ToList(),
-            Biggest(games.Select(g => g.View).Where(v => v.Margin > 0), descending: true),
-            Biggest(games.Select(g => g.View).Where(v => v.Margin < 0), descending: false));
+            Biggest(games.Where(g => !g.Match.BothLose).Select(g => g.View).Where(v => v.Margin > 0), descending: true),
+            Biggest(games.Where(g => !g.Match.BothLose).Select(g => g.View).Where(v => v.Margin < 0), descending: false));
     }
 
     private static int Longest(List<(StatMatch Match, PlayerMatch View, Outcome Outcome)> games, Func<Outcome, bool> keeps)

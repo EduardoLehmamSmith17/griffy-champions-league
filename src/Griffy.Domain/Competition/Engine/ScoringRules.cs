@@ -50,4 +50,11 @@ public sealed record ScoringRules(
 }
 
 /// <summary>An official result already confirmed (or walkover) — the only input the engine accepts.</summary>
-public sealed record MatchResult(Guid Home, Guid Away, int HomeGoals, int AwayGoals);
+/// <param name="BothLose">
+/// Punishment for a fixed result (decided on 30/11/2026): both players lose 0 x 3 (no points, 3 goals conceded each).
+/// </param>
+public sealed record MatchResult(Guid Home, Guid Away, int HomeGoals, int AwayGoals, bool BothLose = false)
+{
+    /// <summary>Goals conceded by each side in a double defeat.</summary>
+    public const int DoubleDefeatGoals = 3;
+}

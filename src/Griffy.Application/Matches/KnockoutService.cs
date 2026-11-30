@@ -35,9 +35,10 @@ public sealed class KnockoutService(IAppDbContext db)
             throw new DomainValidationException("groups", "Termine todas as partidas da fase de grupos antes de gerar o mata-mata.");
         }
 
+        var penalties = MatchService.PenaltiesOf(await db.PointPenalties.AsNoTracking().Where(x => x.DivisionId == divisionId && x.RevokedAt == null).ToListAsync(ct), divisionId);
         var standings = division.Groups.Select(g => new GroupStanding(
             g.Name,
-            StandingsCalculator.Calculate(g.ParticipantIds, groupMatches.Where(m => m.GroupName == g.Name).Select(m => m.OfficialResult).OfType<MatchResult>().ToList(), season.Rules)))
+            StandingsCalculator.Calculate(g.ParticipantIds, groupMatches.Where(m => m.GroupName == g.Name).Select(m => m.OfficialResult).OfType<MatchResult>().ToList(), season.Rules, penalties)))
             .ToList();
         var (bracket, _) = KnockoutSeeding.FromGroups(standings, division.Config.QualifiersPerGroup, season.Rules.PointsWin, division.Config.Knockout);
         division.SetBracket(bracket.Ties);

@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130132028_Honours";
+    public override string LastMigrationId => "20261130140850_Punishments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -639,6 +639,45 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("MatchId");
 
                 b.ToTable("match_evidence", "griffy");
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Matches.PointPenalty", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("DivisionId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("MatchId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("ParticipantId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Points")
+                    .HasColumnType("integer");
+
+                b.Property<string>("PublicReason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<DateTimeOffset?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("SeasonId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SeasonId", "DivisionId");
+
+                b.ToTable("point_penalties", "griffy");
             });
 
         modelBuilder.Entity("Griffy.Domain.Participants.Participant", b =>

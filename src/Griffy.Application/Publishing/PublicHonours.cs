@@ -147,7 +147,7 @@ public static class PublicHonoursBuilder
         var matches = await db.Matches.AsNoTracking().Where(m => seasonIds.Contains(m.SeasonId)).ToListAsync(ct);
 
         var games = matches
-            .Where(m => m.OfficialResult is not null && !demoPeople.Contains(m.HomeId) && !demoPeople.Contains(m.AwayId))
+            .Where(m => m.OfficialResult is { BothLose: false } && !demoPeople.Contains(m.HomeId) && !demoPeople.Contains(m.AwayId))
             .Select(m => new H2HMatch(m.Id, m.HomeId, m.AwayId, m.OfficialResult!.HomeGoals, m.OfficialResult.AwayGoals, m.FirstRecordedAt!.Value,
                 m.SeasonId, versions.GetValueOrDefault(bySeason[m.SeasonId].GameVersionId, "?")));
 

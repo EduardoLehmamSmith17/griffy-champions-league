@@ -37,6 +37,8 @@ public sealed class GriffyDbContext(DbContextOptions<GriffyDbContext> options) :
 
     public DbSet<MatchEvidence> MatchEvidence => Set<MatchEvidence>();
 
+    public DbSet<PointPenalty> PointPenalties => Set<PointPenalty>();
+
     public DbSet<Announcement> Announcements => Set<Announcement>();
 
     public DbSet<TitleRecord> TitleRecords => Set<TitleRecord>();

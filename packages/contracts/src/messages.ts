@@ -51,6 +51,8 @@ export const successMessages = {
   knockoutGenerated: 'Mata-mata gerado pelo cruzamento 1º x 2º e publicado.',
   seasonClosed: 'Campeonato encerrado. Os títulos já estão no Hall da Fama.',
   seasonReopened: 'Campeonato reaberto. Os títulos foram revogados com o motivo público.',
+  punishmentApplied: 'Punição aplicada e publicada com o motivo.',
+  participantExcluded: 'Jogador excluído: os jogos restantes viraram WO para os adversários.',
   matchVoided: 'Partida anulada. O motivo aparece no histórico público.',
 } as const;
 

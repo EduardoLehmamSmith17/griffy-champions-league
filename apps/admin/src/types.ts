@@ -417,6 +417,7 @@ export interface StandingRow {
   points: number;
   decidedBy: TieBreaker | null;
   unresolvedTie: boolean;
+  penaltyPoints: number;
 }
 
 export interface StandingTable {

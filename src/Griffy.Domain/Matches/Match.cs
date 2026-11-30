@@ -17,6 +17,12 @@ public enum MatchState
     Confirmed = 1,
     Walkover = 2,
     Voided = 3,
+
+    /// <summary>Fixed result: both lose 0 x 3 (and lose points in the table).</summary>
+    DoubleDefeat = 4,
+
+    /// <summary>Anti-game ("segurar o resultado"): the offender loses 1 x 0.</summary>
+    Forfeit = 5,
 }
 
 public enum ResultEventType
@@ -25,6 +31,8 @@ public enum ResultEventType
     Corrected = 1,
     Walkover = 2,
     Voided = 3,
+    DoubleDefeat = 4,
+    Forfeit = 5,
 }
 
 /// <summary>
@@ -102,12 +110,17 @@ public sealed class Match
         null => MatchState.Scheduled,
         ResultEventType.Voided => MatchState.Voided,
         ResultEventType.Walkover => MatchState.Walkover,
+        ResultEventType.DoubleDefeat => MatchState.DoubleDefeat,
+        ResultEventType.Forfeit => MatchState.Forfeit,
         _ => MatchState.Confirmed,
     };
 
+    /// <summary>True when the match has a result that counts (everything except scheduled and voided).</summary>
+    public bool HasOfficialResult => State is not (MatchState.Scheduled or MatchState.Voided);
+
     /// <summary>Official result for the engine, or null when the match has no valid result.</summary>
-    public MatchResult? OfficialResult => State is MatchState.Confirmed or MatchState.Walkover && Current is { } e
-        ? new MatchResult(HomeId, AwayId, e.HomeGoals!.Value, e.AwayGoals!.Value)
+    public MatchResult? OfficialResult => HasOfficialResult && Current is { } e
+        ? new MatchResult(HomeId, AwayId, e.HomeGoals!.Value, e.AwayGoals!.Value, State == MatchState.DoubleDefeat)
         : null;
 
     /// <param name="levelOnAggregate">Two-legged knockout: the tie is level on aggregate after this second leg, so a shootout is allowed even if this match was not a draw.</param>
@@ -119,7 +132,7 @@ public sealed class Match
 
     public ResultEvent Correct(int homeGoals, int awayGoals, Guid? shootoutWinner, string publicReason, string? privateNote, DateTimeOffset now, bool levelOnAggregate = false)
     {
-        Require(State is MatchState.Confirmed or MatchState.Walkover, "Só é possível corrigir uma partida com resultado.");
+        Require(HasOfficialResult, "Só é possível corrigir uma partida com resultado.");
         return Append(ResultEventType.Corrected, homeGoals, awayGoals, shootoutWinner, null, RequireReason(publicReason), privateNote, now, levelOnAggregate);
     }
 
@@ -138,6 +151,23 @@ public sealed class Match
             RequireReason(publicReason),
             null,
             now);
+    }
+
+    /// <summary>Punishment for a fixed result (decided on 30/11/2026): both lose 0 x 3. Not available in the knockout (someone must advance).</summary>
+    public ResultEvent DoubleDefeat(string publicReason, DateTimeOffset now)
+    {
+        Require(Stage != MatchStage.Knockout, "No mata-mata alguém precisa avançar: use WO, anti-jogo ou a exclusão.");
+        Require(State != MatchState.Voided, "Partida anulada não recebe punição.");
+        return Append(ResultEventType.DoubleDefeat, 0, 0, null, null, RequireReason(publicReason), null, now);
+    }
+
+    /// <summary>Anti-game ("segurar o resultado", decided on 30/11/2026): with evidence, the offender loses 1 x 0.</summary>
+    public ResultEvent Forfeit(Guid offender, string publicReason, DateTimeOffset now)
+    {
+        Require(State != MatchState.Voided, "Partida anulada não recebe punição.");
+        Require(offender == HomeId || offender == AwayId, "O punido precisa ser um dos jogadores da partida.");
+        var homeLoses = offender == HomeId;
+        return Append(ResultEventType.Forfeit, homeLoses ? 0 : 1, homeLoses ? 1 : 0, null, homeLoses ? AwayId : HomeId, RequireReason(publicReason), null, now);
     }
 
     public ResultEvent Void(string publicReason, DateTimeOffset now)

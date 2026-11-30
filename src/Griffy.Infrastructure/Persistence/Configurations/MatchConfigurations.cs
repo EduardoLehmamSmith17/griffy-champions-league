@@ -87,3 +87,15 @@ internal sealed class LeagueSettingsConfiguration : IEntityTypeConfiguration<Lea
         builder.HasData(new { Id = LeagueSettings.SingletonId, RivalryMinimumMatches = 10, RankingMinimumMatches = 10 });
     }
 }
+
+internal sealed class PointPenaltyConfiguration : IEntityTypeConfiguration<PointPenalty>
+{
+    public void Configure(EntityTypeBuilder<PointPenalty> builder)
+    {
+        builder.ToTable("point_penalties");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.PublicReason).HasMaxLength(500);
+        builder.HasIndex(x => new { x.SeasonId, x.DivisionId });
+        builder.Ignore(x => x.IsActive);
+    }
+}

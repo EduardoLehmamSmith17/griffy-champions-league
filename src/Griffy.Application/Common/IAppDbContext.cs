@@ -35,6 +35,8 @@ public interface IAppDbContext
 
     DbSet<MatchEvidence> MatchEvidence { get; }
 
+    DbSet<PointPenalty> PointPenalties { get; }
+
     DbSet<Announcement> Announcements { get; }
 
     DbSet<TitleRecord> TitleRecords { get; }

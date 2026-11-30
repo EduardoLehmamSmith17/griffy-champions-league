@@ -160,6 +160,7 @@ export function TablesPage({ page }: { page: PublicPage }) {
   if (manifest.isPending || seasons.isPending || standings.isPending)
     return <Loading page={page} what="tabelas" />;
   const tables = season ? (standings.data?.tables ?? []).filter((t) => t.seasonId === season.id) : [];
+  const penalties = season ? (standings.data?.penalties ?? []).filter((x) => x.seasonId === season.id) : [];
   if (!season || tables.length === 0)
     return <Empty page={page} failed={standings.isError || seasons.isError} />;
 
@@ -225,7 +226,12 @@ export function TablesPage({ page }: { page: PublicPage }) {
                         <Badge className="ml-2">empate sem critério</Badge>
                       ) : null}
                     </td>
-                    <td className="px-2 py-2 text-right font-semibold text-gold-300">{r.points}</td>
+                    <td className="px-2 py-2 text-right font-semibold text-gold-300">
+                      {r.points}
+                      {r.penaltyPoints > 0 ? (
+                        <span className="ml-1 text-xs font-normal text-danger">(−{r.penaltyPoints})</span>
+                      ) : null}
+                    </td>
                     <td className="px-2 py-2 text-right">{r.played}</td>
                     <td className="px-2 py-2 text-right">{r.wins}</td>
                     <td className="px-2 py-2 text-right">{r.draws}</td>
@@ -239,6 +245,21 @@ export function TablesPage({ page }: { page: PublicPage }) {
           </Card>
         ))}
       </div>
+      {penalties.length > 0 ? (
+        <Card className="mt-6 flex flex-col gap-2">
+          <h2 className="font-display text-lg font-semibold">Punições</h2>
+          <ul className="flex flex-col gap-1 text-sm text-charcoal-300" data-testid="penalties">
+            {penalties.map((x) => (
+              <li key={`${x.participantId}-${x.createdAt}`}>
+                <span className="font-medium text-ivory">
+                  {names.get(x.participantId)?.name ?? 'Jogador'}
+                </span>
+                : −{x.points} pontos — {x.publicReason}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
     </>
   );
 }
