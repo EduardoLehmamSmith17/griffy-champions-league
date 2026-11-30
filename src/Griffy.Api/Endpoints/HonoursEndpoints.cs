@@ -19,9 +19,9 @@ public static class HonoursEndpoints
 
         // Hall of Fame and rivalries: same builders as the public files (demo included, flagged in the admin), plus names.
         app.MapGet("/api/hall-of-fame", async (IAppDbContext db, TimeProvider clock, CancellationToken ct) =>
-            new { Data = await PublicHonoursBuilder.BuildHallOfFameAsync(db, clock.GetUtcNow(), ct, includeDemo: true), Names = await NamesAsync(db, ct) });
+            new { Data = await PublicHonoursBuilder.BuildHallOfFameAsync(db, clock.GetUtcNow(), ct, includeDemo: true), Names = await NamesAsync(db, ct), People = await PeopleIndex.BuildAsync(db, includeDemo: true, ct) });
         app.MapGet("/api/rivalries", async (IAppDbContext db, TimeProvider clock, CancellationToken ct) =>
-            new { Data = await PublicHonoursBuilder.BuildRivalriesAsync(db, clock.GetUtcNow(), ct, includeDemo: true), Names = await NamesAsync(db, ct) });
+            new { Data = await PublicHonoursBuilder.BuildRivalriesAsync(db, clock.GetUtcNow(), ct, includeDemo: true), Names = await NamesAsync(db, ct), People = await PeopleIndex.BuildAsync(db, includeDemo: true, ct) });
 
         app.MapGet("/api/settings", (HonoursService s, CancellationToken ct) => s.SettingsAsync(ct));
         app.MapPut("/api/settings", async (SettingsDto input, HonoursService s, HttpContext http, CancellationToken ct) =>

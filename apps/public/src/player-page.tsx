@@ -2,7 +2,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { identityKindLabels } from '@griffy/contracts';
 import { Avatar, Badge, Card, EmptyState, FormStrip, PageHeader, PlayerRecords } from '@griffy/ui';
-import { imageUrl, useCurrentSeason, useNames, useParticipants, useStats } from './data';
+import { imageUrl, useCurrentSeason, usePeople, useParticipants, useStats } from './data';
 
 /** Player profile: season and career numbers published in stats.json (calculated by the API). */
 export function PlayerPage() {
@@ -10,7 +10,7 @@ export function PlayerPage() {
   const participants = useParticipants();
   const stats = useStats();
   const { current } = useCurrentSeason();
-  const nameOf = useNames();
+  const personOf = usePeople();
 
   if (participants.isPending || stats.isPending) {
     return (
@@ -73,7 +73,7 @@ export function PlayerPage() {
             {season ? <FormStrip form={season.recentForm} /> : null}
           </div>
           {season ? (
-            <PlayerRecords stats={season} nameOf={nameOf} />
+            <PlayerRecords stats={season} personOf={personOf} />
           ) : (
             <p className="text-sm text-charcoal-400">Sem partidas oficiais nesta temporada.</p>
           )}
@@ -81,7 +81,7 @@ export function PlayerPage() {
         <Card className="flex flex-col gap-3" data-testid="profile-career">
           <h2 className="font-display text-lg font-semibold">Carreira</h2>
           {career ? (
-            <PlayerRecords stats={career} nameOf={nameOf} />
+            <PlayerRecords stats={career} personOf={personOf} />
           ) : (
             <p className="text-sm text-charcoal-400">Sem partidas oficiais ainda.</p>
           )}

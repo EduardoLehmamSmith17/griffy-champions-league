@@ -62,19 +62,19 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
     {
         var platforms = await db.Platforms.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
         var participants = await db.Participants.AsNoTracking().Where(p => !p.IsDemo).OrderBy(p => p.DisplayName).ToListAsync(ct);
-        var photoIds = participants.Where(p => p.PhotoAssetId != null).Select(p => p.PhotoAssetId!.Value).ToList();
-        var photos = await db.Assets.AsNoTracking().Where(a => photoIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.StorageKey, ct);
+        var people = await PeopleIndex.BuildAsync(db, includeDemo: false, ct);
 
         var list = participants.Select(p => new PublicParticipant(
             p.Id,
             p.DisplayName,
-            p.PhotoAssetId is { } photoId && photos.TryGetValue(photoId, out var key) ? key : null,
+            people.GetValueOrDefault(p.Id)?.PhotoPath,
             p.PlatformIds.Where(platforms.ContainsKey)
                 .Select(id => platforms[id])
                 .OrderBy(pl => pl.Name, StringComparer.Ordinal)
                 .Select(pl => new PublicPlatform(pl.Code, pl.Name)).ToList(),
             p.Identities.Where(i => i.PublicConsent)
-                .Select(i => new PublicIdentity(i.Kind.ToString(), i.Value)).ToList())).ToList();
+                .Select(i => new PublicIdentity(i.Kind.ToString(), i.Value)).ToList(),
+            people.GetValueOrDefault(p.Id)?.Club)).ToList();
 
         return new PublicParticipants(PublicParticipants.CurrentSchemaVersion, now, list);
     }

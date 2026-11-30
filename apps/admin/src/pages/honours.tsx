@@ -19,6 +19,7 @@ import {
 import { apiFetch, apiObjectUrl, fieldError } from '../api';
 import { ErrorMessage, Loading } from '../components';
 import type { AdminPage } from '../navigation';
+import { toPersonOf } from '../people';
 import type { HistoricalImportResult, HonoursSettings, WithNames } from '../types';
 
 const useHallOfFame = () =>
@@ -31,7 +32,7 @@ const useHallOfFame = () =>
 export function HallOfFamePage({ page }: { page: AdminPage }) {
   const hall = useHallOfFame();
   const [tab, setTab] = useState<'rankings' | 'import' | 'settings'>('rankings');
-  const nameOf = (id: string) => hall.data?.names[id] ?? 'Jogador';
+  const personOf = toPersonOf(hall.data?.people);
 
   return (
     <>
@@ -63,13 +64,13 @@ export function HallOfFamePage({ page }: { page: AdminPage }) {
             {hall.data.data.podiums.length > 0 ? (
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {hall.data.data.podiums.map((p) => (
-                  <PodiumCard key={`${p.season}-${p.division}`} podium={p} nameOf={nameOf} />
+                  <PodiumCard key={`${p.season}-${p.division}`} podium={p} personOf={personOf} />
                 ))}
               </div>
             ) : null}
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {hall.data.data.rankings.map((r) => (
-                <RankingCard key={r.key} ranking={r} nameOf={nameOf} />
+                <RankingCard key={r.key} ranking={r} personOf={personOf} />
               ))}
             </div>
           </div>
@@ -290,8 +291,8 @@ export function RivalriesPage({ page }: { page: AdminPage }) {
   });
   if (rivalries.isPending) return <Loading what="rivalidades" />;
   if (rivalries.isError) return <ErrorMessage error={rivalries.error} />;
-  const { data, names } = rivalries.data;
-  const nameOf = (id: string) => names[id] ?? 'Jogador';
+  const { data } = rivalries.data;
+  const personOf = toPersonOf(rivalries.data.people);
   return (
     <>
       <PageHeader eyebrow="Administração" title={page.label} description={page.description} />
@@ -307,7 +308,7 @@ export function RivalriesPage({ page }: { page: AdminPage }) {
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {data.rivalries.map((r) => (
-            <RivalryCard key={`${r.playerA}-${r.playerB}`} rivalry={r} nameOf={nameOf} />
+            <RivalryCard key={`${r.playerA}-${r.playerB}`} rivalry={r} personOf={personOf} />
           ))}
         </div>
       )}

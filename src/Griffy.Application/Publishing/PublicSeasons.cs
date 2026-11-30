@@ -43,7 +43,24 @@ public sealed record PublicDivision(
     int TitleWeight,
     IReadOnlyList<PublicPlatformMerge> PlatformMerges,
     IReadOnlyList<PublicEntrant> Entrants,
-    IReadOnlyList<PublicGroup> Groups);
+    IReadOnlyList<PublicGroup> Groups,
+    IReadOnlyList<PublicBracketTie> Bracket);
+
+/// <summary>
+/// One knockout tie for the bracket tree: who plays (when known), the aggregate (extra time included) and the
+/// winner, all calculated by the engine (DP-22, DP-05, DP-08).
+/// </summary>
+public sealed record PublicBracketTie(
+    string Id,
+    string RoundName,
+    int RoundOrder,
+    int Legs,
+    Guid? HomeId,
+    Guid? AwayId,
+    int? HomeGoals,
+    int? AwayGoals,
+    Guid? ShootoutWinnerId,
+    Guid? WinnerId);
 
 /// <summary>Groups as drawn (empty until the official draw is confirmed).</summary>
 public sealed record PublicGroup(string Name, IReadOnlyList<string> Platforms, IReadOnlyList<Guid> ParticipantIds);
@@ -51,7 +68,7 @@ public sealed record PublicGroup(string Name, IReadOnlyList<string> Platforms, I
 public sealed record PublicPlatformMerge(IReadOnlyList<string> Platforms, string PublicReason);
 
 /// <summary>A registration. <see cref="ClubDefinedByOrganizer"/> is always true when a club was chosen manually (D7).</summary>
-public sealed record PublicEntrant(Guid ParticipantId, string DisplayName, string Platform, string? Club, bool ClubDefinedByOrganizer);
+public sealed record PublicEntrant(Guid ParticipantId, string DisplayName, string Platform, string? Club, bool ClubDefinedByOrganizer, string? CrestPath);
 
 public static class PublicSeasonsBuilder
 {
@@ -66,9 +83,17 @@ public static class PublicSeasonsBuilder
         var participants = await db.Participants.AsNoTracking().Where(p => !p.IsDemo).ToDictionaryAsync(p => p.Id, p => p.DisplayName, ct);
         var clubEditionIds = seasons.SelectMany(s => s.Divisions).SelectMany(d => d.Registrations)
             .Where(r => r.ClubEditionId != null).Select(r => r.ClubEditionId!.Value).Distinct().ToList();
-        var clubNames = await db.ClubEditions.AsNoTracking().Where(e => clubEditionIds.Contains(e.Id))
-            .Join(db.Clubs.AsNoTracking(), e => e.ClubId, c => c.Id, (e, c) => new { e.Id, c.Name })
-            .ToDictionaryAsync(x => x.Id, x => x.Name, ct);
+        var clubRows = await db.ClubEditions.AsNoTracking().Where(e => clubEditionIds.Contains(e.Id))
+            .Join(db.Clubs.AsNoTracking(), e => e.ClubId, c => c.Id, (e, c) => new { e.Id, c.Name, c.CrestAssetId })
+            .ToListAsync(ct);
+        var clubNames = clubRows.ToDictionary(x => x.Id, x => x.Name);
+        var crestIds = clubRows.Where(c => c.CrestAssetId != null).Select(c => c.CrestAssetId!.Value).ToList();
+        var crestKeys = await db.Assets.AsNoTracking().Where(x => crestIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.StorageKey, ct);
+        var crests = clubRows.Where(c => c.CrestAssetId != null && crestKeys.ContainsKey(c.CrestAssetId.Value)).ToDictionary(c => c.Id, c => crestKeys[c.CrestAssetId!.Value]);
+        var seasonIds = seasons.Select(s => s.Id).ToList();
+        var knockoutMatches = await db.Matches.AsNoTracking()
+            .Where(m => seasonIds.Contains(m.SeasonId) && m.Stage == Griffy.Domain.Matches.MatchStage.Knockout)
+            .ToListAsync(ct);
 
         var list = seasons.Select(s => new PublicSeason(
             s.Id,
@@ -102,12 +127,35 @@ public static class PublicSeasonsBuilder
                         participants[r.ParticipantId],
                         platforms.GetValueOrDefault(r.PlatformId, "?"),
                         r.ClubEditionId is { } club ? clubNames.GetValueOrDefault(club) : null,
-                        r.ClubSource == ClubSource.Organizer))
+                        r.ClubSource == ClubSource.Organizer,
+                        r.ClubEditionId is { } crestOf ? crests.GetValueOrDefault(crestOf) : null))
                     .OrderBy(e => e.DisplayName, StringComparer.Ordinal)
                     .ToList(),
-                d.Groups.Select(g => new PublicGroup(g.Name, g.Platforms, g.ParticipantIds)).ToList())).ToList())).ToList();
+                d.Groups.Select(g => new PublicGroup(g.Name, g.Platforms, g.ParticipantIds)).ToList(),
+                Bracket(d, knockoutMatches.Where(m => m.DivisionId == d.Id).ToList()))).ToList())).ToList();
 
         var current = seasons.FirstOrDefault(s => s.Status is not SeasonStatus.Archived and not SeasonStatus.Finished)?.Id;
         return (new PublicSeasons(PublicSeasons.CurrentSchemaVersion, now, list), current);
+    }
+
+    public static List<PublicBracketTie> Bracket(Division division, List<Griffy.Domain.Matches.Match> matches)
+    {
+        if (division.Bracket.Count == 0)
+        {
+            return [];
+        }
+
+        var legs = Griffy.Application.Matches.KnockoutService.Legs(division.Bracket, matches);
+        var states = Griffy.Domain.Competition.Engine.BracketProgress.Resolve(division.Bracket, legs);
+        return division.Bracket.OrderBy(t => t.RoundOrder).ThenBy(t => t.Id, StringComparer.Ordinal).Select(t =>
+        {
+            var state = states[t.Id];
+            var played = legs[t.Id].Legs;
+            int? Goals(Guid? id) => id is { } who && played.Count > 0
+                ? played.Sum(l => l.Home == who ? l.HomeGoals : l.Away == who ? l.AwayGoals : 0)
+                : null;
+            return new PublicBracketTie(t.Id, t.RoundName, t.RoundOrder, t.Legs, state.Home, state.Away, Goals(state.Home), Goals(state.Away),
+                legs[t.Id].ShootoutWinner, state.Winner);
+        }).ToList();
     }
 }

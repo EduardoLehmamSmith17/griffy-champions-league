@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarPlus, Camera, Link2, Pencil, RotateCcw, Swords, Trophy, UserX } from 'lucide-react';
-import { formatScore, matchSections, matchStateLabels, resultEventLabels } from '@griffy/contracts';
+import {
+  formatScore,
+  matchSections,
+  matchStateLabels,
+  resultEventLabels,
+  type PublicBracketTie,
+} from '@griffy/contracts';
 import { ClosingForm, ExcludeForm, ReopenForm } from './closing';
 import {
   Avatar,
@@ -15,6 +21,10 @@ import {
   Select,
   Tabs,
   TextInput,
+  BracketTree,
+  StandingsTable,
+  unknownPerson,
+  type Person,
 } from '@griffy/ui';
 import { apiFetch, apiObjectUrl, fieldError, publicDataUrl, uploadFile } from '../api';
 import { ErrorMessage, Loading, Panel } from '../components';
@@ -140,7 +150,7 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
           { id: 'table', label: 'Tabela' },
         ]}
       />
-      {tab === 'table' ? <Standings seasonId={seasonId} /> : null}
+      {tab === 'table' ? <Standings seasonId={seasonId} matches={matches.data} /> : null}
       {tab === 'games'
         ? season.data.divisions.map((division) => {
             const list = matches.data.filter((m) => m.divisionId === division.id);
@@ -269,15 +279,21 @@ function Rounds({ matches, onEdit }: { matches: Match[]; onEdit: ((id: string) =
 }
 
 function Side({ side, align }: { side: MatchSide; align: 'left' | 'right' }) {
+  // Photo with the club crest (requested on 30/11/2026), name, club and platform.
   return (
     <span
       className={`flex min-w-0 items-center gap-2 ${align === 'right' ? 'flex-row-reverse text-right' : ''}`}
     >
-      <Avatar
-        name={side.name}
-        src={publicDataUrl(side.photoPath)}
-        className="hidden size-8 shrink-0 text-xs sm:flex"
-      />
+      <span className="relative hidden shrink-0 sm:block">
+        <Avatar name={side.name} src={publicDataUrl(side.photoPath)} className="size-9 text-xs" />
+        {side.crestPath ? (
+          <img
+            src={publicDataUrl(side.crestPath) ?? ''}
+            alt={side.club ? `Escudo do ${side.club}` : 'Escudo'}
+            className="absolute -bottom-1 -right-1 size-5 rounded-full bg-charcoal-900 object-contain p-0.5"
+          />
+        ) : null}
+      </span>
       <span className="flex min-w-0 flex-col leading-tight">
         <span className="truncate font-medium">{side.name}</span>
         <span className="truncate text-xs text-charcoal-400">
@@ -626,78 +642,53 @@ function History({ match }: { match: Match }) {
   );
 }
 
-function Standings({ seasonId }: { seasonId: string }) {
+function Standings({ seasonId, matches }: { seasonId: string; matches: Match[] }) {
   const standings = useQuery({
     queryKey: standingsKey(seasonId),
     queryFn: () => apiFetch<StandingTable[]>(`/api/seasons/${seasonId}/standings`),
   });
+  const bracket = useQuery({
+    queryKey: ['bracket', seasonId, matches.length],
+    queryFn: () =>
+      apiFetch<{ divisionId: string; division: string; ties: PublicBracketTie[] }[]>(
+        `/api/seasons/${seasonId}/bracket`,
+      ),
+  });
+  // Photos and clubs come from the match sides already loaded for the calendar.
+  const sides = new Map(matches.flatMap((m) => [m.home, m.away]).map((side) => [side.participantId, side]));
+  const personOf = (id: string): Person => {
+    const side = sides.get(id);
+    return side
+      ? {
+          name: side.name,
+          photoUrl: publicDataUrl(side.photoPath),
+          club: side.club,
+          crestUrl: publicDataUrl(side.crestPath),
+        }
+      : unknownPerson;
+  };
   if (standings.isPending) return <Loading what="tabela" />;
   if (standings.isError) return <ErrorMessage error={standings.error} />;
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      {standings.data.map((t) => (
-        <Card key={`${t.divisionId}-${t.group ?? ''}`} className="overflow-x-auto p-0">
-          <h3 className="px-4 pt-3 font-display font-semibold">
-            {t.division}
-            {t.group ? ` · Grupo ${t.group}` : ''}
-          </h3>
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs uppercase tracking-wider text-charcoal-400">
-              <tr>
-                <th className="px-3 py-2">#</th>
-                <th className="px-3 py-2">Jogador</th>
-                <th className="px-2 py-2 text-right">
-                  <Hint label="P">Pontos</Hint>
-                </th>
-                <th className="px-2 py-2 text-right">
-                  <Hint label="J">Jogos</Hint>
-                </th>
-                <th className="px-2 py-2 text-right">
-                  <Hint label="V">Vitórias</Hint>
-                </th>
-                <th className="px-2 py-2 text-right">
-                  <Hint label="E">Empates</Hint>
-                </th>
-                <th className="px-2 py-2 text-right">
-                  <Hint label="D">Derrotas</Hint>
-                </th>
-                <th className="px-2 py-2 text-right">
-                  <Hint label="SG">Saldo de gols</Hint>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {t.rows.map((r) => (
-                <tr key={r.participantId} className="border-t border-charcoal-800">
-                  <td className="px-3 py-2">{r.position}</td>
-                  <td className="px-3 py-2">
-                    {r.name}
-                    {r.unresolvedTie && r.played > 0 ? (
-                      <Badge className="ml-2 border-warning text-warning">empate</Badge>
-                    ) : null}
-                  </td>
-                  <td className="px-2 py-2 text-right font-semibold text-gold-300">
-                    {r.points}
-                    {r.penaltyPoints > 0 ? (
-                      <span
-                        className="ml-1 text-xs font-normal text-danger"
-                        title="Pontos descontados por punição"
-                      >
-                        (−{r.penaltyPoints})
-                      </span>
-                    ) : null}
-                  </td>
-                  <td className="px-2 py-2 text-right">{r.played}</td>
-                  <td className="px-2 py-2 text-right">{r.wins}</td>
-                  <td className="px-2 py-2 text-right">{r.draws}</td>
-                  <td className="px-2 py-2 text-right">{r.losses}</td>
-                  <td className="px-2 py-2 text-right">{r.goalDifference}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      ))}
+    <div className="flex flex-col gap-6">
+      {(bracket.data ?? [])
+        .filter((d) => d.ties.length > 0)
+        .map((d) => (
+          <section key={d.divisionId} className="flex flex-col gap-3">
+            <h3 className="font-display text-lg font-semibold">Mata-mata · {d.division}</h3>
+            <BracketTree ties={d.ties} personOf={personOf} />
+          </section>
+        ))}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {standings.data.map((t) => (
+          <StandingsTable
+            key={`${t.divisionId}-${t.group ?? ''}`}
+            title={`${t.division}${t.group ? ` · Grupo ${t.group}` : ''}`}
+            rows={t.rows}
+            personOf={personOf}
+          />
+        ))}
+      </div>
     </div>
   );
 }

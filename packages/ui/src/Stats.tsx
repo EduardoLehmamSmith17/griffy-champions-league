@@ -11,6 +11,8 @@ import {
 import { Card } from './Card';
 import { cn } from './cn';
 import { Hint } from './Hint';
+import { PlayerChip } from './Person';
+import type { PersonOf } from './person-utils';
 
 /**
  * Statistics display shared by the admin and the public site. Components only show numbers already calculated by
@@ -63,7 +65,14 @@ function leaderNames(leader: PublicLeader, nameOf: NameOf) {
 }
 
 /** Season/career highlight cards. Missing data shows a dash: nothing is invented. */
-export function HighlightsGrid({ highlights, nameOf }: { highlights: PublicHighlights; nameOf: NameOf }) {
+export function HighlightsGrid({
+  highlights,
+  personOf,
+}: {
+  highlights: PublicHighlights;
+  personOf: PersonOf;
+}) {
+  const nameOf = (id: string) => personOf(id).name;
   const biggest = highlights.biggestWin;
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Destaques">
@@ -76,7 +85,15 @@ export function HighlightsGrid({ highlights, nameOf }: { highlights: PublicHighl
             </span>
             {leader ? (
               <>
-                <span className="font-display text-lg font-semibold">{leaderNames(leader, nameOf)}</span>
+                {leader.participantIds.length === 1 && leader.participantIds[0] ? (
+                  <PlayerChip
+                    person={personOf(leader.participantIds[0])}
+                    withClub
+                    className="font-display text-lg"
+                  />
+                ) : (
+                  <span className="font-display text-lg font-semibold">{leaderNames(leader, nameOf)}</span>
+                )}
                 <span className="text-sm text-charcoal-300">
                   {countLabel(leader.value, card.unit)} · {countLabel(leader.played, ['jogo', 'jogos'])}
                 </span>
@@ -93,7 +110,7 @@ export function HighlightsGrid({ highlights, nameOf }: { highlights: PublicHighl
         </span>
         {biggest ? (
           <>
-            <span className="font-display text-lg font-semibold">{nameOf(biggest.participantId)}</span>
+            <PlayerChip person={personOf(biggest.participantId)} withClub className="font-display text-lg" />
             <span className="text-sm text-charcoal-300">
               {formatStatMatch(biggest)} contra {nameOf(biggest.opponentId)}
             </span>
@@ -120,11 +137,11 @@ const columns = [
 /** Player table, ordered by the API (points, goal difference, goals for). */
 export function PlayerStatsTable({
   players,
-  nameOf,
+  personOf,
   caption,
 }: {
   players: readonly PublicPlayerStats[];
-  nameOf: NameOf;
+  personOf: PersonOf;
   caption: string;
 }) {
   if (players.length === 0)
@@ -152,7 +169,9 @@ export function PlayerStatsTable({
         <tbody>
           {players.map((p) => (
             <tr key={p.participantId} className="border-t border-charcoal-800" data-testid="player-stats-row">
-              <td className="px-3 py-2 font-medium">{nameOf(p.participantId)}</td>
+              <td className="px-3 py-2">
+                <PlayerChip person={personOf(p.participantId)} size="sm" />
+              </td>
               {columns.map(([short, , key]) => (
                 <td
                   key={short}
@@ -174,7 +193,8 @@ export function PlayerStatsTable({
 }
 
 /** Personal records of one player (profile pages). */
-export function PlayerRecords({ stats, nameOf }: { stats: PublicPlayerStats; nameOf: NameOf }) {
+export function PlayerRecords({ stats, personOf }: { stats: PublicPlayerStats; personOf: PersonOf }) {
+  const nameOf = (id: string) => personOf(id).name;
   const items: [string, string][] = [
     ['Jogos', String(stats.played)],
     ['Vitórias', String(stats.wins)],

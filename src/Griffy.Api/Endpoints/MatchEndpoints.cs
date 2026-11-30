@@ -1,4 +1,5 @@
 using Griffy.Application.Matches;
+using Microsoft.EntityFrameworkCore;
 
 namespace Griffy.Api.Endpoints;
 
@@ -7,6 +8,15 @@ public static class MatchEndpoints
     public static void MapMatchEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/seasons/{seasonId:guid}/matches", (Guid seasonId, MatchService s, CancellationToken ct) => s.ListAsync(seasonId, ct));
+        app.MapGet("/api/seasons/{seasonId:guid}/bracket", async (Guid seasonId, Griffy.Application.Common.IAppDbContext db, CancellationToken ct) =>
+        {
+            var season = await db.Seasons.AsNoTracking().FirstOrDefaultAsync(s => s.Id == seasonId, ct)
+                ?? throw new Griffy.Application.Common.NotFoundException("Campeonato não encontrado.");
+            var matches = await db.Matches.AsNoTracking().Where(m => m.SeasonId == seasonId && m.Stage == Griffy.Domain.Matches.MatchStage.Knockout).ToListAsync(ct);
+            return season.Divisions.OrderBy(d => d.Order)
+                .Select(d => new { DivisionId = d.Id, Division = d.Name, Ties = Griffy.Application.Publishing.PublicSeasonsBuilder.Bracket(d, matches.Where(m => m.DivisionId == d.Id).ToList()) })
+                .ToList();
+        });
         app.MapGet("/api/seasons/{seasonId:guid}/standings", (Guid seasonId, MatchService s, CancellationToken ct) => s.StandingsAsync(seasonId, ct));
         app.MapPost("/api/seasons/{seasonId:guid}/divisions/{divisionId:guid}/fixtures",
             async (Guid seasonId, Guid divisionId, MatchService s, HttpContext http, CancellationToken ct) =>

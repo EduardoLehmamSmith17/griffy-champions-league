@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { imagePathSchema } from './participants';
 
 /**
  * Public statistics (stats.json) and home panel (dashboard.json). Mirror of
@@ -98,6 +99,27 @@ export const publicDashboardSchema = z.strictObject({
       expiresOn: z.iso.date().nullable(),
     }),
   ),
+  /** Latest champion banner: club, opponent and the score of the final (one entry per leg). */
+  lastChampion: z
+    .strictObject({
+      season: z.string().min(1).max(140),
+      division: z.string().min(1).max(40),
+      gameVersion: z.string().min(1).max(80),
+      championId: z.uuid(),
+      runnerUpId: z.uuid().nullable(),
+      club: z.string().min(1).max(80).nullable(),
+      crestPath: imagePathSchema.nullable(),
+      final: z.array(
+        z.strictObject({
+          homeId: z.uuid(),
+          awayId: z.uuid(),
+          homeGoals: count,
+          awayGoals: count,
+          shootoutWinnerId: z.uuid().nullable(),
+        }),
+      ),
+    })
+    .nullable(),
 });
 
 export type Outcome = z.infer<typeof outcomeSchema>;

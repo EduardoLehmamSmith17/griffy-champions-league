@@ -5,8 +5,9 @@ import {
   seasonStatusLabels,
   tieBreakerLabels,
 } from '@griffy/contracts';
-import { Badge, Card, EmptyState, PageHeader } from '@griffy/ui';
-import { useCurrentSeason } from './data';
+import { Badge, Card, EmptyState, PageHeader, PlayerChip } from '@griffy/ui';
+import { useCurrentSeason, usePeople, useStandings } from './data';
+import { SeasonProgress } from './results-page';
 import type { PublicPage } from './navigation';
 
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
@@ -17,6 +18,8 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
 
 export function CurrentSeasonPage({ page }: { page: PublicPage }) {
   const { manifest, seasons, current } = useCurrentSeason();
+  const standings = useStandings();
+  const personOf = usePeople(current?.id);
 
   if (manifest.isPending || (manifest.isSuccess && seasons.isPending)) {
     return (
@@ -49,6 +52,9 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
         title={`${current.name} · ${current.edition}`}
         description={seasonStatusLabels[current.status]}
       />
+      <div className="mb-6">
+        <SeasonProgress season={current} standings={standings.data} personOf={personOf} />
+      </div>
       <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
         <div className="flex flex-col gap-4">
           {current.divisions.map((division) => (
@@ -112,8 +118,8 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
                       key={entrant.participantId}
                       className="flex items-center justify-between gap-2 rounded-lg bg-charcoal-900 px-3 py-2 text-sm"
                     >
-                      <span className="truncate" data-testid="entrant-name">
-                        {entrant.displayName}
+                      <span className="min-w-0" data-testid="entrant-name">
+                        <PlayerChip person={personOf(entrant.participantId)} size="sm" />
                       </span>
                       <span className="shrink-0 text-xs text-charcoal-400">
                         {entrant.platform}

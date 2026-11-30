@@ -1,4 +1,5 @@
 import type { MatchState, PublicDashboard, PublicStats, ResultEventType } from '@griffy/contracts';
+import type { PersonView } from './people';
 
 /** DTOs of the local API (Griffy.Application). Enums travel as strings. */
 
@@ -382,6 +383,7 @@ export interface HonoursSettings {
 export interface WithNames<T> {
   data: T;
   names: Record<string, string>;
+  people: Record<string, PersonView>;
 }
 
 export interface HistoricalRow {
@@ -437,11 +439,13 @@ export interface AdminStats {
   stats: PublicStats;
   names: Record<string, string>;
   seasons: SeasonName[];
+  people: Record<string, PersonView>;
 }
 
 export interface AdminDashboard {
   dashboard: PublicDashboard;
   season: SeasonName | null;
+  people: Record<string, PersonView>;
 }
 
 export interface Announcement {

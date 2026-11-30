@@ -4,6 +4,7 @@ import { EmptyState, Field, HighlightsGrid, PageHeader, PlayerStatsTable, Select
 import { apiFetch } from '../api';
 import { ErrorMessage, Loading } from '../components';
 import type { AdminPage } from '../navigation';
+import { toPersonOf } from '../people';
 import type { AdminStats } from '../types';
 
 type View = 'season' | 'career' | 'versions';
@@ -17,8 +18,8 @@ export function StatsPage({ page }: { page: AdminPage }) {
   if (stats.isPending) return <Loading what="estatísticas" />;
   if (stats.isError) return <ErrorMessage error={stats.error} />;
 
-  const { stats: data, names, seasons } = stats.data;
-  const nameOf = (id: string) => names[id] ?? 'Jogador';
+  const { stats: data, seasons } = stats.data;
+  const personOf = toPersonOf(stats.data.people);
   const withStats = seasons.filter((s) => data.seasons.some((b) => b.seasonId === s.id));
   const selected = seasonId || withStats[0]?.id || '';
   const seasonBlock = data.seasons.find((b) => b.seasonId === selected);
@@ -57,10 +58,10 @@ export function StatsPage({ page }: { page: AdminPage }) {
             </Field>
             {seasonBlock ? (
               <>
-                <HighlightsGrid highlights={seasonBlock.highlights} nameOf={nameOf} />
+                <HighlightsGrid highlights={seasonBlock.highlights} personOf={personOf} />
                 <PlayerStatsTable
                   players={seasonBlock.players}
-                  nameOf={nameOf}
+                  personOf={personOf}
                   caption="Jogadores da temporada"
                 />
               </>
@@ -73,8 +74,8 @@ export function StatsPage({ page }: { page: AdminPage }) {
           <p className="text-sm text-charcoal-300">
             Todas as partidas oficiais de todos os campeonatos (demonstração fica de fora).
           </p>
-          <HighlightsGrid highlights={data.career.highlights} nameOf={nameOf} />
-          <PlayerStatsTable players={data.career.players} nameOf={nameOf} caption="Carreira" />
+          <HighlightsGrid highlights={data.career.highlights} personOf={personOf} />
+          <PlayerStatsTable players={data.career.players} personOf={personOf} caption="Carreira" />
         </div>
       ) : null}
       {view === 'versions' ? (
@@ -85,7 +86,7 @@ export function StatsPage({ page }: { page: AdminPage }) {
             {data.versions.map((v) => (
               <section key={v.gameVersion} className="flex flex-col gap-3">
                 <h2 className="font-display text-xl font-semibold">{v.gameVersion}</h2>
-                <PlayerStatsTable players={v.players} nameOf={nameOf} caption={v.gameVersion} />
+                <PlayerStatsTable players={v.players} personOf={personOf} caption={v.gameVersion} />
               </section>
             ))}
           </div>

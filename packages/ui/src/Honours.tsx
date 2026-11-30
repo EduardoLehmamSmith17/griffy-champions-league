@@ -11,7 +11,8 @@ import {
 import { Badge, Card } from './Card';
 import { cn } from './cn';
 import { Hint } from './Hint';
-import type { NameOf } from './Stats';
+import { PlayerChip } from './Person';
+import type { PersonOf } from './person-utils';
 
 /**
  * Hall of Fame and rivalry display shared by the admin and the public site. Only shows what the API calculated
@@ -25,11 +26,11 @@ function formatValue(ranking: PublicRanking, value: number) {
 
 export function RankingCard({
   ranking,
-  nameOf,
+  personOf,
   limit = 10,
 }: {
   ranking: PublicRanking;
-  nameOf: NameOf;
+  personOf: PersonOf;
   limit?: number;
 }) {
   const info = rankingInfo[ranking.key];
@@ -59,7 +60,7 @@ export function RankingCard({
                 >
                   {e.position}
                 </span>
-                <span className="min-w-0 flex-1 truncate font-medium">{nameOf(e.participantId)}</span>
+                <PlayerChip person={personOf(e.participantId)} size="sm" className="flex-1" />
                 <span className="font-display font-bold text-gold-300">
                   {formatValue(ranking, e.value)}
                   <span className="ml-1 text-xs font-normal text-charcoal-400">
@@ -88,7 +89,8 @@ export function RankingCard({
   );
 }
 
-export function PodiumCard({ podium, nameOf }: { podium: PublicPodium; nameOf: NameOf }) {
+export function PodiumCard({ podium, personOf }: { podium: PublicPodium; personOf: PersonOf }) {
+  const nameOf = (id: string) => personOf(id).name;
   return (
     <Card className="flex flex-col gap-2" data-testid="podium">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -106,7 +108,8 @@ export function PodiumCard({ podium, nameOf }: { podium: PublicPodium; nameOf: N
       <p className="text-xs text-charcoal-400">{podium.gameVersion}</p>
       <ol className="flex flex-col gap-1 text-sm">
         <li className="flex items-center gap-2 font-semibold text-gold-300">
-          <Crown aria-hidden="true" className="size-4" /> {nameOf(podium.championId)}
+          <Crown aria-hidden="true" className="size-4" />{' '}
+          <PlayerChip person={personOf(podium.championId)} withClub />
         </li>
         {podium.runnerUpId ? (
           <li className="flex items-center gap-2">
@@ -129,14 +132,16 @@ export function PodiumCard({ podium, nameOf }: { podium: PublicPodium; nameOf: N
 
 const score = (s: { a: number; b: number }) => `${String(s.a)} x ${String(s.b)}`;
 
-export function RivalryCard({ rivalry: r, nameOf }: { rivalry: PublicRivalry; nameOf: NameOf }) {
+export function RivalryCard({ rivalry: r, personOf }: { rivalry: PublicRivalry; personOf: PersonOf }) {
+  const nameOf = (id: string) => personOf(id).name;
   const label = rivalryLabel(r, nameOf);
   return (
     <Card className="flex flex-col gap-3" data-testid="rivalry">
       <div className="flex flex-wrap items-center gap-2">
         <Swords aria-hidden="true" className="size-4 text-gold-400" />
-        <p className="min-w-0 flex-1 font-display font-semibold">
-          {nameOf(r.playerA)} <span className="text-charcoal-400">x</span> {nameOf(r.playerB)}
+        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-2 font-display font-semibold">
+          <PlayerChip person={personOf(r.playerA)} withClub /> <span className="text-charcoal-400">x</span>{' '}
+          <PlayerChip person={personOf(r.playerB)} withClub />
         </p>
         {label ? <Badge data-testid="rivalry-label">{label}</Badge> : null}
       </div>

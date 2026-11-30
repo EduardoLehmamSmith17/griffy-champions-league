@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { unknownPerson, type Person, type PersonOf } from '@griffy/ui';
 import {
   parseDashboard,
   parseHallOfFame,
@@ -139,6 +140,7 @@ export const useDashboard = () =>
     generatedAt,
     currentSeason: null,
     announcements: [],
+    lastChampion: null,
   }));
 
 export const useHallOfFame = () =>
@@ -173,4 +175,35 @@ export function useCurrentSeason() {
   const seasons = useSeasons();
   const current = seasons.data?.seasons.find((s) => s.id === manifest.data?.currentSeason) ?? null;
   return { manifest, seasons, current };
+}
+
+/**
+ * Photo + club crest for every list (requested on 30/11/2026). Inside a championship, the club of that season
+ * (seasons.json entrants) wins over the player's current club (participants.json).
+ */
+export function usePeople(seasonId?: string | null): PersonOf {
+  const participants = useParticipants();
+  const seasons = useSeasons();
+  const byId = new Map((participants.data?.participants ?? []).map((p) => [p.id, p]));
+  const entrants = new Map(
+    (seasons.data?.seasons.find((s) => s.id === seasonId)?.divisions ?? [])
+      .flatMap((d) => d.entrants)
+      .map((e) => [e.participantId, e]),
+  );
+  return (id: string): Person => {
+    const p = byId.get(id);
+    const e = entrants.get(id);
+    return {
+      name: p?.displayName ?? e?.displayName ?? unknownPerson.name,
+      photoUrl: imageUrl(p?.photoPath ?? null),
+      club: e?.club ?? p?.club?.name ?? null,
+      crestUrl: imageUrl(e ? e.crestPath : (p?.club?.crestPath ?? null)),
+    };
+  };
+}
+
+/** Season shown on Jogos/Tabelas: the current one, otherwise the most recent published. */
+export function useShownSeason() {
+  const { manifest, seasons, current } = useCurrentSeason();
+  return { manifest, seasons, season: current ?? seasons.data?.seasons[0] ?? null };
 }
