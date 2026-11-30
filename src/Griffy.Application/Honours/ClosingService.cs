@@ -64,36 +64,36 @@ public sealed class ClosingService(IAppDbContext db, TimeProvider clock)
         switch (division.Config.Format)
         {
             case CompetitionFormat.League:
-            {
-                var table = StandingsCalculator.Calculate(
-                    division.Registrations.Select(r => r.ParticipantId).ToList(),
-                    matches.Select(m => m.OfficialResult).OfType<MatchResult>().ToList(),
-                    season.Rules);
-                if (table.Take(3).Any(r => r.UnresolvedTie))
                 {
-                    return Result(null, null, null, false, "Empate sem critério no pódio: defina com a partida de desempate ou escolha com motivo público.");
-                }
+                    var table = StandingsCalculator.Calculate(
+                        division.Registrations.Select(r => r.ParticipantId).ToList(),
+                        matches.Select(m => m.OfficialResult).OfType<MatchResult>().ToList(),
+                        season.Rules);
+                    if (table.Take(3).Any(r => r.UnresolvedTie))
+                    {
+                        return Result(null, null, null, false, "Empate sem critério no pódio: defina com a partida de desempate ou escolha com motivo público.");
+                    }
 
-                return Result(table.ElementAtOrDefault(0)?.ParticipantId, table.ElementAtOrDefault(1)?.ParticipantId, table.ElementAtOrDefault(2)?.ParticipantId, true, null);
-            }
+                    return Result(table.ElementAtOrDefault(0)?.ParticipantId, table.ElementAtOrDefault(1)?.ParticipantId, table.ElementAtOrDefault(2)?.ParticipantId, true, null);
+                }
 
             case CompetitionFormat.GroupsThenKnockout or CompetitionFormat.Knockout:
-            {
-                if (division.Bracket.Count == 0)
                 {
-                    return Result(null, null, null, false, "O mata-mata ainda não foi gerado.");
-                }
+                    if (division.Bracket.Count == 0)
+                    {
+                        return Result(null, null, null, false, "O mata-mata ainda não foi gerado.");
+                    }
 
-                var states = BracketProgress.Resolve(division.Bracket, KnockoutService.Legs(division.Bracket, matches.Where(m => m.Stage == MatchStage.Knockout).ToList()));
-                var final = BracketProgress.Final(division.Bracket)!;
-                var third = states.GetValueOrDefault(BracketProgress.ThirdPlaceId);
-                if (states[final.Id].Winner is null)
-                {
-                    return Result(null, null, null, false, "A final ainda não tem vencedor.");
-                }
+                    var states = BracketProgress.Resolve(division.Bracket, KnockoutService.Legs(division.Bracket, matches.Where(m => m.Stage == MatchStage.Knockout).ToList()));
+                    var final = BracketProgress.Final(division.Bracket)!;
+                    var third = states.GetValueOrDefault(BracketProgress.ThirdPlaceId);
+                    if (states[final.Id].Winner is null)
+                    {
+                        return Result(null, null, null, false, "A final ainda não tem vencedor.");
+                    }
 
-                return Result(states[final.Id].Winner, states[final.Id].Loser, third?.Winner, true, null);
-            }
+                    return Result(states[final.Id].Winner, states[final.Id].Loser, third?.Winner, true, null);
+                }
 
             default:
                 return Result(null, null, null, false, "Só fase de grupos: o organizador define o pódio com motivo público.");
