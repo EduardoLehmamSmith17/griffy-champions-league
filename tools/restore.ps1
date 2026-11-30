@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Restauração validada (PROMPT 09): restaura o backup num banco temporário, confere e só então substitui.
 
@@ -36,7 +36,8 @@ Invoke-Sql 'postgres' 'CREATE DATABASE griffy_restore_check;' | Out-Null
 docker exec $Container pg_restore -U griffy -d griffy_restore_check --no-owner $inside
 if ($LASTEXITCODE -ne 0) { throw 'pg_restore falhou: o arquivo não é um backup válido.' }
 
-$migration = Invoke-Sql 'griffy_restore_check' 'SELECT "MigrationId" FROM griffy.__ef_migrations_history ORDER BY 1 DESC LIMIT 1;'
+# No quoted identifiers: Windows PowerShell 5.1 strips embedded double quotes when calling native programs.
+$migration = (Invoke-Sql 'griffy_restore_check' 'SELECT * FROM griffy.__ef_migrations_history ORDER BY 1 DESC LIMIT 1;').Split('|')[0]
 $counts = Invoke-Sql 'griffy_restore_check' 'SELECT (SELECT count(*) FROM griffy.seasons) || '' campeonatos, '' || (SELECT count(*) FROM griffy.participants) || '' participantes, '' || (SELECT count(*) FROM griffy.matches) || '' partidas'';'
 Write-Host "Backup válido. Última migração: $migration. Conteúdo: $counts."
 

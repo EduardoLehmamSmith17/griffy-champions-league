@@ -85,7 +85,14 @@ Pendente da criação das contas Cloudflare e Neon (com 2FA):
 5. Proteção contra abuso no site público (painel da Cloudflare, plano gratuito): ativar **Bot Fight Mode**, deixar **Always Use HTTPS** ligado e criar uma regra de **rate limiting** para `/*` (por exemplo, 100 requisições por 10 s por IP, ação "Block" por 1 minuto). O site é estático e os dados são JSON em cache; a API nunca fica exposta na internet.
 6. Roteiro de teste completo das duas visões: [docs/roteiro-de-teste.md](roteiro-de-teste.md).
 
-## 7. Logs e diagnóstico
+## 7. Backup e restauração
+
+- Backup agora (banco ligado): `.\tools\backup.ps1` → `.data/backups/griffy-AAAAMMDD-HHMMSS.dump` (mantém os 30 mais recentes).
+- Validar um backup (não altera nada): `.\tools\restore.ps1 -File .data\backups\ARQUIVO.dump`.
+- Restaurar: pare a API e rode com `-Apply`. O script valida num banco separado, pede que você digite RESTAURAR, faz um backup de segurança do banco atual e só então substitui.
+- Banco oficial (Neon): `.github/workflows/backup.yml` roda todo dia quando a variável `BACKUP_ENABLED=true` e os segredos listados no arquivo existirem (bucket R2 **privado**).
+
+## 8. Logs e diagnóstico
 
 - A API grava um log detalhado (JSON por linha) em `.data/logs/griffy-api-AAAAMMDD.log`, fora do Git.
 - Quando a tela mostra um erro com código `GCL-XXXXXXXX`, procure esse código no log para ver o detalhe completo:
@@ -96,7 +103,7 @@ Select-String -Path .data\logs\*.log -Pattern "GCL-XXXXXXXX"
 
 - O leitor de placar (Calendário) roda o OCR no navegador. Os arquivos do motor (cerca de 15 MB) são servidos pelo próprio admin em `/ocr/`, e a primeira leitura demora alguns segundos.
 
-## 8. Problemas comuns
+## 9. Problemas comuns
 
 - **`ERR_PNPM_UNSUPPORTED_ENGINE`**: Node errado ativo. Ver DP-T02 no roadmap.
 - **`ERR_PNPM_NO_MATURE_MATCHING_VERSION`**: a versão pedida foi publicada há menos de 24 h (`minimumReleaseAge`). Use a anterior ou espere.

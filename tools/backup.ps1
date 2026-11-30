@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Backup do banco local (PROMPT 09): pg_dump no formato custom, dentro do container, salvo em .data/backups.
 
