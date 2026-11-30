@@ -113,6 +113,7 @@ Pessoa que joga. Não é usuário do sistema (PRD §15: manter possível víncul
 | AdminNotes | string? | **Priv** |
 | RegisteredAt | date | Pub |
 | IsDemo | bool | Nunca publicado se true |
+| ArchivedAt | DateTimeOffset? | Pub como `archived` (o site esconde da lista de jogadores). Arquivado não entra em novas inscrições; jogos, tabelas, estatísticas e títulos já registrados continuam |
 
 ### PlatformIdentity
 
@@ -268,6 +269,7 @@ Texto em Markdown (sanitizado no cliente com DOMPurify) com marcadores de parâm
 | Kind | `Groups` \| `Pairings` \| `Clubs` \| `Combined` |
 | Status | `Prepared` → `Committed` → `Revealed`(apresentação) → `Confirmed`; ou `Cancelled` (auditado) |
 | IsTest | bool — nunca publicado |
+| Stage | int? — DP-23: fase do mata-mata sem grupos sorteada (2, 3...); nulo no primeiro sorteio da divisão |
 | AlgorithmVersion | ex.: `griffy-draw/1` |
 | CanonicalInputs | JSON canônico (participantes, potes, restrições, clubes elegíveis) **Pub antes do sorteio** |
 | InputsHash | SHA-256 do JSON canônico **Pub** |
@@ -338,6 +340,10 @@ Aviso do organizador no painel: título (3 a 80), texto puro (1 a 500), validade
 
 ### Chaveamento (Division.Bracket)
 Gerado uma vez a partir da classificação final dos grupos (DP-22, `KnockoutSeeding`): classificados ordenados por posição e, na mesma posição, por campanha (DP-16); chave padrão (melhor x pior, BYEs para as melhores campanhas, DP-18) com troca para evitar o mesmo grupo na 1ª fase. `BracketProgress` resolve cada vaga (vencedor/perdedor de outro confronto) pelos resultados oficiais: agregado com prorrogação e, empatado, os pênaltis do jogo decisivo. Confrontos são agendados assim que os dois lados são conhecidos (o pior colocado manda o jogo de ida). Depois de gerado, resultados da fase de grupos ficam bloqueados; uma correção no mata-mata que muda quem avança só é aceita se o confronto seguinte ainda não tiver resultado.
+
+**Mata-mata sem grupos (DP-23, `KnockoutStages`)**: a ordem do sorteio verificável define a 1ª fase. Com mais de 8 jogadores, cada fase é sorteada de novo (`SeasonDraw.Stage`, confrontos com prefixo `S{fase}-`), com BYE sorteado quando o número não é potência de 2; com 8 ou menos, a chave fica fixa até a final (com 3º lugar, se configurado).
+
+**Derrota dupla no mata-mata (DP-27)**: o confronto não tem vencedor. Quando a fase inteira está decidida, `BracketProgress.MissingRepechages` cria a repescagem (`RP-{confronto}`, jogo único) entre os 2 melhores perdedores da fase, ordenados pela posição de origem; com só 1 perdedor elegível, ele avança direto. Os jogos ainda agendados de um confronto com derrota dupla são anulados com motivo.
 
 ### TitleRecord (append-only)
 Pódio (1º, 2º, 3º) de cada divisão encerrada ou importada do histórico: campeonato, divisão, versão, categoria, peso (1 a 5 estrelas, DP-13), se teve final, origem (`Computed`, `Organizer` com motivo público, `Historical`). Reabrir a temporada revoga os registros com motivo público (`RevokedAt`, `RevokedReason`); nada é apagado.

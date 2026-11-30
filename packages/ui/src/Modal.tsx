@@ -37,14 +37,14 @@ export function Modal({ title, onClose, children, size = 'md' }: ModalProps) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto overscroll-contain bg-charcoal-950/80 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-40 flex justify-center overflow-y-auto overscroll-contain bg-charcoal-950/80 p-0 backdrop-blur-sm sm:p-4">
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          'min-h-dvh w-full border-charcoal-700 bg-charcoal-850 px-4 pb-6 shadow-2xl sm:my-8 sm:min-h-0 sm:rounded-[var(--radius-card)] sm:border sm:px-5 sm:pb-5',
+          'h-fit min-h-dvh w-full border-charcoal-700 bg-charcoal-850 px-4 pb-6 shadow-2xl sm:my-auto sm:min-h-0 sm:rounded-[var(--radius-card)] sm:border sm:px-5 sm:pb-5',
           size === 'lg' ? 'sm:max-w-3xl xl:max-w-4xl' : 'sm:max-w-xl',
         )}
       >

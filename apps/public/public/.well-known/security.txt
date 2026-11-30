@@ -1,0 +1,4 @@
+Contact: https://github.com/EduardoLehmamSmith17/griffy-champions-league/security/advisories/new
+Expires: 2027-11-30T00:00:00.000Z
+Preferred-Languages: pt-BR, en
+Policy: https://github.com/EduardoLehmamSmith17/griffy-champions-league/blob/main/SECURITY.md

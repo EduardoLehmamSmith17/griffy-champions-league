@@ -87,7 +87,7 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
 {
     public async Task<IReadOnlyList<MatchDto>> GenerateFixturesAsync(Guid seasonId, Guid divisionId, CancellationToken ct)
     {
-        var season = await LoadSeasonAsync(seasonId, ct);
+        var season = await LoadTrackedSeasonAsync(seasonId, ct);
         if (season.Status != SeasonStatus.InProgress)
         {
             throw new DomainValidationException("status", "O calendário é gerado depois do sorteio oficial confirmado.");
@@ -99,7 +99,16 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
             throw new DomainValidationException("fixtures", "Esta divisão já tem calendário.");
         }
 
-        db.Matches.AddRange(FixtureGenerator.FirstStage(season, division));
+        if (division.Config.Format == CompetitionFormat.Knockout)
+        {
+            // DP-23: knockout without groups starts from the drawn order.
+            knockout.StartDirect(season, division, []);
+        }
+        else
+        {
+            db.Matches.AddRange(FixtureGenerator.FirstStage(season, division));
+        }
+
         await db.SaveChangesAsync(ct);
         return await ListAsync(seasonId, ct);
     }
@@ -141,7 +150,7 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
     /// <summary>Every scheduled match of the player becomes a walkover for the opponent, with the public reason.</summary>
     public async Task<IReadOnlyList<MatchDto>> ExcludeAsync(Guid seasonId, ExcludeInput input, CancellationToken ct)
     {
-        var season = await LoadSeasonAsync(seasonId, ct);
+        var season = await LoadTrackedSeasonAsync(seasonId, ct);
         if (season.Status != SeasonStatus.InProgress)
         {
             throw new DomainValidationException("status", "Exclusão só com o campeonato em andamento.");
@@ -232,7 +241,7 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
     private async Task<MatchDto> MutateAsync(Guid matchId, Action<Match, Season, Func<ScoreInput, bool>> change, CancellationToken ct)
     {
         var match = await db.Matches.FirstOrDefaultAsync(m => m.Id == matchId, ct) ?? throw new NotFoundException("Partida não encontrada.");
-        var season = await LoadSeasonAsync(match.SeasonId, ct);
+        var season = await LoadTrackedSeasonAsync(match.SeasonId, ct);
         if (season.Status != SeasonStatus.InProgress)
         {
             throw new DomainValidationException("status", "Campeonato encerrado: resultados só mudam por ação auditada.");
@@ -273,6 +282,10 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
         var match = await db.Matches.AsNoTracking().FirstAsync(m => m.Id == matchId, ct);
         return (await ToDtosAsync(season, [match], ct))[0];
     }
+
+    /// <summary>Tracked: the knockout progression may add ties (repechages, next stage) to the division bracket.</summary>
+    private async Task<Season> LoadTrackedSeasonAsync(Guid seasonId, CancellationToken ct) =>
+        await db.Seasons.FirstOrDefaultAsync(s => s.Id == seasonId, ct) ?? throw new NotFoundException("Campeonato não encontrado.");
 
     private async Task<Season> LoadSeasonAsync(Guid seasonId, CancellationToken ct) =>
         await db.Seasons.AsNoTracking().FirstOrDefaultAsync(s => s.Id == seasonId, ct) ?? throw new NotFoundException("Campeonato não encontrado.");

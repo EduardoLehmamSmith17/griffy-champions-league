@@ -43,6 +43,7 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
         services.AddSingleton<IArtRenderer, SkiaArtRenderer>();
+        services.AddSingleton(new ShareOptions(ShareLink(publishing.SiteUrl)));
 
         services.AddScoped<ManifestPublisher>();
         services.AddScoped<AssetService>();
@@ -61,6 +62,12 @@ public static class DependencyInjection
         services.AddScoped<RegulationService>();
         return services;
     }
+
+    /// <summary>Only an absolute https address (or http on localhost) goes into captions.</summary>
+    private static string? ShareLink(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
+            ? uri.GetLeftPart(UriPartial.Path).TrimEnd('/')
+            : null;
 
     public static async Task MigrateDatabaseAsync(this IServiceProvider services)
     {

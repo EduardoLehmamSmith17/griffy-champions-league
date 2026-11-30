@@ -93,7 +93,7 @@ export const adminPages = [
     label: 'Artes',
     icon: Image,
     description:
-      'Imagens prontas para postar: pré-jogo, resultado, tabela, artilharia, rivalidade, campeão e sorteio.',
+      'Imagens e textos prontos para o WhatsApp e o Instagram: rodada, resultados, tabela, artilharia, defesa, prazos, campeão e sorteio.',
     emptyTitle: 'Nenhum campeonato em andamento',
     step: 'PROMPT 08',
   },

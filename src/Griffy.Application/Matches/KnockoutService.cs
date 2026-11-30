@@ -11,8 +11,74 @@ namespace Griffy.Application.Matches;
 /// Knockout stage (DP-22): generated once from the final group standings, then advanced automatically after every
 /// knockout result (aggregate goals, extra time and shootout). Ties are scheduled as soon as both sides are known.
 /// </summary>
-public sealed class KnockoutService(IAppDbContext db)
+public sealed class KnockoutService(IAppDbContext db, TimeProvider clock)
 {
+    private const string ByeRound = "Classificado direto (BYE)";
+
+    /// <summary>
+    /// DP-23: first stage of a knockout without groups, from the order of the confirmed verifiable draw (the only
+    /// "group" of the draw). Before the quarterfinals only the first round is built; then a new draw is needed.
+    /// </summary>
+    public void StartDirect(Season season, Division division, IReadOnlyList<Match> divisionMatches)
+    {
+        if (division.Groups.Count == 0)
+        {
+            throw new DomainValidationException("draw", "Confirme o sorteio oficial antes de gerar o mata-mata.");
+        }
+
+        var order = division.Groups.SelectMany(g => g.ParticipantIds).ToList();
+        AppendStage(season, division, order, 1, divisionMatches, replace: true);
+    }
+
+    /// <summary>Adds a drawn stage (ties plus byes) and schedules what can be played.</summary>
+    public void AppendStage(Season season, Division division, IReadOnlyList<Guid> drawnOrder, int stage, IReadOnlyList<Match> divisionMatches, bool replace = false)
+    {
+        var roundBase = division.Bracket.Count == 0 ? 0 : division.Bracket.Max(t => t.RoundOrder) + 1;
+        var (ties, byes) = KnockoutStages.Stage(drawnOrder, division.Config.Knockout, stage, roundBase);
+        var all = ties.Concat(byes.Select((id, i) => new BracketTie($"S{stage}-BYE{i + 1}", ByeRound, roundBase, 0,
+            new TieSlot(i + 1, id, null, null), new TieSlot(int.MaxValue, null, null, null)))).ToList();
+        if (replace)
+        {
+            division.SetBracket(all);
+        }
+        else
+        {
+            division.AppendBracket(all);
+        }
+
+        Advance(season, division, divisionMatches);
+    }
+
+    /// <summary>
+    /// DP-23: players of the next direct-knockout stage (winners and byes of the last stage), or null when the last
+    /// stage is not finished or already is the fixed bracket up to the final.
+    /// </summary>
+    public static IReadOnlyList<Guid>? NextStagePlayers(Division division, IReadOnlyList<Match> divisionMatches)
+    {
+        if (division.Config.Format != CompetitionFormat.Knockout || division.Bracket.Count == 0)
+        {
+            return null;
+        }
+
+        var stage = LastStage(division);
+        var stageTies = division.Bracket.Where(t => t.Id.StartsWith($"S{stage}-", StringComparison.Ordinal) && !BracketProgress.IsThirdPlace(t)).ToList();
+        if (stageTies.Any(t => t.RoundName == "Final"))
+        {
+            return null;
+        }
+
+        var states = BracketProgress.Resolve(division.Bracket, Legs(division.Bracket, divisionMatches.Where(m => m.Stage == MatchStage.Knockout).ToList()));
+        if (!stageTies.All(t => states[t.Id].Winner is not null))
+        {
+            return null;
+        }
+
+        return stageTies.Select(t => states[t.Id].Winner!.Value).Distinct().ToList();
+    }
+
+    public static int LastStage(Division division) =>
+        division.Bracket.Select(t => t.Id.StartsWith('S') && int.TryParse(t.Id[1..t.Id.IndexOf('-', StringComparison.Ordinal)], out var n) ? n : 0).DefaultIfEmpty(0).Max();
+
     /// <summary>Generates the bracket of a "groups then knockout" division and schedules the first ties.</summary>
     public async Task GenerateAsync(Guid seasonId, Guid divisionId, CancellationToken ct)
     {
@@ -60,6 +126,19 @@ public sealed class KnockoutService(IAppDbContext db)
         var knockout = divisionMatches.Where(m => m.Stage == MatchStage.Knockout && m.TieId is not null).ToList();
         var states = BracketProgress.Resolve(division.Bracket, Legs(division.Bracket, knockout));
 
+        // DP-27: a double defeat eliminates both; when the round ends, the best losers play a repechage for the place.
+        var repechages = BracketProgress.MissingRepechages(division.Bracket, states);
+        if (repechages.Count > 0)
+        {
+            division.AppendBracket(repechages);
+            states = BracketProgress.Resolve(division.Bracket, Legs(division.Bracket, knockout));
+        }
+
+        foreach (var m in knockout.Where(m => m.State == MatchState.Scheduled && states.GetValueOrDefault(m.TieId!)?.DoubleDefeat == true))
+        {
+            m.Void("Confronto encerrado: derrota dupla por resultado combinado (os dois foram eliminados).", clock.GetUtcNow());
+        }
+
         foreach (var tie in division.Bracket)
         {
             var state = states[tie.Id];
@@ -98,7 +177,8 @@ public sealed class KnockoutService(IAppDbContext db)
             var legs = knockout.Where(m => m.TieId == t.Id).OrderBy(m => m.Leg).ToList();
             var official = legs.Select(m => m.OfficialResult).OfType<MatchResult>().Select(r => new LegResult(r.Home, r.Away, r.HomeGoals, r.AwayGoals)).ToList();
             var last = legs.LastOrDefault();
-            return new TieLegs(official, legs.Count == t.Legs && official.Count == t.Legs, last?.OfficialResult is null ? null : last.Current?.ShootoutWinnerId);
+            var doubleDefeat = legs.Any(m => m.State == MatchState.DoubleDefeat);
+            return new TieLegs(official, doubleDefeat || (legs.Count == t.Legs && official.Count == t.Legs), last?.OfficialResult is null ? null : last.Current?.ShootoutWinnerId, doubleDefeat);
         });
 
     /// <summary>

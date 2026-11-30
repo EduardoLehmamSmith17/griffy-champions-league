@@ -1,4 +1,5 @@
 using Griffy.Application.Common;
+using Griffy.Application.Matches;
 using Griffy.Domain.Common;
 using Griffy.Domain.Competition;
 using Griffy.Domain.Competition.Engine;
@@ -46,7 +47,7 @@ public sealed record CancelDrawInput(string Reason);
 /// published on preparation, seed + result published and applied on confirmation, cancellation visible publicly.
 /// Test draws use the same algorithm but are never published nor applied.
 /// </summary>
-public sealed class DrawService(IAppDbContext db, TimeProvider clock)
+public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutService knockout)
 {
     public async Task<IReadOnlyList<DrawSummaryDto>> ListAsync(Guid seasonId, CancellationToken ct)
     {
@@ -125,7 +126,14 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock)
         var draw = await db.SeasonDraws.FirstOrDefaultAsync(d => d.Id == drawId, ct) ?? throw new NotFoundException("Sorteio não encontrado.");
         var season = await db.Seasons.FirstAsync(s => s.Id == draw.SeasonId, ct);
         draw.Confirm(clock.GetUtcNow());
-        if (!draw.IsTest)
+        if (!draw.IsTest && draw.Stage is { } stage)
+        {
+            // DP-23: a new stage of a direct knockout, from the drawn order.
+            var division = season.Division(draw.DivisionId);
+            var matches = await db.Matches.Where(m => m.DivisionId == division.Id).ToListAsync(ct);
+            knockout.AppendStage(season, division, draw.Result.Groups.SelectMany(g => g.ParticipantIds).ToList(), stage, matches);
+        }
+        else if (!draw.IsTest)
         {
             season.ApplyDraw(draw.DivisionId, draw.Id, draw.Result);
         }
@@ -155,6 +163,43 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock)
         db.Matches.RemoveRange(matches); // never played: the calendar is generated again after the new draw
         await db.SaveChangesAsync(ct);
         return Summary(draw, season);
+    }
+
+    /// <summary>
+    /// DP-23: verifiable draw of the next stage of a knockout without groups (before the quarterfinals every round
+    /// is drawn again; at the quarterfinals the draw defines the bracket up to the final).
+    /// </summary>
+    public async Task<DrawSummaryDto> PrepareStageAsync(Guid seasonId, Guid divisionId, CancellationToken ct)
+    {
+        var season = await db.Seasons.AsNoTracking().FirstOrDefaultAsync(s => s.Id == seasonId, ct) ?? throw new NotFoundException("Campeonato não encontrado.");
+        var division = season.Division(divisionId);
+        var matches = await db.Matches.AsNoTracking().Where(m => m.DivisionId == divisionId).ToListAsync(ct);
+        var players = KnockoutService.NextStagePlayers(division, matches)
+            ?? throw new DomainValidationException("draw", "A fase atual ainda não terminou (ou a chave já está definida até a final).");
+        if (await db.SeasonDraws.AnyAsync(d => d.DivisionId == divisionId && !d.IsTest && d.Status == DrawStatus.Committed, ct))
+        {
+            throw new DomainValidationException("draw", "Já existe um sorteio preparado para esta divisão. Confirme ou cancele antes.");
+        }
+
+        var platformCodes = await db.Platforms.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Code, ct);
+        var names = await db.Participants.AsNoTracking().Where(p => players.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.DisplayName, ct);
+        var registrations = division.Registrations.ToDictionary(r => r.ParticipantId);
+        var entrants = players.Select(id => new DrawEntrant(id, names.GetValueOrDefault(id, "?"), platformCodes.GetValueOrDefault(registrations[id].PlatformId, "?"))).ToList();
+        var stage = KnockoutService.LastStage(division) + 1;
+        var inputs = new DrawInputs(GriffyDraw.Algorithm, season.Id, division.Id, $"{season.Name} · {season.Edition}", $"{division.Name} · fase {stage}",
+            [new DrawPool([.. entrants.Select(e => e.Platform).Distinct().Order(StringComparer.Ordinal)], [.. entrants], [entrants.Count])], null);
+        var draw = SeasonDraw.Prepare(season.Id, division.Id, isTest: false, inputs, GriffyDraw.NewSeed(), clock.GetUtcNow(), stage);
+        db.SeasonDraws.Add(draw);
+        await db.SaveChangesAsync(ct);
+        return Summary(draw, season);
+    }
+
+    /// <summary>Divisions whose next direct-knockout stage is waiting for a draw (DP-23).</summary>
+    public async Task<IReadOnlyList<Guid>> StagesWaitingAsync(Guid seasonId, CancellationToken ct)
+    {
+        var season = await db.Seasons.AsNoTracking().FirstOrDefaultAsync(s => s.Id == seasonId, ct) ?? throw new NotFoundException("Campeonato não encontrado.");
+        var matches = await db.Matches.AsNoTracking().Where(m => m.SeasonId == seasonId).ToListAsync(ct);
+        return season.Divisions.Where(d => KnockoutService.NextStagePlayers(d, matches.Where(m => m.DivisionId == d.Id).ToList()) is not null).Select(d => d.Id).ToList();
     }
 
     public async Task<DrawSummaryDto> CancelAsync(Guid drawId, CancelDrawInput input, CancellationToken ct)
@@ -207,7 +252,8 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock)
         }
         else
         {
-            pools = [new DrawPool([.. entrants.Values.Select(e => e.Platform).Distinct().Order(StringComparer.Ordinal)], [.. entrants.Values], [])];
+            var order = config.Format == CompetitionFormat.Knockout ? new[] { entrants.Count } : [];
+            pools = [new DrawPool([.. entrants.Values.Select(e => e.Platform).Distinct().Order(StringComparer.Ordinal)], [.. entrants.Values], order)];
         }
 
         DrawClubs? clubs = null;
@@ -224,7 +270,7 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock)
             clubs = new DrawClubs([.. pool.Guaranteed.Select(Club)], [.. pool.CutoffBand.Select(Club)], pool.CutoffSlots);
         }
 
-        if (!config.HasGroups && clubs is null)
+        if (!config.HasGroups && config.Format != CompetitionFormat.Knockout && clubs is null)
         {
             throw new DomainValidationException("draw", "Nada a sortear nesta divisão: o formato não tem grupos e os clubes são definidos pela organização.");
         }

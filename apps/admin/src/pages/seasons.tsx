@@ -1065,7 +1065,7 @@ function DivisionRegistrations({
   if (participants.isError) return <ErrorMessage error={participants.error} />;
 
   const candidates = participants.data.filter(
-    (p) => (season.isDemo || !p.isDemo) && !takenElsewhere.has(p.id),
+    (p) => (season.isDemo || !p.isDemo) && !takenElsewhere.has(p.id) && (!p.isArchived || !!rows[p.id]),
   );
   const activePlatforms = platforms.data?.filter((p) => p.isActive) ?? [];
 

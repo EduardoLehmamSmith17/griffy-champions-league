@@ -153,10 +153,9 @@ public sealed class Match
             now);
     }
 
-    /// <summary>Punishment for a fixed result (decided on 30/11/2026): both lose 0 x 3. Not available in the knockout (someone must advance).</summary>
+    /// <summary>Punishment for a fixed result (decided on 30/11/2026): both lose 0 x 3. In the knockout both are eliminated (DP-27, repechage).</summary>
     public ResultEvent DoubleDefeat(string publicReason, DateTimeOffset now)
     {
-        Require(Stage != MatchStage.Knockout, "No mata-mata alguém precisa avançar: use WO, anti-jogo ou a exclusão.");
         Require(State != MatchState.Voided, "Partida anulada não recebe punição.");
         return Append(ResultEventType.DoubleDefeat, 0, 0, null, null, RequireReason(publicReason), null, now);
     }

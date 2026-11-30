@@ -305,7 +305,7 @@ function Side({ side, align }: { side: MatchSide; align: 'left' | 'right' }) {
 }
 
 type Mode = 'score' | 'walkover' | 'penalty' | 'void';
-type Penalty = 'antiGame' | 'collusion';
+type Penalty = 'antiGame' | 'disconnect' | 'collusion';
 
 /** One modal saves everything (result + evidence) and closes. Every change is a new event in the history. */
 function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Match; onClose: () => void }) {
@@ -474,14 +474,15 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
             <Field label="Infração" htmlFor="r-penalty">
               <Select id="r-penalty" value={penalty} onChange={(e) => setPenalty(e.target.value as Penalty)}>
                 <option value="antiGame">Segurar o resultado (anti-jogo): infrator perde por 1 x 0</option>
-                {match.stage !== 'Knockout' ? (
-                  <option value="collusion">
-                    Resultado combinado: derrota dupla 0 x 3 e −3 pontos para os dois
-                  </option>
-                ) : null}
+                <option value="disconnect">4ª queda de conexão: quem caiu perde por 1 x 0</option>
+                <option value="collusion">
+                  {match.stage === 'Knockout'
+                    ? 'Resultado combinado: os dois são eliminados (repescagem dos melhores perdedores)'
+                    : 'Resultado combinado: derrota dupla 0 x 3 e −3 pontos para os dois'}
+                </option>
               </Select>
             </Field>
-            {penalty === 'antiGame' ? (
+            {penalty !== 'collusion' ? (
               <Field label="Jogador punido" htmlFor="r-offender">
                 <Select id="r-offender" value={winner} onChange={(e) => setWinner(e.target.value)}>
                   <option value={match.home.participantId}>{match.home.name}</option>
@@ -490,8 +491,9 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
               </Field>
             ) : (
               <p className="text-sm text-charcoal-300">
-                Os dois perdem por 0 x 3 e cada um perde 3 pontos na tabela. Na reincidência, use "Excluir
-                jogador" no calendário.
+                {match.stage === 'Knockout'
+                  ? 'Os dois são eliminados. Quando a fase terminar, os 2 melhores perdedores jogam uma repescagem pela vaga.'
+                  : 'Os dois perdem por 0 x 3 e cada um perde 3 pontos na tabela. Na reincidência, use "Excluir jogador" no calendário.'}
               </p>
             )}
             <p className="text-xs text-charcoal-400">

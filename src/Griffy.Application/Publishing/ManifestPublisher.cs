@@ -21,7 +21,7 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
 
         if (db is not null)
         {
-            var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
+            var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == Domain.Honours.LeagueSettings.SingletonId, cancellationToken);
             league = new PublicLeague(settings?.LeagueName ?? LeagueName, settings?.Tagline);
 
             var participants = await BuildParticipantsAsync(db, now, cancellationToken);
@@ -59,7 +59,7 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
                 var names = participants.Participants.ToDictionary(p => p.Id, p => p.DisplayName);
                 foreach (var (key, card) in OpenGraphImages.Cards(league.Name, dashboard, seasons, names))
                 {
-                    await storage.PutAsync(key, renderer.Render(card, Griffy.Application.Arts.ArtFormat.OpenGraph), "image/png", "no-cache", cancellationToken);
+                    await storage.PutAsync(key, renderer.Render(card, Griffy.Application.Arts.ArtFormat.OpenGraph), "image/png", PublicJson.CacheControl, cancellationToken);
                 }
             }
         }
@@ -71,7 +71,7 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
             CurrentSeason: currentSeason?.ToString(),
             Files: files);
 
-        await storage.PutAsync(PublicManifest.Key, PublicJson.Serialize(manifest), PublicJson.ContentType, "no-cache", cancellationToken);
+        await storage.PutAsync(PublicManifest.Key, PublicJson.Serialize(manifest), PublicJson.ContentType, PublicJson.CacheControl, cancellationToken);
         return manifest;
     }
 
@@ -91,7 +91,8 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
                 .Select(pl => new PublicPlatform(pl.Code, pl.Name)).ToList(),
             p.Identities.Where(i => i.PublicConsent)
                 .Select(i => new PublicIdentity(i.Kind.ToString(), i.Value)).ToList(),
-            people.GetValueOrDefault(p.Id)?.Club)).ToList();
+            people.GetValueOrDefault(p.Id)?.Club,
+            p.ArchivedAt is not null)).ToList();
 
         return new PublicParticipants(PublicParticipants.CurrentSchemaVersion, now, list);
     }
@@ -99,7 +100,7 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
     private async Task<PublicFileRef> PutJsonAsync<T>(string key, T value, CancellationToken ct)
     {
         var bytes = PublicJson.Serialize(value);
-        await storage.PutAsync(key, bytes, PublicJson.ContentType, "no-cache", ct);
+        await storage.PutAsync(key, bytes, PublicJson.ContentType, PublicJson.CacheControl, ct);
         return new PublicFileRef(key, Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
 }

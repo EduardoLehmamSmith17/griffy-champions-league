@@ -130,7 +130,7 @@ export const matchStateLabels: Record<MatchState, string> = {
   Walkover: 'WO',
   Voided: 'Anulado',
   DoubleDefeat: 'Derrota dupla',
-  Forfeit: 'Punição (anti-jogo)',
+  Forfeit: 'Derrota por punição (1 x 0)',
 };
 
 export const resultEventLabels: Record<ResultEventType, string> = {
@@ -139,7 +139,7 @@ export const resultEventLabels: Record<ResultEventType, string> = {
   Walkover: 'WO aplicado',
   Voided: 'Partida anulada',
   DoubleDefeat: 'Derrota dupla (resultado combinado)',
-  Forfeit: 'Derrota por anti-jogo',
+  Forfeit: 'Derrota por punição (anti-jogo ou 4ª queda)',
 };
 
 /** "2 x 1" or "1 x 1 (pên.)" — shootouts are never goals (DP-08). */

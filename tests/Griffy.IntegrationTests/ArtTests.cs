@@ -34,7 +34,13 @@ public sealed class ArtTests(ApiWithDatabase api) : IClassFixture<ApiWithDatabas
         targets.Targets.ShouldContain(t => t.Request.Kind == ArtKind.Result && t.Request.MatchId == match.Id);
         targets.Targets.ShouldContain(t => t.Request.Kind == ArtKind.Draw);
         targets.Targets.ShouldNotContain(t => t.Request.Kind == ArtKind.Champion);
-        foreach (var t in targets.Targets.Where(t => t.Request.Kind is ArtKind.Standings or ArtKind.TopScorers or ArtKind.Draw))
+        targets.Targets.ShouldContain(t => t.Request.Kind == ArtKind.Overview);
+        targets.Targets.ShouldContain(t => t.Request.Kind == ArtKind.RoundFixtures);
+        targets.Targets.ShouldContain(t => t.Request.Kind == ArtKind.RoundResults && t.Request.Round == match.Round);
+        targets.Targets.ShouldContain(t => t.Request.Kind == ArtKind.BestDefence);
+
+        // Every offered art renders, and the share kit gives a caption for it (PROMPT 10).
+        foreach (var t in targets.Targets)
         {
             var parts = new Dictionary<string, string?>
             {
@@ -43,11 +49,19 @@ public sealed class ArtTests(ApiWithDatabase api) : IClassFixture<ApiWithDatabas
                 ["seasonId"] = season.Id.ToString(),
                 ["divisionId"] = t.Request.DivisionId?.ToString(),
                 ["group"] = t.Request.Group,
+                ["matchId"] = t.Request.MatchId?.ToString(),
                 ["drawId"] = t.Request.DrawId?.ToString(),
+                ["round"] = t.Request.Round?.ToString(System.Globalization.CultureInfo.InvariantCulture),
             };
             var query = string.Join('&', parts.Where(x => x.Value is not null).Select(x => $"{x.Key}={Uri.EscapeDataString(x.Value!)}"));
             (await client.GetAsync($"/api/arts?{query}", Ct)).StatusCode.ShouldBe(HttpStatusCode.OK, t.Label);
+            var share = await api.ReadAsync<ArtShare>(await client.GetAsync($"/api/arts/share?{query}", Ct));
+            share.Caption.ShouldEndWith("#GriffyChampionsLeague", customMessage: t.Label);
         }
+
+        var resultShare = await api.ReadAsync<ArtShare>(await client.GetAsync($"/api/arts/share?kind=Result&format=Square&matchId={match.Id}", Ct));
+        resultShare.Caption.ShouldStartWith("📣 Resultado oficial:");
+        resultShare.Caption.ShouldContain(" 2 x 1 ");
 
         foreach (var slug in new[] { "inicio", "jogos", "hall-da-fama" })
         {

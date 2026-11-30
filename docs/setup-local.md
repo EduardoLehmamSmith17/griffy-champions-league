@@ -62,9 +62,9 @@ pnpm test:e2e                                          # requer pnpm build antes
 |---|---|
 | `.env` (raiz, fora do Git) | `POSTGRES_PASSWORD`, `POSTGRES_PORT` do Docker local |
 | user-secrets `griffy-champions-league-api` (Development) | `Api:LocalToken`, `ConnectionStrings:Griffy` (Postgres local) |
-| user-secrets `griffy-champions-league-api-production` (Production) | `Api:LocalToken`, `ConnectionStrings:Griffy` (Neon, `SSL Mode=VerifyFull`), `Publishing:Provider=R2`, `Publishing:R2:AccountId`, `Publishing:R2:Bucket`, `Publishing:R2:AccessKeyId`, `Publishing:R2:SecretAccessKey` |
+| user-secrets `griffy-champions-league-api-production` (Production) | `Api:LocalToken`, `ConnectionStrings:Griffy` (Neon, `SSL Mode=VerifyFull`), `Publishing:Provider=R2`, `Publishing:R2:AccountId`, `Publishing:R2:Bucket`, `Publishing:R2:AccessKeyId`, `Publishing:R2:SecretAccessKey`, `Publishing:SiteUrl` (link do site nas legendas; não é segredo) |
 | GitHub Secrets | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (deploy do site) |
-| GitHub Variables | `CLOUDFLARE_PAGES_ENABLED=true`, `CLOUDFLARE_PAGES_PROJECT`, `PUBLIC_DATA_ORIGIN` (URL pública do bucket R2) |
+| GitHub Variables | `CLOUDFLARE_PAGES_ENABLED=true`, `CLOUDFLARE_PAGES_PROJECT`, `PUBLIC_DATA_ORIGIN` (URL pública do bucket R2), `PUBLIC_SITE_URL` (monitor), `BACKUP_ENABLED`, `R2_BACKUP_BUCKET` |
 
 Exemplo para Production (rodar em terminal próprio; nunca colar segredos em arquivos versionados):
 
@@ -74,16 +74,9 @@ dotnet user-secrets set "ConnectionStrings:Griffy" "<connection string do Neon>"
 
 Rotacionar o token local: `tools\setup-local.ps1 -RotateToken` e colar o novo valor no admin.
 
-## 6. Produção (preparado, ainda não ativo)
+## 6. Produção
 
-Pendente da criação das contas Cloudflare e Neon (com 2FA):
-
-1. Neon: criar projeto **Postgres 19**, região mais próxima do Brasil (DP-T04); usuário de migrations separado do usuário da aplicação.
-2. R2: bucket público somente leitura para os read models e token de API restrito ao bucket; configurar CORS do bucket para a origem do site.
-3. Pages: criar o projeto e preencher secrets/variables acima. O workflow `deploy-public.yml` só roda com `CLOUDFLARE_PAGES_ENABLED=true`.
-4. Rodar a API com `--launch-profile Production`.
-5. Proteção contra abuso no site público (painel da Cloudflare, plano gratuito): ativar **Bot Fight Mode**, deixar **Always Use HTTPS** ligado e criar uma regra de **rate limiting** para `/*` (por exemplo, 100 requisições por 10 s por IP, ação "Block" por 1 minuto). O site é estático e os dados são JSON em cache; a API nunca fica exposta na internet.
-6. Roteiro de teste completo das duas visões: [docs/roteiro-de-teste.md](roteiro-de-teste.md).
+Passo a passo completo (Neon, R2, Pages, segredos do GitHub, proteção na Cloudflare, primeira publicação, rollback e limites gratuitos): [docs/deploy.md](deploy.md). Roteiro de teste das duas visões: [docs/roteiro-de-teste.md](roteiro-de-teste.md).
 
 ## 7. Backup e restauração
 

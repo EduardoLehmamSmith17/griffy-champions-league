@@ -114,6 +114,7 @@ const player = (displayName: string, extra: Record<string, unknown> = {}) => ({
   platforms: [{ code: 'PS5', name: 'PlayStation 5' }],
   identities: [{ kind: 'Psn', value: 'psn-publica' }],
   club: null,
+  archived: false,
   ...extra,
 });
 

@@ -22,7 +22,8 @@
         "name": "Clube Exemplo",
         "crestPath": null,
         "primaryColor": "#1A2B3C"
-      }
+      },
+      "archived": false
     }
   ]
 }

@@ -85,7 +85,7 @@ public static class PublicHonoursBuilder
 
     public static async Task<PublicHallOfFame> BuildHallOfFameAsync(IAppDbContext db, DateTimeOffset now, CancellationToken ct, bool includeDemo = false)
     {
-        var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? LeagueSettings.Default();
+        var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == LeagueSettings.SingletonId, ct) ?? LeagueSettings.Default();
         var seasons = await CareerSeasonsAsync(db, includeDemo, ct);
         var demoSeasons = includeDemo ? [] : await db.Seasons.AsNoTracking().Where(s => s.IsDemo || s.ArchivedAt != null).Select(s => s.Id).ToHashSetAsync(ct);
         var demoPeople = includeDemo ? [] : await db.Participants.AsNoTracking().Where(p => p.IsDemo).Select(p => p.Id).ToHashSetAsync(ct);
@@ -138,7 +138,7 @@ public static class PublicHonoursBuilder
 
     public static async Task<PublicRivalries> BuildRivalriesAsync(IAppDbContext db, DateTimeOffset now, CancellationToken ct, bool includeDemo = false)
     {
-        var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? LeagueSettings.Default();
+        var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == LeagueSettings.SingletonId, ct) ?? LeagueSettings.Default();
         var seasons = await CareerSeasonsAsync(db, includeDemo, ct);
         var versions = await db.GameVersions.AsNoTracking().ToDictionaryAsync(v => v.Id, v => v.Name, ct);
         var demoPeople = includeDemo ? [] : await db.Participants.AsNoTracking().Where(p => p.IsDemo).Select(p => p.Id).ToHashSetAsync(ct);

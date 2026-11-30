@@ -25,6 +25,11 @@ public static class DrawEndpoints
             await Publication.AfterChangeAsync(http, await s.CancelAsync(id, input, ct)));
 
         // Organizer-only redraw before any result; the replaced draw stays in the public history with its reason.
+        // DP-23: next stage of a knockout without groups (new verifiable draw).
+        app.MapGet("/api/seasons/{seasonId:guid}/draws/stages-waiting", (Guid seasonId, DrawService s, CancellationToken ct) => s.StagesWaitingAsync(seasonId, ct));
+        app.MapPost("/api/seasons/{seasonId:guid}/divisions/{divisionId:guid}/stage-draw",
+            async (Guid seasonId, Guid divisionId, DrawService s, HttpContext http, CancellationToken ct) =>
+                await Publication.AfterChangeAsync(http, await s.PrepareStageAsync(seasonId, divisionId, ct), StatusCodes.Status201Created));
         app.MapPost("/api/seasons/{seasonId:guid}/divisions/{divisionId:guid}/redraw",
             async (Guid seasonId, Guid divisionId, CancelDrawInput input, DrawService s, HttpContext http, CancellationToken ct) =>
                 await Publication.AfterChangeAsync(http, await s.RedrawAsync(seasonId, divisionId, input, ct)));
