@@ -74,6 +74,23 @@ function SeasonDraws({ seasonId }: { seasonId: string }) {
     queryKey: drawsKey(seasonId),
     queryFn: () => apiFetch<DrawSummary[]>(`/api/seasons/${seasonId}/draws`),
   });
+  // DP-23: knockout without groups waiting for the draw of its next stage.
+  const waiting = useQuery({
+    queryKey: ['stages-waiting', seasonId],
+    queryFn: () => apiFetch<string[]>(`/api/seasons/${seasonId}/draws/stages-waiting`),
+  });
+  const stageDraw = useMutation({
+    meta: { success: 'drawPrepared' },
+    mutationFn: (divisionId: string) =>
+      apiFetch<DrawSummary>(`/api/seasons/${seasonId}/divisions/${divisionId}/stage-draw`, {
+        method: 'POST',
+      }),
+    onSuccess: async (draw) => {
+      await refresh();
+      await queryClient.invalidateQueries({ queryKey: ['stages-waiting', seasonId] });
+      setPresenting(draw.id);
+    },
+  });
   const [presenting, setPresenting] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [reason, setReason] = useState('');
@@ -154,6 +171,11 @@ function SeasonDraws({ seasonId }: { seasonId: string }) {
                 >
                   <Dices aria-hidden="true" className="size-4" /> Preparar sorteio oficial
                 </Button>
+                {waiting.data?.includes(division.id) ? (
+                  <Button onClick={() => stageDraw.mutate(division.id)} disabled={stageDraw.isPending}>
+                    <Dices aria-hidden="true" className="size-4" /> Sortear próxima fase
+                  </Button>
+                ) : null}
               </div>
             </div>
             {draws.data.some((d) => d.divisionId === division.id && !d.isTest && d.status === 'Confirmed') &&
@@ -207,7 +229,7 @@ function SeasonDraws({ seasonId }: { seasonId: string }) {
           </Card>
         );
       })}
-      <ErrorMessage error={prepare.error} />
+      <ErrorMessage error={prepare.error ?? stageDraw.error} />
 
       <Card className="overflow-x-auto p-0">
         <table className="w-full text-left text-sm">

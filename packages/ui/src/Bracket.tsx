@@ -75,15 +75,15 @@ function TieCard({ tie, personOf }: { tie: PublicBracketTie; personOf: PersonOf 
 }
 
 export function BracketTree({ ties, personOf }: { ties: readonly PublicBracketTie[]; personOf: PersonOf }) {
-  const third = ties.find((t) => t.id === '3P');
-  const rounds = [...new Set(ties.filter((t) => t.id !== '3P').map((t) => t.roundOrder))].sort(
+  const third = ties.find((t) => t.id.endsWith('3P'));
+  const rounds = [...new Set(ties.filter((t) => !t.id.endsWith('3P')).map((t) => t.roundOrder))].sort(
     (a, b) => a - b,
   );
   return (
     <div className="flex flex-col gap-4">
       <div className="flex gap-6 overflow-x-auto pb-2" aria-label="Chaveamento do mata-mata">
         {rounds.map((round, i) => {
-          const list = ties.filter((t) => t.roundOrder === round && t.id !== '3P');
+          const list = ties.filter((t) => t.roundOrder === round && !t.id.endsWith('3P'));
           return (
             <section
               key={round}

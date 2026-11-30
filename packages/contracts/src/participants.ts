@@ -29,6 +29,8 @@ export const publicParticipantSchema = z.strictObject({
   ),
   /** Club the player is defending now (latest championship), shown next to the photo. */
   club: clubBadgeSchema.nullable(),
+  /** Archived: hidden from the players list, kept for names in history and statistics. */
+  archived: z.boolean(),
 });
 
 export const publicParticipantsSchema = z.strictObject({

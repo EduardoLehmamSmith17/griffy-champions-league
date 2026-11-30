@@ -64,6 +64,13 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
             throw new DomainValidationException("registrations", "Participantes de demonstração só podem jogar campeonatos de demonstração.");
         }
 
+        // Archived players are no longer offered (they stay only in the history of past championships).
+        var alreadyRegistered = season.Division(divisionId).Registrations.Select(r => r.ParticipantId).ToHashSet();
+        if (participants.Any(p => p.ArchivedAt != null && !alreadyRegistered.Contains(p.Id)))
+        {
+            throw new DomainValidationException("registrations", "Há participantes arquivados na lista. Restaure-os antes de inscrever.");
+        }
+
         var platformIds = registrations.Select(r => r.PlatformId).Distinct().ToList();
         if (await db.Platforms.CountAsync(p => platformIds.Contains(p.Id), ct) != platformIds.Count)
         {

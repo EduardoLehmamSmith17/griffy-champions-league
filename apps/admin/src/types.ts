@@ -107,6 +107,7 @@ export interface Participant {
   isDemo: boolean;
   platformIds: string[];
   identities: PlatformIdentity[];
+  isArchived: boolean;
 }
 
 /** Shared with the public site: see packages/contracts/src/format.ts. */

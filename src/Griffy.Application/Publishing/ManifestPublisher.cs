@@ -91,7 +91,8 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
                 .Select(pl => new PublicPlatform(pl.Code, pl.Name)).ToList(),
             p.Identities.Where(i => i.PublicConsent)
                 .Select(i => new PublicIdentity(i.Kind.ToString(), i.Value)).ToList(),
-            people.GetValueOrDefault(p.Id)?.Club)).ToList();
+            people.GetValueOrDefault(p.Id)?.Club,
+            p.ArchivedAt is not null)).ToList();
 
         return new PublicParticipants(PublicParticipants.CurrentSchemaVersion, now, list);
     }

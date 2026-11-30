@@ -50,7 +50,7 @@ public sealed class PunishmentTests
         other.OfficialResult.ShouldBe(new MatchResult(A, B, 0, 1));
 
         var knockout = Match.Schedule(Guid.CreateVersion7(), Guid.CreateVersion7(), MatchStage.Knockout, null, 1, 1, A, B, null, "F");
-        Should.Throw<DomainValidationException>(() => knockout.DoubleDefeat("Combinação no mata-mata.", Now));
+        knockout.DoubleDefeat("Combinação no mata-mata.", Now).Type.ShouldBe(ResultEventType.DoubleDefeat); // DP-27: both eliminated
         Should.Throw<DomainValidationException>(() => other.Forfeit(C, "Jogador de fora da partida.", Now));
     }
 }

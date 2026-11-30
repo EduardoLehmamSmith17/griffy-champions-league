@@ -41,6 +41,9 @@ public sealed class SeasonDraw
 
     public bool IsTest { get; private set; }
 
+    /// <summary>DP-23: knockout stage drawn by this draw (2, 3...); null for the first draw of the division.</summary>
+    public int? Stage { get; private set; }
+
     public DrawStatus Status { get; private set; }
 
     public string Algorithm { get; private set; } = GriffyDraw.Algorithm;
@@ -68,7 +71,7 @@ public sealed class SeasonDraw
 
     public DrawResult Result => JsonSerializer.Deserialize<DrawResult>(ResultJsonText, ResultJson)!;
 
-    public static SeasonDraw Prepare(Guid seasonId, Guid divisionId, bool isTest, DrawInputs inputs, string seedHex, DateTimeOffset now)
+    public static SeasonDraw Prepare(Guid seasonId, Guid divisionId, bool isTest, DrawInputs inputs, string seedHex, DateTimeOffset now, int? stage = null)
     {
         var canonical = GriffyDraw.Canonicalize(inputs);
         var result = GriffyDraw.Run(canonical, seedHex);
@@ -86,6 +89,7 @@ public sealed class SeasonDraw
             Seed = seedHex,
             ResultJsonText = JsonSerializer.Serialize(result, ResultJson),
             CreatedAt = now,
+            Stage = stage,
         };
     }
 

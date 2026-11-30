@@ -88,7 +88,7 @@ public sealed class ClosingService(IAppDbContext db, TimeProvider clock)
 
                     var states = BracketProgress.Resolve(division.Bracket, KnockoutService.Legs(division.Bracket, matches.Where(m => m.Stage == MatchStage.Knockout).ToList()));
                     var final = BracketProgress.Final(division.Bracket)!;
-                    var third = states.GetValueOrDefault(BracketProgress.ThirdPlaceId);
+                    var third = BracketProgress.ThirdPlace(division.Bracket) is { } thirdTie ? states.GetValueOrDefault(thirdTie.Id) : null;
                     if (states[final.Id].Winner is null)
                     {
                         return Result(null, null, null, false, "A final ainda não tem vencedor.");

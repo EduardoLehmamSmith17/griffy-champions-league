@@ -441,6 +441,22 @@ public sealed class Division
     /// <summary>DP-13: title importance in stars (1 to 5). Default: division 1 = 5, division 2 = 4, and so on.</summary>
     public int TitleWeight => Config.TitleWeight ?? Math.Max(1, 6 - Order);
 
+    /// <summary>Adds ties to the bracket (repechages, DP-27, and the next stage of a direct knockout, DP-23).</summary>
+    public void AppendBracket(IReadOnlyList<BracketTie> ties)
+    {
+        if (ties.Count == 0)
+        {
+            return;
+        }
+
+        if (ties.Any(t => Bracket.Any(b => b.Id == t.Id)))
+        {
+            throw new DomainValidationException("bracket", "Confronto já existe no chaveamento.");
+        }
+
+        Bracket = [.. Bracket, .. ties];
+    }
+
     public void SetBracket(IReadOnlyList<BracketTie> bracket)
     {
         if (Bracket.Count > 0)

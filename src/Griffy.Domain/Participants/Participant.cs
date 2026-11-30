@@ -48,6 +48,16 @@ public sealed class Participant
 
     public bool IsDemo { get; private set; }
 
+    /// <summary>
+    /// Soft delete (requested on 30/11/2026): an archived player is no longer offered anywhere (registrations, players
+    /// page), but stays in the history of the championships and in the statistics. Never erased; can be restored.
+    /// </summary>
+    public DateTimeOffset? ArchivedAt { get; private set; }
+
+    public void Archive(DateTimeOffset now) => ArchivedAt ??= now;
+
+    public void Restore() => ArchivedAt = null;
+
     public List<Guid> PlatformIds { get; private set; } = [];
 
     public IReadOnlyList<PlatformIdentity> Identities => _identities;

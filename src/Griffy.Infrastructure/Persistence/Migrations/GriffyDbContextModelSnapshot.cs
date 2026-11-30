@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130144236_RegulationAuditBrand";
+    public override string LastMigrationId => "20261130191646_KnockoutStages";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -506,6 +506,9 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character(64)")
                     .IsFixedLength();
 
+                b.Property<int?>("Stage")
+                    .HasColumnType("integer");
+
                 b.Property<int>("Status")
                     .HasColumnType("integer");
 
@@ -741,6 +744,9 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("AdminNotes")
                     .HasMaxLength(2000)
                     .HasColumnType("character varying(2000)");
+
+                b.Property<DateTimeOffset?>("ArchivedAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("DisplayName")
                     .IsRequired()

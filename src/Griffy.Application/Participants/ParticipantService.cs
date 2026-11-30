@@ -19,7 +19,8 @@ public sealed record ParticipantDto(
     DateOnly RegisteredAt,
     bool IsDemo,
     IReadOnlyList<Guid> PlatformIds,
-    IReadOnlyList<PlatformIdentityDto> Identities);
+    IReadOnlyList<PlatformIdentityDto> Identities,
+    bool IsArchived);
 
 public sealed record ParticipantInput(
     string DisplayName,
@@ -81,6 +82,24 @@ public sealed class ParticipantService(IAppDbContext db, AssetService assets, Ti
         return await GetAsync(id, ct);
     }
 
+    /// <summary>Soft delete: hidden from every list and registration, kept in history and statistics.</summary>
+    public async Task<ParticipantDto> ArchiveAsync(Guid id, bool archive, CancellationToken ct)
+    {
+        var participant = await db.Participants.FirstOrDefaultAsync(p => p.Id == id, ct)
+            ?? throw new NotFoundException("Participante não encontrado.");
+        if (archive)
+        {
+            participant.Archive(clock.GetUtcNow());
+        }
+        else
+        {
+            participant.Restore();
+        }
+
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(id, ct);
+    }
+
     public async Task<ParticipantDto> RemovePhotoAsync(Guid id, CancellationToken ct)
     {
         var participant = await db.Participants.FirstOrDefaultAsync(p => p.Id == id, ct)
@@ -113,7 +132,8 @@ public sealed class ParticipantService(IAppDbContext db, AssetService assets, Ti
             p.Id, p.DisplayName, p.FullName,
             p.PhotoAssetId is { } photoId && photos.TryGetValue(photoId, out var key) ? key : null,
             p.Status, p.AdminNotes, p.RegisteredAt, p.IsDemo, p.PlatformIds,
-            p.Identities.Select(i => new PlatformIdentityDto(i.Kind, i.Value, i.PublicConsent)).ToList())).ToList();
+            p.Identities.Select(i => new PlatformIdentityDto(i.Kind, i.Value, i.PublicConsent)).ToList(),
+            p.ArchivedAt is not null)).ToList();
     }
 
     private static readonly TimeZoneInfo SaoPaulo = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");

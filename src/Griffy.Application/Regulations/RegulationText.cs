@@ -69,7 +69,10 @@ public static class RegulationText
 
             if (c.HasKnockout)
             {
-                b.AppendLine(CultureInfo.InvariantCulture, $"- Mata-mata {(c.Knockout.TwoLeggedRounds ? "em ida e volta (o mais bem colocado decide em casa)" : "em jogo único")}{(c.Knockout.SingleLegFinal ? ", final em jogo único" : string.Empty)}{(c.Knockout.ThirdPlaceMatch ? ", com disputa de 3º lugar" : string.Empty)}; cruzamento 1º x 2º de outro grupo; BYE para as melhores campanhas; fases seguintes {Policy(c.KnockoutPolicy)}.");
+                var crossing = c.HasGroups
+                    ? "cruzamento 1º x 2º de outro grupo; BYE para as melhores campanhas"
+                    : "sorteio verificável a cada fase até as quartas e, das quartas em diante, chave definida pelo sorteio; BYE sorteado quando sobram vagas";
+                b.AppendLine(CultureInfo.InvariantCulture, $"- Mata-mata {(c.Knockout.TwoLeggedRounds ? "em ida e volta (o mais bem colocado decide em casa)" : "em jogo único")}{(c.Knockout.SingleLegFinal ? ", final em jogo único" : string.Empty)}{(c.Knockout.ThirdPlaceMatch ? ", com disputa de 3º lugar" : string.Empty)}; {crossing}; fases seguintes {Policy(c.KnockoutPolicy)}.");
             }
 
             b.AppendLine(CultureInfo.InvariantCulture, $"- Clubes: {Clubs(c.ClubAllocation)}{(c.MinimumStarsTenths > 0 ? $", mínimo de {(c.MinimumStarsTenths / 10m).ToString("0.#", PtBr)} estrelas" : string.Empty)}{(c.UniqueClubPerDivision ? "; um clube não se repete na divisão" : string.Empty)}. Cada jogador fica com o clube durante toda a competição.");
@@ -106,13 +109,14 @@ public static class RegulationText
         - Todas as partidas são em ida e volta, conforme o calendário. Cada tempo deve ser configurado com **4 minutos** (8 minutos de jogo).
         - O mandante cria a partida e envia a foto do placar final no grupo, marcando o visitante.
         - A gravação da partida é obrigatória (pode ser pedida em contestação). Transmissão ao vivo é opcional.
-        - Queda de conexão: *regra a definir pela organização antes do início.*
+        - **Queda de conexão**: o jogo volta da minutagem em que parou e joga-se o restante da partida. Na **4ª queda** do mesmo jogador, o jogo é encerrado com **1 x 0** para quem não caiu.
 
         ## 3. Jogo limpo
 
         O objetivo é um campeonato transparente e competitivo. Toda punição é publicada no site com o motivo.
 
         - **Combinar resultado é proibido.** Resultado combinado comprovado: **derrota dupla por 0 x 3** para os dois jogadores e **perda de 3 pontos** na tabela para cada um. Se forem pegos de novo, os jogadores podem ser **excluídos do campeonato**, e os jogos restantes deles viram WO para os adversários.
+        - No mata-mata, resultado combinado elimina os dois jogadores: a vaga vai para uma repescagem entre os 2 melhores perdedores daquela fase.
         - **Segurar o resultado** (anti-jogo, ficar com a bola só para o tempo passar) é punido: com as provas levantadas, o infrator **perde a partida por 1 x 0**.
         - Conduta e respeito entre os jogadores: *regra a definir pela organização antes do início.*
 

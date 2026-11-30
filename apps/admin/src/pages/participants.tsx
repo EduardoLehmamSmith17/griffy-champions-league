@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Plus, Trash2 } from 'lucide-react';
 import { identityKindLabels } from '@griffy/contracts';
 import {
   Avatar,
@@ -33,6 +33,20 @@ export function ParticipantsPage({ page }: { page: AdminPage }) {
   const participants = useParticipants();
   const platforms = usePlatforms();
   const [editing, setEditing] = useState<string | 'new' | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
+  const queryClient = useQueryClient();
+  // Soft delete: archived players leave every list and registration; history and statistics keep them.
+  const archive = useMutation({
+    meta: { success: 'saved' },
+    mutationFn: (participant: Participant) =>
+      apiFetch<Participant>(
+        `/api/participants/${participant.id}/${participant.isArchived ? 'restore' : 'archive'}`,
+        {
+          method: 'POST',
+        },
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['participants'] }),
+  });
 
   const content = () => {
     if (participants.isPending || platforms.isPending) return <Loading what="participantes" />;
@@ -40,6 +54,8 @@ export function ParticipantsPage({ page }: { page: AdminPage }) {
     if (platforms.isError) return <ErrorMessage error={platforms.error} />;
 
     const platformName = (id: string) => platforms.data.find((p) => p.id === id)?.name ?? '?';
+    const visible = participants.data.filter((p) => showArchived || !p.isArchived);
+    const archivedCount = participants.data.filter((p) => p.isArchived).length;
     const editingParticipant =
       editing && editing !== 'new' ? participants.data.find((p) => p.id === editing) : undefined;
 
@@ -51,6 +67,14 @@ export function ParticipantsPage({ page }: { page: AdminPage }) {
               <Plus aria-hidden="true" className="size-4" /> Novo participante
             </Button>
           </div>
+          {archivedCount > 0 ? (
+            <Checkbox
+              id="show-archived-players"
+              label={`Mostrar arquivados (${String(archivedCount)})`}
+              checked={showArchived}
+              onChange={(e) => setShowArchived(e.target.checked)}
+            />
+          ) : null}
           {participants.data.length === 0 ? (
             <EmptyState
               title={page.emptyTitle}
@@ -58,7 +82,7 @@ export function ParticipantsPage({ page }: { page: AdminPage }) {
             />
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
-              {participants.data.map((participant) => (
+              {visible.map((participant) => (
                 <Card key={participant.id} className="flex items-center gap-4">
                   <Avatar name={participant.displayName} src={publicDataUrl(participant.photoUrl)} />
                   <div className="min-w-0 flex-1">
@@ -73,10 +97,30 @@ export function ParticipantsPage({ page }: { page: AdminPage }) {
                       {participant.isDemo ? (
                         <Badge className="border-warning text-warning">Demonstração</Badge>
                       ) : null}
+                      {participant.isArchived ? (
+                        <Badge className="border-charcoal-600 text-charcoal-300">Arquivado</Badge>
+                      ) : null}
                     </div>
                   </div>
                   <Button variant="ghost" onClick={() => setEditing(participant.id)}>
                     Editar
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => archive.mutate(participant)}
+                    disabled={archive.isPending}
+                    aria-label={`${participant.isArchived ? 'Restaurar' : 'Arquivar'} ${participant.displayName}`}
+                    title={
+                      participant.isArchived
+                        ? 'Volta a aparecer nas listas'
+                        : 'Some das listas; o histórico fica'
+                    }
+                  >
+                    {participant.isArchived ? (
+                      <ArchiveRestore aria-hidden="true" className="size-4" />
+                    ) : (
+                      <Archive aria-hidden="true" className="size-4" />
+                    )}
                   </Button>
                 </Card>
               ))}

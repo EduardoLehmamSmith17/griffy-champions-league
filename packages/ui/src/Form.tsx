@@ -68,7 +68,7 @@ export function Tabs<T extends string>({ tabs, active, onChange, label }: TabsPr
     <div
       role="tablist"
       aria-label={label}
-      className="mb-6 flex gap-1 overflow-x-auto border-b border-charcoal-700 [scrollbar-width:thin]"
+      className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-charcoal-700 [scrollbar-width:none]"
     >
       {tabs.map((tab) => (
         <button
