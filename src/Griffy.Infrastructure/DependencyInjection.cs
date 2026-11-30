@@ -1,6 +1,7 @@
 using Amazon.Runtime;
 using Amazon.S3;
 using Griffy.Application.Announcements;
+using Griffy.Application.Arts;
 using Griffy.Application.Assets;
 using Griffy.Application.Catalog;
 using Griffy.Application.Common;
@@ -38,6 +39,7 @@ public static class DependencyInjection
         services.AddSingleton<IObjectStorage>(_ => CreateStorage(publishing, contentRoot));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
+        services.AddSingleton<IArtRenderer, SkiaArtRenderer>();
 
         services.AddScoped<ManifestPublisher>();
         services.AddScoped<AssetService>();
@@ -52,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<StatsService>();
         services.AddScoped<ClosingService>();
         services.AddScoped<HonoursService>();
+        services.AddScoped<ArtService>();
         return services;
     }
 

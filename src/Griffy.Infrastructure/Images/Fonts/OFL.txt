@@ -1,0 +1,8 @@
+Inter typeface (Regular, Bold, ExtraBold)
+Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+The full license text is available at https://openfontlicense.org/open-font-license-official-text/
+
+Used by the art generator (PROMPT 08) so that every image renders identically on any machine.
+Source package: @expo-google-fonts/inter 0.4.2 (npm, MIT AND OFL-1.1).

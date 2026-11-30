@@ -5,6 +5,7 @@ import {
   Crown,
   DatabaseBackup,
   Dices,
+  Image,
   LayoutDashboard,
   Settings,
   ShieldCheck,
@@ -86,6 +87,15 @@ export const adminPages = [
     description: 'Campeões e rankings históricos.',
     emptyTitle: 'Nenhuma temporada encerrada',
     step: 'PROMPT 07',
+  },
+  {
+    to: '/artes',
+    label: 'Artes',
+    icon: Image,
+    description:
+      'Imagens prontas para postar: pré-jogo, resultado, tabela, artilharia, rivalidade, campeão e sorteio.',
+    emptyTitle: 'Nenhum campeonato em andamento',
+    step: 'PROMPT 08',
   },
   {
     to: '/sorteio',

@@ -6,11 +6,13 @@ import { join, resolve, sep } from 'node:path';
  * Development only: serves the locally published data (.data/public) at /data, as R2 does in production.
  * Shared by apps/admin and apps/public. Only hash-named images and lowercase JSON keys are served.
  */
-const ALLOWED_KEY = /^([a-z0-9][a-z0-9._-]*\.json|images\/(participants|crests)\/[a-f0-9]{64}\.webp)$/;
+const ALLOWED_KEY =
+  /^([a-z0-9][a-z0-9._-]*\.json|images\/(participants|crests)\/[a-f0-9]{64}\.webp|og\/[a-z-]+\.png)$/;
 
 const contentTypes: Record<string, string> = {
   json: 'application/json; charset=utf-8',
   webp: 'image/webp',
+  png: 'image/png',
 };
 
 type Next = () => void;

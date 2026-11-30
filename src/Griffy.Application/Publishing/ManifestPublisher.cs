@@ -8,7 +8,7 @@ namespace Griffy.Application.Publishing;
 /// Regenerates every public read model from the database and publishes them. Data files are written first
 /// and the manifest last, so readers never see a manifest pointing to files that do not exist yet.
 /// </summary>
-public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeProvider, IAppDbContext? db = null)
+public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeProvider, IAppDbContext? db = null, Griffy.Application.Arts.IArtRenderer? renderer = null)
 {
     public const string LeagueName = "Griffy Champions League";
 
@@ -45,6 +45,16 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
 
             var rivalries = await PublicHonoursBuilder.BuildRivalriesAsync(db, now, cancellationToken);
             files["rivalries"] = await PutJsonAsync(PublicRivalries.Key, rivalries, cancellationToken);
+
+            // Link previews of the public pages (fixed keys, never cached for long).
+            if (renderer is not null)
+            {
+                var names = participants.Participants.ToDictionary(p => p.Id, p => p.DisplayName);
+                foreach (var (key, card) in OpenGraphImages.Cards(LeagueName, dashboard, seasons, names))
+                {
+                    await storage.PutAsync(key, renderer.Render(card, Griffy.Application.Arts.ArtFormat.OpenGraph), "image/png", "no-cache", cancellationToken);
+                }
+            }
         }
 
         var manifest = new PublicManifest(
