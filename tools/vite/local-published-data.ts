@@ -7,7 +7,7 @@ import { join, resolve, sep } from 'node:path';
  * Shared by apps/admin and apps/public. Only hash-named images and lowercase JSON keys are served.
  */
 const ALLOWED_KEY =
-  /^([a-z0-9][a-z0-9._-]*\.json|images\/(participants|crests)\/[a-f0-9]{64}\.webp|og\/[a-z-]+\.png)$/;
+  /^([a-z0-9][a-z0-9._-]*\.json|images\/(participants|crests|brand)\/[a-f0-9]{64}\.webp|og\/[a-z-]+\.png)$/;
 
 const contentTypes: Record<string, string> = {
   json: 'application/json; charset=utf-8',

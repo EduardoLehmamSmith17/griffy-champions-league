@@ -1039,6 +1039,7 @@ function DivisionRegistrations({
       registrations: { ...d.registrations, [division.id]: apply(value, d.registrations[division.id] ?? {}) },
     }));
   const manual = division.config.clubAllocation === 'Manual';
+  const [search, setSearch] = useState('');
   const updateRow = (participantId: string, change: Partial<Registration>) =>
     setRows((current) => {
       const row = current[participantId];
@@ -1068,6 +1069,24 @@ function DivisionRegistrations({
     (p) => (season.isDemo || !p.isDemo) && !takenElsewhere.has(p.id) && (!p.isArchived || !!rows[p.id]),
   );
   const activePlatforms = platforms.data?.filter((p) => p.isActive) ?? [];
+  const defaultPlatformOf = (p: { platformIds: string[] }) =>
+    p.platformIds.find((id) => activePlatforms.some((a) => a.id === id)) ?? activePlatforms[0]?.id ?? '';
+  const term = normalize(search);
+  const shown = term ? candidates.filter((p) => normalize(p.displayName).includes(term)) : candidates;
+  const allShownChecked = shown.length > 0 && shown.every((p) => rows[p.id]);
+  // One checkbox selects or clears everyone in the current list (respecting the search).
+  const toggleAll = (checked: boolean) =>
+    setRows((current) => {
+      if (!checked) {
+        const removed = new Set(shown.map((p) => p.id));
+        return Object.fromEntries(Object.entries(current).filter(([id]) => !removed.has(id)));
+      }
+      const next = { ...current };
+      for (const p of shown) {
+        next[p.id] ??= { participantId: p.id, platformId: defaultPlatformOf(p), clubEditionId: null };
+      }
+      return next;
+    });
 
   return (
     <div className="flex flex-col gap-3">
@@ -1075,6 +1094,17 @@ function DivisionRegistrations({
         {Object.keys(rows).length} inscritos. A plataforma da edição define quem enfrenta quem na 1ª fase
         (D1).
       </p>
+      {candidates.length > 0 ? (
+        <TextInput
+          type="search"
+          aria-label="Pesquisar participante"
+          placeholder="Pesquisar participante"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="max-w-sm"
+          data-testid="registration-search"
+        />
+      ) : null}
       {candidates.length === 0 ? (
         <EmptyState title="Nenhum participante disponível" description="Cadastre participantes primeiro." />
       ) : (
@@ -1082,19 +1112,27 @@ function DivisionRegistrations({
           <table className="w-full text-left text-sm">
             <thead className="text-xs uppercase tracking-wider text-charcoal-400">
               <tr>
-                <th className="px-3 py-2">Inscrito</th>
+                <th className="px-3 py-2">
+                  <input
+                    type="checkbox"
+                    aria-label={allShownChecked ? 'Desmarcar todos' : 'Selecionar todos'}
+                    title={allShownChecked ? 'Desmarcar todos' : 'Selecionar todos'}
+                    className="size-4 accent-[var(--color-gold-500)]"
+                    disabled={!editable || shown.length === 0}
+                    checked={allShownChecked}
+                    onChange={(e) => toggleAll(e.target.checked)}
+                    data-testid="registration-all"
+                  />
+                </th>
                 <th className="px-3 py-2">Participante</th>
                 <th className="px-3 py-2">Plataforma da edição</th>
                 {manual ? <th className="px-3 py-2">Clube (definido pela organização)</th> : null}
               </tr>
             </thead>
             <tbody>
-              {candidates.map((p) => {
+              {shown.map((p) => {
                 const row = rows[p.id];
-                const defaultPlatform =
-                  p.platformIds.find((id) => activePlatforms.some((a) => a.id === id)) ??
-                  activePlatforms[0]?.id ??
-                  '';
+                const defaultPlatform = defaultPlatformOf(p);
                 return (
                   <tr key={p.id} className="border-t border-charcoal-800">
                     <td className="px-3 py-2">
@@ -1506,4 +1544,9 @@ function TemplatesTab({ season }: { season: Season }) {
       ) : null}
     </div>
   );
+}
+
+/** Case- and accent-insensitive search text. */
+function normalize(value: string) {
+  return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }

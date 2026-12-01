@@ -17,6 +17,13 @@ public static class AdminEndpoints
         app.MapGet("/api/settings/brand", (HonoursService s, CancellationToken ct) => s.BrandAsync(ct));
         app.MapPut("/api/settings/brand", async (BrandDto input, HonoursService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.UpdateBrandAsync(input, ct)));
+        app.MapPost("/api/settings/brand/logo", async (IFormFile? file, HonoursService s, HttpContext http, CancellationToken ct) =>
+        {
+            await using var stream = CatalogEndpoints.RequireFile(file).OpenReadStream();
+            return await Publication.AfterChangeAsync(http, await s.UploadLogoAsync(stream, ct));
+        }).DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(CatalogEndpoints.UploadLimit));
+        app.MapDelete("/api/settings/brand/logo", async (HonoursService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.RemoveLogoAsync(ct)));
 
         // Audit log: names only (entity, key, fields), newest first.
         app.MapGet("/api/audit", async (string? entity, int? take, IAppDbContext db, CancellationToken ct) =>

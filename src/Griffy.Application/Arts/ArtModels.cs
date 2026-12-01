@@ -65,10 +65,16 @@ public sealed record ArtCard(
     IReadOnlyList<ArtRow> Rows,
     string Footer);
 
+/// <summary>League identity on every art: name in the header, logo in the corner, Instagram in the footer.</summary>
+public sealed record ArtBrand(string LeagueName, byte[]? Logo, string? Instagram)
+{
+    public static readonly ArtBrand Default = new("Griffy Champions League", null, null);
+}
+
 /// <summary>Deterministic image renderer (same card, same bytes). Implemented with SkiaSharp in Infrastructure.</summary>
 public interface IArtRenderer
 {
-    byte[] Render(ArtCard card, ArtFormat format);
+    byte[] Render(ArtCard card, ArtFormat format, ArtBrand? brand = null);
 }
 
 public static class ArtSizes

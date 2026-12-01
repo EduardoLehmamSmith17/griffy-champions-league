@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261130191646_KnockoutStages";
+    public override string LastMigrationId => "20261201015509_BrandLogoInstagram";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -525,10 +525,17 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
 
+                b.Property<string>("Instagram")
+                    .HasMaxLength(30)
+                    .HasColumnType("character varying(30)");
+
                 b.Property<string>("LeagueName")
                     .IsRequired()
                     .HasMaxLength(80)
                     .HasColumnType("character varying(80)");
+
+                b.Property<Guid?>("LogoAssetId")
+                    .HasColumnType("uuid");
 
                 b.Property<int>("RankingMinimumMatches")
                     .HasColumnType("integer");

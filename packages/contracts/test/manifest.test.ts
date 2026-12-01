@@ -15,6 +15,23 @@ describe('public manifest contract', () => {
     expect(() => parseManifest({ ...(fixture as object), adminNotes: 'secret' })).toThrow();
   });
 
+  it('accepts a manifest published before the logo and Instagram existed (deploy before republish)', () => {
+    const old = { ...(fixture as object), league: { name: 'Liga', tagline: null } };
+    expect(parseManifest(old).league.logoPath).toBeUndefined();
+  });
+
+  it('only accepts a hash-named logo under images/brand and a plain Instagram handle', () => {
+    const league = (extra: object) => ({
+      ...(fixture as object),
+      league: { name: 'Liga', tagline: null, logoPath: null, instagram: null, ...extra },
+    });
+    expect(() => parseManifest(league({ logoPath: 'https://evil.example/x.svg' }))).toThrow();
+    expect(() => parseManifest(league({ instagram: 'javascript:alert(1)' }))).toThrow();
+    expect(
+      parseManifest(league({ logoPath: `images/brand/${'a'.repeat(64)}.webp` })).league.logoPath,
+    ).toContain('images/brand/');
+  });
+
   it('rejects an unsupported schema version', () => {
     expect(() => parseManifest({ ...(fixture as object), schemaVersion: 2 })).toThrow();
   });

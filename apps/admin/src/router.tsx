@@ -1,6 +1,8 @@
 import { lazy, Suspense, type ComponentType } from 'react';
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
-import { AppShell, EmptyState, PageHeader } from '@griffy/ui';
+import { AppShell, EmptyState, PageHeader, useFavicon } from '@griffy/ui';
+import { useQuery } from '@tanstack/react-query';
+import { apiFetch, publicDataUrl } from './api';
 import { Loading, PublicationFailedBanner } from './components';
 import { adminPages, type AdminPage } from './navigation';
 import { SectionPage, SettingsPage } from './pages/general';
@@ -42,9 +44,16 @@ const pages: Record<string, ComponentType<PageProps>> = {
 };
 
 function RootLayout() {
+  const brand = useQuery({
+    queryKey: ['brand'],
+    queryFn: () => apiFetch<{ logoPath: string | null }>('/api/settings/brand'),
+  });
+  const logoUrl = publicDataUrl(brand.data?.logoPath);
+  useFavicon(logoUrl);
   return (
     <AppShell
       subtitle="Administração local"
+      logoUrl={logoUrl}
       navItems={adminPages}
       renderLink={({ item, className, activeClassName, onNavigate, children }) => (
         <Link

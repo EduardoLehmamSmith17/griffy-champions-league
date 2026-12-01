@@ -16,6 +16,6 @@ public sealed record PublicManifest(
 }
 
 /// <summary>Brand from the organizer settings (PROMPT 09). Tagline is optional.</summary>
-public sealed record PublicLeague(string Name, string? Tagline);
+public sealed record PublicLeague(string Name, string? Tagline, string? LogoPath = null, string? Instagram = null);
 
 public sealed record PublicFileRef(string Path, string Sha256);

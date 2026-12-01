@@ -19,6 +19,28 @@ sua máquina, envia para um bucket do R2 os arquivos públicos (os JSON das tabe
 O site público só lê esses arquivos. Conectar = criar o bucket, uma chave de acesso restrita a ele e informar essa
 chave à API, via user-secrets na sua máquina.
 
+## Passo a passo simples (primeira vez, cerca de 40 minutos)
+
+Faça na ordem. Cada passo aponta para a seção com os detalhes. Anote IDs e chaves num gerenciador de senhas, nunca
+em arquivo do projeto nem no chat.
+
+1. **Neon → banco**: crie o projeto (Postgres 19, região mais perto do Brasil) e o banco `griffy`. Copie a connection
+   string do dono. *(seção 1)*
+2. **Sua máquina → schema**: rode `.\tools\migrate-production.ps1`, cole a connection string do dono e digite MIGRAR.
+3. **Neon → usuários**: no SQL Editor, crie `griffy_app` e `griffy_backup` e rode os GRANTs. *(seção 1, itens 3 e 5)*
+4. **Cloudflare → R2**: ative o R2 (a Cloudflare pede um cartão mesmo no plano gratuito; o uso do Griffy fica no
+   gratuito). Crie os buckets `griffy-public` e `griffy-backups`. No `griffy-public`, ligue o acesso público pelo
+   `r2.dev` e cole a política de CORS. Crie as 2 chaves restritas. *(seção 2)*
+5. **Cloudflare → Pages**: crie o projeto `griffy` por Direct Upload e o token de deploy. *(seção 3)*
+6. **GitHub → Settings → Secrets and variables → Actions**: cadastre os secrets e as variables da tabela. *(seção 4)*
+7. **Sua máquina → user-secrets de produção**: rode os comandos `dotnet user-secrets set` com os valores. *(seção 5)*
+8. **Publicar**: abra a API com o perfil Production e o admin. Confira a marca e clique **Publicar agora**.
+   Rode o workflow *Deploy public site* (GitHub → Actions) e abra o endereço `*.pages.dev`. *(seção 7)*
+9. **Conferir**: rode *Backup database* e *Uptime* manualmente no GitHub Actions; os dois devem ficar verdes.
+
+Sem domínio próprio, o site fica em `https://griffy.pages.dev` (ou o nome que você escolher) e os dados no
+`r2.dev`. Isso basta para o MVP entre amigos. Para divulgar mais, registre um domínio e siga a seção 6.
+
 ## 1. Neon (banco oficial)
 
 1. Crie o projeto **Postgres 19** na região mais próxima do Brasil (DP-T04). Ative 2FA na conta.
@@ -115,9 +137,9 @@ Com domínio próprio (para o host dos dados e, se quiser, do site):
 - **SSL/TLS**: modo *Full (strict)*, *Always Use HTTPS* ligado e *Minimum TLS* 1.2.
 - **Security → Bots**: *Bot Fight Mode* ligado.
 - **Security → WAF → Rate limiting rules** (1 regra gratuita): URI path começa com `/`, 100 requisições por 10 s por IP, ação *Block* por 10 s.
-- **Caching → Cache Rules**: para o host dos dados, *Eligible for cache* e "respeitar os headers de origem". Os JSON saem com
-  `Cache-Control: public, max-age=60, stale-while-revalidate=120`: um pico de acessos é servido pela borda e não pelo bucket,
-  e uma publicação nova aparece em cerca de 1 minuto. As imagens têm nome pelo hash e ficam em cache por 1 ano.
+- **Caching → Cache Rules**: para o host dos dados, *Eligible for cache* e "respeitar os headers de origem". O manifesto fica 10 s na borda e os demais JSON
+  são pedidos com o hash do conteúdo (cada publicação é um endereço novo): um pico de acessos é servido pela borda e
+  não pelo bucket, e uma publicação nova aparece em segundos. As imagens têm nome pelo hash e ficam em cache por 1 ano.
 - A proteção contra DDoS (camadas 3, 4 e 7) já vem ligada em todos os planos.
 
 ## 7. Primeira publicação (checklist)
@@ -134,7 +156,7 @@ Com domínio próprio (para o host dos dados e, se quiser, do site):
 
 - **Site com problema depois de um deploy**: Pages → projeto → *Deployments* → deploy anterior → *Rollback*. Em seguida, corrija e faça um novo push.
 - **Dado publicado errado**: corrija no admin (resultado corrigido, anulado etc.) e publique de novo. O histórico fica na transparência.
-  O site mostra a versão nova em até cerca de 1 minuto (cache).
+  O site mostra a versão nova em poucos segundos (as páginas abertas conferem a cada 15 s).
 - **Banco oficial danificado**: baixe o dump mais recente do bucket privado `griffy-backups`, valide com
   `.\tools\restore.ps1 -File <arquivo>` e, para restaurar no Neon, use a restauração por ponto no tempo do próprio Neon
   (*Branches → Restore*, dentro da janela do plano) ou `pg_restore` com o usuário de migrations.

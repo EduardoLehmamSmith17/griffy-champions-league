@@ -12,13 +12,13 @@ function builtCsp(): string {
 const manifest = (leagueName: string) => ({
   schemaVersion: 1,
   generatedAt: '2026-11-28T12:00:00.1234567+00:00',
-  league: { name: leagueName, tagline: null },
+  league: { name: leagueName, tagline: null, logoPath: null, instagram: null },
   currentSeason: null,
   files: {},
 });
 
 async function serveManifest(page: Page, body: unknown | null) {
-  await page.route('**/data/manifest.json', (route) =>
+  await page.route('**/data/manifest.json*', (route) =>
     body === null
       ? route.fulfill({ status: 404, body: '' })
       : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
@@ -123,7 +123,7 @@ async function servePlayers(page: Page, participants: unknown[]) {
     ...manifest('Griffy Champions League'),
     files: { participants: { path: 'participants.json', sha256: 'a'.repeat(64) } },
   });
-  await page.route('**/data/participants.json', (route) =>
+  await page.route('**/data/participants.json*', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -170,7 +170,7 @@ async function serveSeason(page: Page, publicReason: string) {
     currentSeason: season.id,
     files: { seasons: { path: 'seasons.json', sha256: 'b'.repeat(64) } },
   });
-  await page.route('**/data/seasons.json', (route) =>
+  await page.route('**/data/seasons.json*', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) }),
   );
 }
@@ -215,7 +215,7 @@ async function serveTransparency(page: Page, data: TransparencyFixture) {
     ...manifest('Griffy Champions League'),
     files: { transparency: { path: 'transparency.json', sha256: 'c'.repeat(64) } },
   });
-  await page.route('**/data/transparency.json', (route) =>
+  await page.route('**/data/transparency.json*', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) }),
   );
 }
@@ -267,7 +267,7 @@ async function serveResults(page: Page, publicReason?: string) {
     ),
   });
   for (const [key, body] of Object.entries(files)) {
-    await page.route(`**/data/${key}.json`, (route) =>
+    await page.route(`**/data/${key}.json*`, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
     );
   }
@@ -293,7 +293,7 @@ test('tables page shows the derived standings', async ({ page }) => {
 test('transparency lists corrections and renders XSS reasons as text (D10)', async ({ page }) => {
   const payload = '<img src=x onerror="window.__xss=1">';
   await serveResults(page, payload);
-  await page.route('**/data/transparency.json', (route) => route.fulfill({ status: 404, body: '' }));
+  await page.route('**/data/transparency.json*', (route) => route.fulfill({ status: 404, body: '' }));
   await page.goto('/transparencia');
   await expect(page.getByTestId('correction')).toContainText(payload);
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
@@ -325,7 +325,7 @@ async function serveStats(page: Page, announcementTitle = 'Rodada 2 liberada') {
     ),
   });
   for (const [key, body] of Object.entries(files)) {
-    await page.route(`**/data/${key}.json`, (route) =>
+    await page.route(`**/data/${key}.json*`, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
     );
   }
@@ -375,7 +375,7 @@ async function serveHonours(page: Page, revokedReason = 'Lançado por engano.') 
     ),
   });
   for (const [key, body] of Object.entries(files)) {
-    await page.route(`**/data/${key}.json`, (route) =>
+    await page.route(`**/data/${key}.json*`, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
     );
   }
@@ -431,17 +431,22 @@ async function serveRegulation(page: Page, markdown?: string) {
   if (markdown && first) first.markdown = markdown;
   await serveManifest(page, {
     ...manifest('Griffy Champions League'),
-    league: { name: 'Griffy Champions League', tagline: 'Todo domingo tem final' },
+    league: {
+      name: 'Griffy Champions League',
+      tagline: 'Todo domingo tem final',
+      logoPath: null,
+      instagram: 'griffy.fc',
+    },
     currentSeason: seasonsFixture.seasons[0]?.id ?? null,
     files: {
       regulations: { path: 'regulations.json', sha256: 'c'.repeat(64) },
       seasons: { path: 'seasons.json', sha256: 'd'.repeat(64) },
     },
   });
-  await page.route('**/data/regulations.json', (route) =>
+  await page.route('**/data/regulations.json*', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(regulations) }),
   );
-  await page.route('**/data/seasons.json', (route) =>
+  await page.route('**/data/seasons.json*', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(seasonsFixture) }),
   );
 }
@@ -470,4 +475,8 @@ test('home shows the league tagline from the brand settings', async ({ page }) =
   await serveRegulation(page);
   await page.goto('/');
   await expect(page.getByTestId('league-tagline')).toHaveText('Todo domingo tem final');
+  await expect(page.getByTestId('league-instagram').first()).toHaveAttribute(
+    'href',
+    'https://www.instagram.com/griffy.fc/',
+  );
 });

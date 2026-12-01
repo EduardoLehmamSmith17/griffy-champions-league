@@ -57,7 +57,7 @@ public sealed class SkiaImageProcessor : IImageProcessor
         using var oriented = ApplyOrientation(decoded, codec.EncodedOrigin);
         using var resized = Resize(oriented ?? decoded);
         using var image = SKImage.FromBitmap(resized);
-        var quality = kind == AssetKind.ClubCrest ? 100 : 85;
+        var quality = kind is AssetKind.ClubCrest or AssetKind.LeagueLogo ? 100 : 85;
         using var encoded = image.Encode(SKEncodedImageFormat.Webp, quality)
             ?? throw new InvalidOperationException("WebP encoding failed.");
 

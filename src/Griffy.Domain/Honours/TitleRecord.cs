@@ -120,7 +120,7 @@ public sealed class TitleRecord
 }
 
 /// <summary>Organizer settings for rankings and rivalries (single row).</summary>
-public sealed class LeagueSettings
+public sealed partial class LeagueSettings
 {
     public static readonly Guid SingletonId = new("0193a000-0000-7000-8000-00000000f001");
 
@@ -142,17 +142,32 @@ public sealed class LeagueSettings
     /// <summary>Short line under the league name on the public home.</summary>
     public string? Tagline { get; private set; }
 
+    /// <summary>League logo (validated, re-encoded image). Null: the built-in Griffy emblem.</summary>
+    public Guid? LogoAssetId { get; private set; }
+
+    /// <summary>Instagram profile (without @), shown on arts, captions and the site. Optional.</summary>
+    public string? Instagram { get; private set; }
+
     public const string DefaultLeagueName = "Griffy Champions League";
 
-    public void UpdateBrand(string leagueName, string? tagline)
+    public void UpdateBrand(string leagueName, string? tagline, string? instagram = null)
     {
         var v = new Validator();
         var name = v.Text(leagueName, "leagueName", "Nome da liga", 3, 80);
         var line = v.OptionalText(tagline, "tagline", "Frase de apresentação", 140);
+        var handle = string.IsNullOrWhiteSpace(instagram) ? null : instagram.Trim().TrimStart('@');
+        v.Require(handle is null || InstagramHandle().IsMatch(handle), "instagram",
+            "Use só o nome do perfil (letras, números, ponto e _), até 30 caracteres. Ex.: griffy.fc");
         v.ThrowIfInvalid();
         LeagueName = name;
         Tagline = line;
+        Instagram = handle;
     }
+
+    public void SetLogo(Guid? assetId) => LogoAssetId = assetId;
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[A-Za-z0-9._]{1,30}$")]
+    private static partial System.Text.RegularExpressions.Regex InstagramHandle();
 
     public static LeagueSettings Default() => new();
 

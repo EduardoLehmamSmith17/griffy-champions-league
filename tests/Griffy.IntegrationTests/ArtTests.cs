@@ -30,6 +30,9 @@ public sealed class ArtTests(ApiWithDatabase api) : IClassFixture<ApiWithDatabas
         result.StatusCode.ShouldBe(HttpStatusCode.OK);
         result.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
 
+        // The pre-game art stays available after the result (organizer request, 01/12/2026).
+        (await client.GetAsync($"/api/arts?kind=PreMatch&format=Square&matchId={match.Id}", Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
         var targets = await api.ReadAsync<ArtTargets>(await client.GetAsync($"/api/seasons/{season.Id}/arts", Ct));
         targets.Targets.ShouldContain(t => t.Request.Kind == ArtKind.Result && t.Request.MatchId == match.Id);
         targets.Targets.ShouldContain(t => t.Request.Kind == ArtKind.Draw);

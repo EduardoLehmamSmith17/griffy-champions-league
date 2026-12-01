@@ -681,7 +681,7 @@ function Standings({ seasonId, matches }: { seasonId: string; matches: Match[] }
             <BracketTree ties={d.ties} personOf={personOf} />
           </section>
         ))}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 2xl:grid-cols-2">
         {standings.data.map((t) => (
           <StandingsTable
             key={`${t.divisionId}-${t.group ?? ''}`}

@@ -2,7 +2,15 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, CircleAlert, Upload } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, Field, PageHeader, TextInput } from '@griffy/ui';
-import { apiFetch, fieldError, getLocalToken, isTokenAutomatic, setLocalToken } from '../api';
+import {
+  apiFetch,
+  fieldError,
+  getLocalToken,
+  isTokenAutomatic,
+  publicDataUrl,
+  setLocalToken,
+  uploadFile,
+} from '../api';
 import { ErrorMessage } from '../components';
 import type { AdminPage } from '../navigation';
 
@@ -128,9 +136,14 @@ export function SectionPage({ page }: { page: AdminPage }) {
 interface Brand {
   leagueName: string;
   tagline: string | null;
+  instagram: string | null;
+  logoPath: string | null;
 }
 
-/** Brand (PROMPT 09): league name and tagline used by the site, the arts and the link previews. */
+/**
+ * Brand: league name, tagline, logo and Instagram. The logo is the site and admin icon, appears in the header and on
+ * every art; the Instagram profile goes on the arts, the share texts and the site footer.
+ */
 function BrandCard() {
   const brand = useQuery({ queryKey: ['brand'], queryFn: () => apiFetch<Brand>('/api/settings/brand') });
   if (brand.isPending) return <Card>Carregando marca…</Card>;
@@ -140,27 +153,76 @@ function BrandCard() {
         <ErrorMessage error={brand.error} />
       </Card>
     );
-  return <BrandForm key={brand.data.leagueName + (brand.data.tagline ?? '')} initial={brand.data} />;
+  return (
+    <BrandForm
+      key={[brand.data.leagueName, brand.data.tagline, brand.data.instagram, brand.data.logoPath].join('|')}
+      initial={brand.data}
+    />
+  );
 }
 
 function BrandForm({ initial }: { initial: Brand }) {
-  const queryClient = useQueryClient();
   const [leagueName, setLeagueName] = useState(initial.leagueName);
   const [tagline, setTagline] = useState(initial.tagline ?? '');
+  const [instagram, setInstagram] = useState(initial.instagram ?? '');
   const save = useMutation({
     meta: { success: 'saved' },
     mutationFn: () =>
       apiFetch<Brand>('/api/settings/brand', {
         method: 'PUT',
-        json: { leagueName, tagline: tagline.trim() || null },
+        json: { leagueName, tagline: tagline.trim() || null, instagram: instagram.trim() || null },
       }),
-    onSuccess: (data) => queryClient.setQueryData(['brand'], data),
   });
+  const logo = useMutation({
+    meta: { success: 'saved' },
+    mutationFn: (file: File | null) =>
+      file
+        ? uploadFile<Brand>('/api/settings/brand/logo', file)
+        : apiFetch<Brand>('/api/settings/brand/logo', { method: 'DELETE' }),
+  });
+  const logoUrl = publicDataUrl(initial.logoPath);
   return (
     <Card>
       <h2 className="font-display text-lg font-semibold">Marca</h2>
+      <div className="mt-3 flex flex-wrap items-center gap-4">
+        {logoUrl ? (
+          <img src={logoUrl} alt="Logo da liga" className="size-20 rounded-lg object-contain" />
+        ) : (
+          <span className="flex size-20 items-center justify-center rounded-full border border-dashed border-charcoal-600 text-xs text-charcoal-400">
+            Sem logo
+          </span>
+        )}
+        <div className="flex flex-col gap-2">
+          <label className="text-sm font-medium" htmlFor="brand-logo">
+            Logo da liga
+          </label>
+          <input
+            id="brand-logo"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="text-sm text-charcoal-300 file:mr-3 file:rounded-lg file:border-0 file:bg-charcoal-800 file:px-3 file:py-1.5 file:text-ivory"
+            disabled={logo.isPending}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) logo.mutate(file);
+              e.target.value = '';
+            }}
+          />
+          <p className="text-xs text-charcoal-400">
+            PNG, JPEG ou WebP, de preferência quadrado. Vira o ícone do site e aparece nas artes.
+          </p>
+          {logoUrl ? (
+            <div>
+              <Button variant="ghost" disabled={logo.isPending} onClick={() => logo.mutate(null)}>
+                Remover logo
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+      <ErrorMessage error={logo.error} />
       <form
-        className="mt-3 flex flex-col gap-3"
+        className="mt-4 flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate();
@@ -186,6 +248,20 @@ function BrandForm({ initial }: { initial: Brand }) {
             maxLength={140}
             value={tagline}
             onChange={(e) => setTagline(e.target.value)}
+          />
+        </Field>
+        <Field
+          label="Instagram (opcional)"
+          htmlFor="brand-instagram"
+          hint="Só o nome do perfil, ex.: griffy.fc. Aparece nas artes, nos textos de compartilhar e no rodapé do site."
+          error={fieldError(save.error, 'instagram')}
+        >
+          <TextInput
+            id="brand-instagram"
+            maxLength={31}
+            placeholder="griffy.fc"
+            value={instagram}
+            onChange={(e) => setInstagram(e.target.value)}
           />
         </Field>
         <ErrorMessage error={save.error} />

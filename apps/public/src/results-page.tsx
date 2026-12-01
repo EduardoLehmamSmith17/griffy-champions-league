@@ -102,19 +102,22 @@ function GameRow({ match, personOf }: { match: PublicMatch; personOf: PersonOf }
   const corrected = match.history.filter((e) => e.publicReason);
   return (
     <li className="flex flex-col gap-1 py-2" data-testid="game">
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
-        {match.group ? <Badge className="self-start md:self-auto">Grupo {match.group}</Badge> : null}
-        {match.tieId && match.leg > 1 ? <Badge className="self-start md:self-auto">Volta</Badge> : null}
-        <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2">
+      {/* Fixed columns (tag | home | score | away | status): every row lines up, whatever the names and clubs. */}
+      <div className="flex flex-col gap-2 md:grid md:grid-cols-[6.5rem_minmax(0,1fr)_11rem] md:items-center md:gap-3">
+        <span className="flex gap-1">
+          {match.group ? <Badge>Grupo {match.group}</Badge> : null}
+          {match.tieId && match.leg > 1 ? <Badge>Volta</Badge> : null}
+        </span>
+        <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_minmax(0,1fr)] items-center gap-2">
           <PlayerChip
             person={personOf(match.homeId)}
             withClub
-            className="flex-row-reverse justify-self-end text-right"
+            className="flex-row-reverse justify-self-end text-right [&>span:last-child]:items-end"
           />
-          <span className="min-w-14 text-center font-display text-lg font-bold text-gold-300">
+          <span className="text-center font-display text-lg font-bold whitespace-nowrap text-gold-300">
             {match.state === 'Voided' ? '—' : formatScore(match)}
           </span>
-          <PlayerChip person={personOf(match.awayId)} withClub />
+          <PlayerChip person={personOf(match.awayId)} withClub className="justify-self-start" />
         </div>
         <span className="flex items-center justify-end gap-2">
           <Badge className={match.state === 'Scheduled' ? '' : 'border-gold-600 text-gold-300'}>
@@ -167,7 +170,7 @@ export function SeasonProgress({
         ) : null,
       )}
       {tables.length > 0 ? (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 2xl:grid-cols-2">
           {tables.map((t) => {
             const division = season.divisions.find((d) => d.id === t.divisionId);
             return (

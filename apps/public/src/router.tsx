@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
-import { AppShell, EmptyState, PageHeader } from '@griffy/ui';
+import { AppShell, EmptyState, PageHeader, useFavicon } from '@griffy/ui';
+import { imageUrl, useManifest } from './data';
 import { publicPages, type PublicPage } from './navigation';
 import { HomePage, PlayersPage, SectionPage } from './pages';
 
@@ -17,9 +18,14 @@ const TransparencyPage = lazy(() =>
 );
 
 function RootLayout() {
+  const manifest = useManifest();
+  const league = manifest.data?.league;
+  const logoUrl = imageUrl(league?.logoPath ?? null);
+  useFavicon(logoUrl);
   return (
     <AppShell
       subtitle="Site oficial"
+      logoUrl={logoUrl}
       navItems={publicPages}
       renderLink={({ item, className, activeClassName, onNavigate, children }) => (
         <Link
@@ -32,7 +38,26 @@ function RootLayout() {
           {children}
         </Link>
       )}
-      footer="Dados oficiais publicados pelo organizador."
+      footer={
+        <>
+          Dados oficiais publicados pelo organizador.
+          {league?.instagram ? (
+            <>
+              {' '}
+              Instagram:{' '}
+              <a
+                href={`https://www.instagram.com/${league.instagram}/`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-gold-300 hover:underline"
+                data-testid="league-instagram"
+              >
+                @{league.instagram}
+              </a>
+            </>
+          ) : null}
+        </>
+      }
     >
       <Suspense
         fallback={

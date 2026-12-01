@@ -38,10 +38,15 @@ export function imageUrl(path: string | null): string | null {
   return path ? `${dataUrl}/${path}` : null;
 }
 
-async function fetchJson(key: string, signal?: AbortSignal): Promise<unknown> {
-  const response = await fetch(`${dataUrl}/${key}`, {
+/**
+ * The manifest is always revalidated; every other file is requested with its content hash (?v=), so a new
+ * publication is a new address (no stale copy in the browser or the edge) and an unchanged file stays cached.
+ */
+async function fetchJson(key: string, signal?: AbortSignal, version?: string): Promise<unknown> {
+  const url = version ? `${dataUrl}/${key}?v=${version.slice(0, 16)}` : `${dataUrl}/${key}`;
+  const response = await fetch(url, {
     signal: signal ?? null,
-    cache: 'no-cache',
+    cache: version ? 'default' : 'no-cache',
     credentials: 'omit',
   });
   if (response.status === 404) throw new DataNotPublishedError();
@@ -56,8 +61,18 @@ export async function fetchManifest(signal?: AbortSignal): Promise<PublicManifes
 
 const retry = (count: number, error: Error) => !(error instanceof DataNotPublishedError) && count < 2;
 
+/** How often an open page checks for a new publication (also checked when the tab gets focus). */
+export const MANIFEST_REFRESH_MS = 15_000;
+
 export function useManifest() {
-  return useQuery({ queryKey: ['manifest'], queryFn: ({ signal }) => fetchManifest(signal), retry });
+  return useQuery({
+    queryKey: ['manifest'],
+    queryFn: ({ signal }) => fetchManifest(signal),
+    retry,
+    staleTime: 0,
+    refetchInterval: MANIFEST_REFRESH_MS,
+    refetchOnWindowFocus: true,
+  });
 }
 
 /**
@@ -71,8 +86,11 @@ function usePublishedFile<T>(name: string, parse: (data: unknown) => T, empty: (
     queryKey: [name, file?.sha256],
     enabled: manifest.isSuccess,
     queryFn: async ({ signal }) =>
-      file ? parse(await fetchJson(file.path, signal)) : empty(manifest.data?.generatedAt ?? ''),
+      file ? parse(await fetchJson(file.path, signal, file.sha256)) : empty(manifest.data?.generatedAt ?? ''),
     retry,
+    // Keyed by the content hash: the data of a given hash never changes.
+    staleTime: Infinity,
+    placeholderData: (previous) => previous,
   });
 }
 

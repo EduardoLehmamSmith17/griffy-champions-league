@@ -8,7 +8,8 @@ namespace Griffy.Application.Honours;
 
 public sealed record SettingsDto(int RivalryMinimumMatches, int RankingMinimumMatches);
 
-public sealed record BrandDto(string LeagueName, string? Tagline);
+/// <summary>Brand. LogoPath is read-only here (the logo has its own upload endpoint).</summary>
+public sealed record BrandDto(string LeagueName, string? Tagline, string? Instagram = null, string? LogoPath = null);
 
 public sealed record HistoricalImportRequest(string Csv, string Source);
 
@@ -17,7 +18,7 @@ public sealed record HistoricalRow(int Line, string Season, string Division, str
 public sealed record HistoricalImportResult(bool Applied, int Titles, IReadOnlyList<string> FileErrors, IReadOnlyList<HistoricalRow> Rows);
 
 /// <summary>Organizer settings (rankings and rivalries) and the import of championships played before the system.</summary>
-public sealed class HonoursService(IAppDbContext db, TimeProvider clock)
+public sealed class HonoursService(IAppDbContext db, TimeProvider clock, Griffy.Application.Assets.AssetService assets)
 {
     public static readonly string[] HistoricalColumns = ["campeonato", "divisao", "versao", "categoria", "peso", "campeao", "vice", "terceiro", "final"];
     public const int MaxHistoricalRows = 500;
@@ -39,19 +40,40 @@ public sealed class HonoursService(IAppDbContext db, TimeProvider clock)
         return new SettingsDto(s.RivalryMinimumMatches, s.RankingMinimumMatches);
     }
 
-    public async Task<BrandDto> BrandAsync(CancellationToken ct)
-    {
-        var s = await LoadSettingsAsync(ct);
-        return new BrandDto(s.LeagueName, s.Tagline);
-    }
+    public async Task<BrandDto> BrandAsync(CancellationToken ct) => await ToDtoAsync(await LoadSettingsAsync(ct), ct);
 
     public async Task<BrandDto> UpdateBrandAsync(BrandDto input, CancellationToken ct)
     {
         var s = await LoadSettingsAsync(ct);
-        s.UpdateBrand(input.LeagueName, input.Tagline);
+        s.UpdateBrand(input.LeagueName, input.Tagline, input.Instagram);
         await db.SaveChangesAsync(ct);
-        return new BrandDto(s.LeagueName, s.Tagline);
+        return await ToDtoAsync(s, ct);
     }
+
+    /// <summary>League logo: same validation as every upload (PNG/JPEG/WebP by signature, re-encoded, no metadata).</summary>
+    public async Task<BrandDto> UploadLogoAsync(Stream content, CancellationToken ct)
+    {
+        var asset = await assets.UploadAsync(content, Domain.Assets.AssetKind.LeagueLogo, ct);
+        var s = await LoadSettingsAsync(ct);
+        s.SetLogo(asset.Id);
+        await db.SaveChangesAsync(ct);
+        return await ToDtoAsync(s, ct);
+    }
+
+    public async Task<BrandDto> RemoveLogoAsync(CancellationToken ct)
+    {
+        var s = await LoadSettingsAsync(ct);
+        s.SetLogo(null);
+        await db.SaveChangesAsync(ct);
+        return await ToDtoAsync(s, ct);
+    }
+
+    private async Task<BrandDto> ToDtoAsync(LeagueSettings s, CancellationToken ct) =>
+        new(s.LeagueName, s.Tagline, s.Instagram, await LogoKeyAsync(db, s.LogoAssetId, ct));
+
+    /// <summary>Storage key of the league logo (also its public path), or null.</summary>
+    public static async Task<string?> LogoKeyAsync(IAppDbContext db, Guid? assetId, CancellationToken ct) =>
+        assetId is { } id ? await db.Assets.AsNoTracking().Where(a => a.Id == id).Select(a => a.StorageKey).FirstOrDefaultAsync(ct) : null;
 
     private async Task<LeagueSettings> LoadSettingsAsync(CancellationToken ct)
     {
