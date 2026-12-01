@@ -4,6 +4,9 @@ public enum AssetKind
 {
     ClubCrest = 0,
     ParticipantPhoto = 1,
+
+    /// <summary>League logo: site icon, header and a small mark on every art.</summary>
+    LeagueLogo = 2,
 }
 
 /// <summary>

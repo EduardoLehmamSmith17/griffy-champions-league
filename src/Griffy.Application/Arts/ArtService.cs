@@ -38,14 +38,28 @@ public sealed class ArtService(IAppDbContext db, IObjectStorage storage, IArtRen
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
     public async Task<byte[]> RenderAsync(ArtRequest request, CancellationToken ct) =>
-        renderer.Render(await CardAsync(request, ct), request.Format);
+        renderer.Render(await CardAsync(request, ct), request.Format, await BrandAsync(db, storage, ct));
+
+    /// <summary>League name, logo bytes and Instagram for the arts (also used by the link previews).</summary>
+    public static async Task<ArtBrand> BrandAsync(IAppDbContext db, IObjectStorage storage, CancellationToken ct)
+    {
+        var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == Domain.Honours.LeagueSettings.SingletonId, ct);
+        if (settings is null)
+        {
+            return ArtBrand.Default;
+        }
+
+        var logoKey = await Honours.HonoursService.LogoKeyAsync(db, settings.LogoAssetId, ct);
+        return new ArtBrand(settings.LeagueName, logoKey is null ? null : await storage.GetAsync(logoKey, ct), settings.Instagram);
+    }
 
     /// <summary>Caption for the share kit: same confirmed card as the art, plus the public link.</summary>
     public async Task<ArtShare> ShareAsync(ArtRequest request, CancellationToken ct)
     {
         var card = await CardAsync(request, ct);
-        var league = await db.LeagueSettings.AsNoTracking().Where(s => s.Id == Domain.Honours.LeagueSettings.SingletonId).Select(s => s.LeagueName).FirstOrDefaultAsync(ct) ?? Domain.Honours.LeagueSettings.DefaultLeagueName;
-        return new ArtShare(ArtCaption.Build(request.Kind, card, league, share.SiteUrl), share.SiteUrl);
+        var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == Domain.Honours.LeagueSettings.SingletonId, ct);
+        var league = settings?.LeagueName ?? Domain.Honours.LeagueSettings.DefaultLeagueName;
+        return new ArtShare(ArtCaption.Build(request.Kind, card, league, share.SiteUrl, settings?.Instagram), share.SiteUrl);
     }
 
     public async Task<ArtCard> CardAsync(ArtRequest r, CancellationToken ct) => r.Kind switch
@@ -95,10 +109,11 @@ public sealed class ArtService(IAppDbContext db, IObjectStorage storage, IArtRen
             }
         }
 
-        list.AddRange(matches.Where(m => m.State == MatchState.Scheduled).Take(30)
-            .Select(m => new ArtTarget($"Pré-jogo · {Vs(m)}", Base(ArtKind.PreMatch) with { MatchId = m.Id })));
+        // Every match has its pre-game art (before or after the result); official results also have the result art.
         list.AddRange(matches.Where(m => m.HasOfficialResult).OrderByDescending(m => m.LastRecordedAt).Take(30)
             .Select(m => new ArtTarget($"Resultado · {Vs(m)}", Base(ArtKind.Result) with { MatchId = m.Id })));
+        list.AddRange(matches.Where(m => m.State != MatchState.Voided).OrderBy(m => m.State == MatchState.Scheduled ? 0 : 1).ThenBy(m => m.Round).Take(60)
+            .Select(m => new ArtTarget($"Pré-jogo · {Vs(m)}{(m.State == MatchState.Scheduled ? string.Empty : " (já jogado)")}", Base(ArtKind.PreMatch) with { MatchId = m.Id })));
         foreach (var d in season.Divisions.OrderBy(d => d.Order))
         {
             var groups = d.Config.HasGroups ? d.Groups.Select(g => (string?)g.Name).ToList() : [null];
@@ -245,9 +260,9 @@ public sealed class ArtService(IAppDbContext db, IObjectStorage storage, IArtRen
 
         if (!result)
         {
-            if (match.State != MatchState.Scheduled)
+            if (match.State == MatchState.Voided)
             {
-                throw new DomainValidationException("matchId", "Esta partida já tem resultado: use a arte de resultado.");
+                throw new DomainValidationException("matchId", "Partida anulada não vira arte.");
             }
 
             var deadline = match.Deadline is { } d ? $" · até {d.ToString("dd/MM", PtBr)}" : string.Empty;

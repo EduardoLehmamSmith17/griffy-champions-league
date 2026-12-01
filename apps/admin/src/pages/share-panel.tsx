@@ -26,7 +26,14 @@ export function SharePanel({
   });
   if (caption.isPending) return <Loading what="texto" />;
   if (caption.isError) return <ErrorMessage error={caption.error} />;
-  return <ShareForm key={sharePath} initial={caption.data.caption} imageUrl={imageUrl} fileName={fileName} />;
+  return (
+    <ShareForm
+      key={`${sharePath}:${caption.data.caption}`}
+      initial={caption.data.caption}
+      imageUrl={imageUrl}
+      fileName={fileName}
+    />
+  );
 }
 
 function ShareForm({

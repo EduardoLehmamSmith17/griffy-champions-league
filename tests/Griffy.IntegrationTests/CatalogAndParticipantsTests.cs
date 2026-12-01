@@ -158,7 +158,7 @@ public sealed class CatalogAndParticipantsTests(ApiWithDatabase api) : IClassFix
     private static List<string> Keys(JsonElement element) =>
         element.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToList();
 
-    private static MultipartFormDataContent Form(byte[] bytes, string fileName)
+    internal static MultipartFormDataContent Form(byte[] bytes, string fileName)
     {
         var content = new MultipartFormDataContent();
         var file = new ByteArrayContent(bytes);
@@ -167,7 +167,7 @@ public sealed class CatalogAndParticipantsTests(ApiWithDatabase api) : IClassFix
         return content;
     }
 
-    private static byte[] Png()
+    internal static byte[] Png()
     {
         using var bitmap = new SKBitmap(64, 64);
         bitmap.Erase(new SKColor(201, 164, 92));

@@ -20,25 +20,28 @@ public static class CatalogEndpoints
 
         var versions = api.MapGroup("/game-versions");
         versions.MapGet("/", (CatalogService s, CancellationToken ct) => s.ListGameVersionsAsync(ct));
-        versions.MapPost("/", async (GameVersionInput input, CatalogService s, CancellationToken ct) =>
-            Results.Json(await s.CreateGameVersionAsync(input, ct), statusCode: StatusCodes.Status201Created));
-        versions.MapPut("/{id:guid}", (Guid id, GameVersionInput input, CatalogService s, CancellationToken ct) =>
-            s.UpdateGameVersionAsync(id, input, ct));
+        // Every catalog change republishes: names, crests and stars show up on the site right away.
+        versions.MapPost("/", async (GameVersionInput input, CatalogService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.CreateGameVersionAsync(input, ct), StatusCodes.Status201Created));
+        versions.MapPut("/{id:guid}", async (Guid id, GameVersionInput input, CatalogService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.UpdateGameVersionAsync(id, input, ct)));
 
         var clubs = api.MapGroup("/clubs");
         clubs.MapGet("/", (string? search, CatalogService s, CancellationToken ct) => s.ListClubsAsync(search, ct));
         clubs.MapGet("/{id:guid}", (Guid id, CatalogService s, CancellationToken ct) => s.GetClubAsync(id, ct));
-        clubs.MapPost("/", async (ClubInput input, CatalogService s, CancellationToken ct) =>
-            Results.Json(await s.CreateClubAsync(input, ct), statusCode: StatusCodes.Status201Created));
-        clubs.MapPut("/{id:guid}", (Guid id, ClubInput input, CatalogService s, CancellationToken ct) => s.UpdateClubAsync(id, input, ct));
-        clubs.MapPost("/{id:guid}/crest", async (Guid id, IFormFile? file, CatalogService s, CancellationToken ct) =>
+        clubs.MapPost("/", async (ClubInput input, CatalogService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.CreateClubAsync(input, ct), StatusCodes.Status201Created));
+        clubs.MapPut("/{id:guid}", async (Guid id, ClubInput input, CatalogService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.UpdateClubAsync(id, input, ct)));
+        clubs.MapPost("/{id:guid}/crest", async (Guid id, IFormFile? file, CatalogService s, HttpContext http, CancellationToken ct) =>
         {
             await using var stream = RequireFile(file).OpenReadStream();
-            return await s.UploadCrestAsync(id, stream, ct);
+            return await Publication.AfterChangeAsync(http, await s.UploadCrestAsync(id, stream, ct));
         }).DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(UploadLimit));
-        clubs.MapDelete("/{id:guid}/crest", (Guid id, CatalogService s, CancellationToken ct) => s.RemoveCrestAsync(id, ct));
-        clubs.MapPut("/{id:guid}/editions/{versionId:guid}", (Guid id, Guid versionId, ClubEditionInput input, CatalogService s, CancellationToken ct) =>
-            s.UpsertEditionAsync(id, versionId, input, ct));
+        clubs.MapDelete("/{id:guid}/crest", async (Guid id, CatalogService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.RemoveCrestAsync(id, ct)));
+        clubs.MapPut("/{id:guid}/editions/{versionId:guid}", async (Guid id, Guid versionId, ClubEditionInput input, CatalogService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.UpsertEditionAsync(id, versionId, input, ct)));
 
         var import = api.MapGroup("/club-import");
         import.MapGet("/template", () => Results.File(
@@ -46,10 +49,10 @@ public static class CatalogEndpoints
             "text/csv; charset=utf-8",
             "clubes-modelo.csv"));
         import.MapPost("/preview", (ClubImportRequest request, ClubImportService s, CancellationToken ct) => s.PreviewAsync(request, ct));
-        import.MapPost("/commit", async (ClubImportRequest request, ClubImportService s, CancellationToken ct) =>
+        import.MapPost("/commit", async (ClubImportRequest request, ClubImportService s, HttpContext http, CancellationToken ct) =>
         {
             var result = await s.CommitAsync(request, ct);
-            return result.Applied ? Results.Ok(result) : Results.UnprocessableEntity(result);
+            return result.Applied ? await Publication.AfterChangeAsync(http, result) : Results.UnprocessableEntity(result);
         });
     }
 

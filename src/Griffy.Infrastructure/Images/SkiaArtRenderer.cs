@@ -28,8 +28,9 @@ public sealed class SkiaArtRenderer : IArtRenderer
         return SKTypeface.FromStream(stream) ?? throw new InvalidOperationException($"Fonte {file} inválida.");
     }
 
-    public byte[] Render(ArtCard card, ArtFormat format)
+    public byte[] Render(ArtCard card, ArtFormat format, ArtBrand? brand = null)
     {
+        brand ??= ArtBrand.Default;
         var (width, height) = ArtSizes.Of(format);
         var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
         using var surface = SKSurface.Create(info);
@@ -40,10 +41,22 @@ public sealed class SkiaArtRenderer : IArtRenderer
         var margin = 72 * scale;
         float y = margin;
 
-        // Header: league and kicker.
-        Text(canvas, "GRIFFY CHAMPIONS LEAGUE", margin, y + (28 * scale), 26 * scale, Bold.Value, Gold, width - (2 * margin), spacing: 6 * scale);
+        // Header: league and kicker, with the league logo in the top-right corner (when there is one).
+        var logoSize = 150 * scale;
+        var headerWidth = width - (2 * margin);
+        if (Decode(brand.Logo) is { } logo)
+        {
+            using (logo)
+            {
+                var box = new SKRect(width - margin - logoSize, margin - (24 * scale), width - margin, margin - (24 * scale) + logoSize);
+                canvas.DrawImage(logo, Contain(logo, box), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+                headerWidth -= logoSize + (24 * scale);
+            }
+        }
+
+        Text(canvas, brand.LeagueName.ToUpperInvariant(), margin, y + (28 * scale), 26 * scale, Bold.Value, Gold, headerWidth, spacing: 6 * scale);
         y += 70 * scale;
-        Text(canvas, card.Kicker.ToUpperInvariant(), margin, y + (30 * scale), 30 * scale, Bold.Value, GoldLight, width - (2 * margin), spacing: 4 * scale);
+        Text(canvas, card.Kicker.ToUpperInvariant(), margin, y + (30 * scale), 30 * scale, Bold.Value, GoldLight, headerWidth, spacing: 4 * scale);
         y += 80 * scale;
         Text(canvas, card.Title, margin, y + (64 * scale), 72 * scale, Black.Value, Ivory, width - (2 * margin));
         y += 100 * scale;
@@ -66,7 +79,16 @@ public sealed class SkiaArtRenderer : IArtRenderer
             canvas.DrawLine(margin, height - (110 * scale), width - margin, height - (110 * scale), line);
         }
 
-        Text(canvas, card.Footer, margin, height - (60 * scale), 28 * scale, Regular.Value, Muted, width - (2 * margin));
+        var footerWidth = width - (2 * margin);
+        if (brand.Instagram is { } instagram)
+        {
+            var handle = $"@{instagram}";
+            using var handleFont = new SKFont(Bold.Value, 28 * scale);
+            footerWidth -= handleFont.MeasureText(handle) + (32 * scale);
+            RightText(canvas, handle, width - margin, height - (60 * scale), 28 * scale, Bold.Value, Gold);
+        }
+
+        Text(canvas, card.Footer, margin, height - (60 * scale), 28 * scale, Regular.Value, Muted, footerWidth);
 
         using var image = surface.Snapshot();
         using var png = image.Encode(SKEncodedImageFormat.Png, 100);

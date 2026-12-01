@@ -8,7 +8,7 @@ import { z } from 'zod';
 export const PARTICIPANTS_SCHEMA_VERSION = 1;
 
 /** Only hash-named images produced by the API are accepted, so published data can never point elsewhere. */
-export const imagePathSchema = z.string().regex(/^images\/(participants|crests)\/[a-f0-9]{64}\.webp$/);
+export const imagePathSchema = z.string().regex(/^images\/(participants|crests|brand)\/[a-f0-9]{64}\.webp$/);
 
 export const clubBadgeSchema = z.strictObject({
   name: z.string().min(1).max(80),

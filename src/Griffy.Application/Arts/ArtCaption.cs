@@ -8,7 +8,7 @@ namespace Griffy.Application.Arts;
 /// </summary>
 public static class ArtCaption
 {
-    public static string Build(ArtKind kind, ArtCard card, string leagueName, string? siteUrl)
+    public static string Build(ArtKind kind, ArtCard card, string leagueName, string? siteUrl, string? instagram = null)
     {
         var b = new StringBuilder();
         b.Append(Intro(kind)).Append(' ').AppendLine(card.Title);
@@ -65,6 +65,11 @@ public static class ArtCaption
         if (siteUrl is not null)
         {
             b.Append("Tudo no site: ").AppendLine(siteUrl);
+        }
+
+        if (instagram is not null)
+        {
+            b.Append("Siga no Instagram: @").AppendLine(instagram);
         }
 
         b.Append('#').Append(Hashtag(leagueName));

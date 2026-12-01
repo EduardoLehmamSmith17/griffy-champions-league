@@ -4,6 +4,7 @@ export { Button, type ButtonProps, type ButtonVariant } from './Button';
 export { Card, Badge } from './Card';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { PageHeader, type PageHeaderProps } from './PageHeader';
+export { useFavicon } from './favicon';
 export { AppShell, type AppShellProps, type NavItem, type NavLinkRenderProps } from './AppShell';
 export { Field, TextInput, TextArea, Select, Checkbox, Tabs, type FieldProps, type TabsProps } from './Form';
 export { ClubCrest, Avatar, type ClubCrestProps, type AvatarProps } from './Crest';

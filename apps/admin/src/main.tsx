@@ -21,6 +21,8 @@ const queryClient = new QueryClient({
     onSuccess: (_data, _variables, _context, mutation) => {
       const key = mutation.meta?.success;
       if (key) toast.success(successMessages[key]);
+      // Any change refreshes every screen (names, clubs, arts, rivalries...): nothing shows stale data.
+      void queryClient.invalidateQueries();
     },
     onError: (error) => {
       // Validation errors are shown next to the fields; every other error also gets a toast with guidance.

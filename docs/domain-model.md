@@ -352,7 +352,7 @@ Pódio (1º, 2º, 3º) de cada divisão encerrada ou importada do histórico: ca
 `Category` (`Main`, `Cup`, `Friendly`: amistoso não dá título nem entra na carreira), `FinishedAt` (encerramento confirmado), `ArchivedAt` (arquivamento, só para campeonatos que não começaram). Divisão: `TitleWeight` (automático: divisão 1 = 5, divisão 2 = 4...).
 
 ### LeagueSettings
-Linha única: mínimo de confrontos para rótulo de rivalidade (padrão 10) e mínimo de partidas para o ranking de aproveitamento (padrão 10).
+Linha única: mínimo de confrontos para rótulo de rivalidade (padrão 10) e mínimo de partidas para o ranking de aproveitamento (padrão 10). Marca: `LeagueName`, `Tagline`, `LogoAssetId` (imagem `LeagueLogo`, validada e regravada em `images/brand/`; ícone do site e do admin, cabeçalho e todas as artes) e `Instagram` (só o nome do perfil, `^[A-Za-z0-9._]{1,30}$`; artes, textos de compartilhar e rodapé do site). Publicados no manifesto como `league.logoPath` e `league.instagram`.
 
 ### RegulationVersion (PROMPT 09)
 Regulamento em Markdown por campeonato, com `{{regras-do-motor}}` preenchido a partir da configuração. Rascunho editável até o fim das inscrições; congela junto com as regras; depois, cada mudança é uma nova versão pública com motivo; campeonato encerrado não muda.

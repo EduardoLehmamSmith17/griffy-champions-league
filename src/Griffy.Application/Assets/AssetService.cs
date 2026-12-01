@@ -11,7 +11,12 @@ public sealed class AssetService(IAppDbContext db, IImageProcessor images, IObje
     public async Task<Asset> UploadAsync(Stream content, AssetKind kind, CancellationToken cancellationToken)
     {
         var image = await images.ProcessAsync(content, kind, cancellationToken);
-        var folder = kind == AssetKind.ClubCrest ? "crests" : "participants";
+        var folder = kind switch
+        {
+            AssetKind.ClubCrest => "crests",
+            AssetKind.LeagueLogo => "brand",
+            _ => "participants",
+        };
         var key = $"images/{folder}/{image.Sha256}.{image.Extension}";
 
         var existing = await db.Assets.FirstOrDefaultAsync(a => a.StorageKey == key, cancellationToken);

@@ -22,7 +22,8 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
         if (db is not null)
         {
             var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == Domain.Honours.LeagueSettings.SingletonId, cancellationToken);
-            league = new PublicLeague(settings?.LeagueName ?? LeagueName, settings?.Tagline);
+            league = new PublicLeague(settings?.LeagueName ?? LeagueName, settings?.Tagline,
+                await Honours.HonoursService.LogoKeyAsync(db, settings?.LogoAssetId, cancellationToken), settings?.Instagram);
 
             var participants = await BuildParticipantsAsync(db, now, cancellationToken);
             files["participants"] = await PutJsonAsync(PublicParticipants.Key, participants, cancellationToken);
@@ -57,9 +58,10 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
             if (renderer is not null)
             {
                 var names = participants.Participants.ToDictionary(p => p.Id, p => p.DisplayName);
+                var brand = await Arts.ArtService.BrandAsync(db, storage, cancellationToken);
                 foreach (var (key, card) in OpenGraphImages.Cards(league.Name, dashboard, seasons, names))
                 {
-                    await storage.PutAsync(key, renderer.Render(card, Griffy.Application.Arts.ArtFormat.OpenGraph), "image/png", PublicJson.CacheControl, cancellationToken);
+                    await storage.PutAsync(key, renderer.Render(card, Griffy.Application.Arts.ArtFormat.OpenGraph, brand), "image/png", PublicJson.PreviewCacheControl, cancellationToken);
                 }
             }
         }
@@ -71,7 +73,7 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
             CurrentSeason: currentSeason?.ToString(),
             Files: files);
 
-        await storage.PutAsync(PublicManifest.Key, PublicJson.Serialize(manifest), PublicJson.ContentType, PublicJson.CacheControl, cancellationToken);
+        await storage.PutAsync(PublicManifest.Key, PublicJson.Serialize(manifest), PublicJson.ContentType, PublicJson.ManifestCacheControl, cancellationToken);
         return manifest;
     }
 

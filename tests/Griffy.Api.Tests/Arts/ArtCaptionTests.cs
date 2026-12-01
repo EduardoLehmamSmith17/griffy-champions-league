@@ -33,6 +33,8 @@ public sealed class ArtCaptionTests
         text.ShouldContain("1º Ana — 5 gols");
         text.ShouldContain("2º Beto — 3 gols");
         text.ShouldNotContain("Tudo no site");
+        text.ShouldNotContain("Instagram");
+        ArtCaption.Build(ArtKind.TopScorers, card, "Liga dos Amigos", null, "griffy.fc").ShouldContain("Siga no Instagram: @griffy.fc");
         text.ShouldEndWith("#LigadosAmigos");
     }
 

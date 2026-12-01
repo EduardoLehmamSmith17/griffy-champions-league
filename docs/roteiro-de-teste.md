@@ -29,7 +29,11 @@ automaticamente" e "API local conectada".
 ## 1. Marca (Admin → Configurações)
 
 1. Em **Marca**, troque o nome da liga e escreva uma frase de apresentação. Salvar.
-2. **Site → Início**: nome e frase aparecem no topo.
+2. **Logo da liga**: envie a imagem (PNG, JPEG ou WebP; SVG é recusado). Ela vira o ícone da aba e o logo do menu,
+   no admin e no site, e aparece pequena no canto de todas as artes.
+3. **Instagram**: só o nome do perfil (ex.: `griffy.fc`). Aparece no rodapé das artes, no texto de compartilhar e no
+   rodapé do site.
+4. **Site → Início**: nome, frase, logo e Instagram aparecem em até 15 segundos, sem recarregar a página.
 
 ## 2. Catálogo (Admin → Versões & Clubes)
 
@@ -51,7 +55,8 @@ automaticamente" e "API local conectada".
 ## 4. Campeonato e regulamento
 
 1. **Admin → Campeonatos → Novo campeonato**: categoria **Principal**, formato **Grupos + mata-mata**, grupos de 3,
-   2 classificados, peso do título automático (5★). Inscreva os jogadores. **Salvar campeonato**.
+   2 classificados, peso do título automático (5★). Na aba **Inscrições**, a caixa do cabeçalho marca ou desmarca
+   todos, e a pesquisa filtra por nome (a caixa vale só para quem está na lista filtrada). **Salvar campeonato**.
 2. **Admin → Regulamento**: veja o modelo com as suas regras (4 minutos por tempo, derrota dupla, anti-jogo) e as
    regras do sistema preenchidas automaticamente. Edite algo e salve (sem motivo enquanto as inscrições estão abertas).
 3. Abra as inscrições e depois **feche e congele** as regras: o regulamento congela junto.
@@ -125,6 +130,16 @@ automaticamente" e "API local conectada".
 ```
 
    A validação restaura num banco separado e mostra o conteúdo; nada muda sem `-Apply` e sem digitar RESTAURAR.
+
+## 9.1 Dados sempre atualizados
+
+1. Deixe o site aberto numa aba. No admin, troque o nome de um clube (**Versões & Clubes**) ou a foto de um jogador.
+2. Em até 15 segundos o site mostra a mudança, sem recarregar. As telas do admin (Rivalidades, Artes, Calendário)
+   também já mostram o nome novo.
+3. Lance um resultado e abra **Artes**: aparecem a arte de resultado e a de pré-jogo do mesmo jogo.
+4. **Site → Jogos**: as linhas ficam alinhadas em colunas, mesmo com nomes e clubes longos.
+5. **Tabelas**: quando dois jogadores empatam em todos os critérios, aparece só um ícone ⓘ ao lado da posição, com a
+   explicação.
 
 ## 10. Segurança (rápido)
 

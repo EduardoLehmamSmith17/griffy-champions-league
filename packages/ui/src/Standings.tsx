@@ -1,4 +1,4 @@
-import { Badge, Card } from './Card';
+import { Card } from './Card';
 import { Hint } from './Hint';
 import { PlayerChip } from './Person';
 import type { PersonOf } from './person-utils';
@@ -54,7 +54,7 @@ export function StandingsTable({
       <table className="w-full text-left text-sm">
         <thead className="text-xs uppercase tracking-wider text-charcoal-400">
           <tr>
-            <th className="px-3 py-2">#</th>
+            <th className="w-14 px-3 py-2">#</th>
             <th className="px-3 py-2">Jogador</th>
             <th className="px-2 py-2 text-right">
               <Hint label="P">Pontos (já com punições descontadas)</Hint>
@@ -77,12 +77,19 @@ export function StandingsTable({
               }
               data-testid="standing-row"
             >
-              <td className="px-3 py-2">{r.position}</td>
-              <td className="px-3 py-2">
-                <span className="flex items-center gap-2">
-                  <PlayerChip person={personOf(r.participantId)} size="sm" />
-                  {r.unresolvedTie && r.played > 0 ? <Badge>empate sem critério</Badge> : null}
-                </span>
+              <td className="px-3 py-2 whitespace-nowrap">
+                {r.unresolvedTie && r.played > 0 ? (
+                  <Hint label={r.position}>
+                    {
+                      'Empatado em todos os critérios configurados no campeonato. A ordem final sai do último critério do regulamento (por exemplo, a partida de desempate).'
+                    }
+                  </Hint>
+                ) : (
+                  r.position
+                )}
+              </td>
+              <td className="min-w-44 px-3 py-2">
+                <PlayerChip person={personOf(r.participantId)} size="sm" />
               </td>
               <td className="px-2 py-2 text-right font-semibold text-gold-300">
                 {r.points}
