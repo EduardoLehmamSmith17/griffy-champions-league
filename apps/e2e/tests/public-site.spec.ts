@@ -40,6 +40,11 @@ test('shows an empty state when nothing has been published', async ({ page }) =>
   await serveManifest(page, null);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Nenhum dado publicado ainda' })).toBeVisible();
+  // Regression: data pages used to stay on "Carregando…" forever before the first publication.
+  for (const path of ['/jogos', '/tabelas', '/jogadores']) {
+    await page.goto(path);
+    await expect(page.getByRole('status').filter({ hasText: 'Carregando' })).toHaveCount(0);
+  }
 });
 
 test('renders the published manifest', async ({ page }) => {
