@@ -42,6 +42,8 @@ public sealed record PrepareDrawInput(Guid DivisionId, bool IsTest);
 
 public sealed record CancelDrawInput(string Reason);
 
+public sealed record ReopenRegistrationResult(Guid SeasonId, int ReplacedDraws);
+
 /// <summary>
 /// Verifiable draw use cases (PRD §7, D7, ADR-003). Official draws: one active per division, inputs + commitment
 /// published on preparation, seed + result published and applied on confirmation, cancellation visible publicly.
@@ -163,6 +165,53 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutSe
         db.Matches.RemoveRange(matches); // never played: the calendar is generated again after the new draw
         await db.SaveChangesAsync(ct);
         return Summary(draw, season);
+    }
+
+    /// <summary>
+    /// DP-28 (decided on 02/12/2026): a player can join or leave until the first result of the championship. Confirmed
+    /// draws stay public as "substituído" with the reason, prepared draws are cancelled, unplayed fixtures are removed
+    /// and the season goes back to registration. The organizer edits the list, freezes again and runs a new draw.
+    /// </summary>
+    public async Task<ReopenRegistrationResult> ReopenRegistrationAsync(Guid seasonId, CancelDrawInput input, CancellationToken ct)
+    {
+        var season = await db.Seasons.FirstOrDefaultAsync(s => s.Id == seasonId, ct) ?? throw new NotFoundException("Campeonato não encontrado.");
+        if (season.Status is not (SeasonStatus.Draw or SeasonStatus.InProgress))
+        {
+            throw new DomainValidationException("status", "Só é possível reabrir as inscrições depois do congelamento e antes do primeiro resultado.");
+        }
+
+        var divisionIds = season.Divisions.Select(d => d.Id).ToList();
+        var matches = await db.Matches.Where(m => divisionIds.Contains(m.DivisionId)).ToListAsync(ct);
+        if (matches.Any(m => m.Events.Count > 0))
+        {
+            throw new DomainValidationException("registrations", "Já há resultado lançado neste campeonato: as inscrições não podem mais ser reabertas.");
+        }
+
+        var now = clock.GetUtcNow();
+        var draws = await db.SeasonDraws.Where(d => d.SeasonId == seasonId && !d.IsTest
+            && (d.Status == DrawStatus.Confirmed || d.Status == DrawStatus.Committed)).ToListAsync(ct);
+        var replaced = 0;
+        foreach (var draw in draws)
+        {
+            if (draw.Status == DrawStatus.Committed)
+            {
+                draw.Cancel(input.Reason, now);
+                continue;
+            }
+
+            draw.Supersede(input.Reason, now);
+            replaced++;
+        }
+
+        foreach (var division in season.Divisions.Where(d => d.DrawId is not null))
+        {
+            season.UndoDraw(division.Id);
+        }
+
+        db.Matches.RemoveRange(matches); // never played: rebuilt after the new draw
+        season.ReopenRegistration();
+        await db.SaveChangesAsync(ct);
+        return new ReopenRegistrationResult(season.Id, replaced);
     }
 
     /// <summary>

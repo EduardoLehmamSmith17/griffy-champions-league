@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Dices, FlaskConical, Play, RotateCcw, X } from 'lucide-react';
+import { Dices, FlaskConical, Play, RotateCcw, UserPlus, X } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, Field, PageHeader, Select, TextInput } from '@griffy/ui';
 import { apiFetch, fieldError } from '../api';
 import { ErrorMessage, Loading } from '../components';
@@ -110,6 +110,23 @@ function SeasonDraws({ seasonId }: { seasonId: string }) {
     },
   });
 
+  const [reopening, setReopening] = useState(false);
+  const [reopenReason, setReopenReason] = useState('');
+  const reopen = useMutation({
+    meta: { success: 'registrationReopened' },
+    mutationFn: () =>
+      apiFetch<{ seasonId: string; replacedDraws: number }>(`/api/seasons/${seasonId}/reopen-registration`, {
+        method: 'POST',
+        json: { reason: reopenReason },
+      }),
+    onSuccess: async () => {
+      setReopening(false);
+      setReopenReason('');
+      await refresh();
+      await queryClient.invalidateQueries({ queryKey: ['matches', seasonId] });
+    },
+  });
+
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: drawsKey(seasonId) }),
@@ -145,6 +162,49 @@ function SeasonDraws({ seasonId }: { seasonId: string }) {
   const s = season.data;
   return (
     <div className="flex flex-col gap-6">
+      {s.status === 'Draw' || s.status === 'InProgress' ? (
+        <Card className="flex flex-col gap-2" data-testid="late-entry">
+          {reopening ? (
+            <>
+              <p className="text-sm text-charcoal-300">
+                Para incluir ou tirar jogador antes do primeiro resultado (DP-28). Os sorteios atuais ficam
+                públicos como "substituído" com o motivo e o calendário não jogado é desfeito. Depois ajuste
+                os inscritos, feche as inscrições e faça o novo sorteio.
+              </p>
+              <Field
+                label="Motivo público"
+                htmlFor="reopen-reason"
+                error={fieldError(reopen.error, 'reason')}
+              >
+                <TextInput
+                  id="reopen-reason"
+                  value={reopenReason}
+                  placeholder="Ex.: inscrição tardia de um jogador antes da 1ª rodada"
+                  onChange={(e) => setReopenReason(e.target.value)}
+                />
+              </Field>
+              <ErrorMessage error={reopen.error} />
+              <div className="flex gap-2">
+                <Button variant="ghost" onClick={() => setReopening(false)}>
+                  Voltar
+                </Button>
+                <Button variant="danger" onClick={() => reopen.mutate()} disabled={reopen.isPending}>
+                  Reabrir inscrições
+                </Button>
+              </div>
+            </>
+          ) : (
+            <Button
+              variant="ghost"
+              className="self-start"
+              title="Incluir ou tirar jogador até o primeiro resultado do campeonato"
+              onClick={() => setReopening(true)}
+            >
+              <UserPlus aria-hidden="true" className="size-4" /> Entrou ou saiu jogador?
+            </Button>
+          )}
+        </Card>
+      ) : null}
       {s.divisions.map((division) => {
         const pendingOfficial = draws.data.find(
           (d) => d.divisionId === division.id && !d.isTest && d.status === 'Committed',

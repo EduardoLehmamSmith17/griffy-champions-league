@@ -151,4 +151,35 @@ public sealed class DrawTests(ApiWithDatabase api) : IClassFixture<ApiWithDataba
         (await client.PostAsJsonAsync($"/api/seasons/{season.Id}/divisions/{division}/redraw", new CancelDrawInput("Tentativa depois do primeiro jogo."), ApiWithDatabase.Json, Ct))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
+
+    [Fact]
+    public async Task Late_entry_reopens_registration_until_the_first_result()
+    {
+        var client = api.Client();
+        var season = await Scenarios.SeasonInProgressAsync(api, client, "Late");
+        var division = season.Divisions.Single().Id;
+        (await client.PostAsync($"/api/seasons/{season.Id}/divisions/{division}/fixtures", null, Ct)).EnsureSuccessStatusCode();
+        var first = (await api.ReadAsync<List<DrawSummaryDto>>(await client.GetAsync($"/api/seasons/{season.Id}/draws", Ct))).Single(d => !d.IsTest);
+
+        var reopen = $"/api/seasons/{season.Id}/reopen-registration";
+        (await client.PostAsJsonAsync(reopen, new CancelDrawInput("curto"), ApiWithDatabase.Json, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var result = await api.ReadAsync<ReopenRegistrationResult>(await client.PostAsJsonAsync(reopen,
+            new CancelDrawInput("Inscrição tardia de um jogador antes da 1ª rodada."), ApiWithDatabase.Json, Ct));
+        result.ReplacedDraws.ShouldBe(1);
+
+        // The replaced draw stays verifiable; the calendar is gone and the list can be edited again.
+        (await PublishedDraw(first.Id)).GetProperty("status").GetString().ShouldBe("Superseded");
+        var reopened = await api.ReadAsync<SeasonDto>(await client.GetAsync($"/api/seasons/{season.Id}", Ct));
+        reopened.Status.ShouldBe(SeasonStatus.Registration);
+        (await api.ReadAsync<List<Griffy.Application.Matches.MatchDto>>(await client.GetAsync($"/api/seasons/{season.Id}/matches", Ct))).ShouldBeEmpty();
+
+        // Freeze again, draw again, play: from the first result on, reopening is refused.
+        (await client.PostAsync($"/api/seasons/{season.Id}/freeze", null, Ct)).EnsureSuccessStatusCode();
+        var second = await api.ReadAsync<DrawSummaryDto>(await Prepare(client, season, isTest: false));
+        await api.ReadAsync<DrawSummaryDto>(await client.PostAsync($"/api/draws/{second.Id}/confirm", null, Ct));
+        var matches = await api.ReadAsync<List<Griffy.Application.Matches.MatchDto>>(await client.PostAsync($"/api/seasons/{season.Id}/divisions/{division}/fixtures", null, Ct));
+        (await client.PostAsJsonAsync($"/api/matches/{matches[0].Id}/confirm", new Griffy.Application.Matches.ScoreInput(1, 0, null, null, null), ApiWithDatabase.Json, Ct)).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync(reopen, new CancelDrawInput("Tentativa depois do primeiro jogo."), ApiWithDatabase.Json, Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
 }
