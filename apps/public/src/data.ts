@@ -82,9 +82,11 @@ export function useManifest() {
 function usePublishedFile<T>(name: string, parse: (data: unknown) => T, empty: (generatedAt: string) => T) {
   const manifest = useManifest();
   const file = manifest.data?.files[name];
+  // Nothing published yet (manifest 404): every page shows its empty state instead of loading forever.
+  const notPublished = manifest.error instanceof DataNotPublishedError;
   return useQuery<T>({
     queryKey: [name, file?.sha256],
-    enabled: manifest.isSuccess,
+    enabled: manifest.isSuccess || notPublished,
     queryFn: async ({ signal }) =>
       file ? parse(await fetchJson(file.path, signal, file.sha256)) : empty(manifest.data?.generatedAt ?? ''),
     retry,
