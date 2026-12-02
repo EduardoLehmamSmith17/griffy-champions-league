@@ -12,7 +12,7 @@ Hub de campeonatos de EA SPORTS FC entre amigos: gestão, sorteios verificáveis
 |---|---|
 | Catálogo | Versões do jogo, plataformas e grupos de crossplay (FC 27: PS5 + Xbox Series X\|S + PC), clubes com estrelas por versão, importação de CSV com prévia, upload seguro de escudos |
 | Participantes | Cadastro com dados privados, identidades de plataforma publicadas só com consentimento, foto |
-| Campeonatos | Divisões, regras do motor (pontuação, desempates, WO), inscrições por plataforma, exceções de plataforma com motivo público, validação de viabilidade, congelamento com hash, modelos e clonagem |
+| Campeonatos | Divisões, regras do motor (pontuação, desempates, WO), inscrições com a plataforma do cadastro do jogador, exceções de plataforma com motivo público, validação de viabilidade com total de jogos explicado, congelamento com hash (direto do rascunho ou depois das inscrições abertas no site), escolha dos clubes do sorteio, valor de inscrição e premiação (campeão 50%, vice 30%, administração 20%), modelos e clonagem |
 | Motor | Classificação com desempates (mini-tabela), turno/returno com BYE, grupos por plataforma, mata-mata com BYE, final única e 3º lugar, pool de clubes por estrelas |
 | Sorteio | Commit-reveal verificável (`griffy-draw/1`), modo apresentação em tela cheia, modo teste, verificador público no navegador |
 | Jogos e resultados | Calendário gerado do sorteio (ou pontos corridos) com prazos, lançamento de placar com leitor por foto, correção com motivo público, WO que conta em tudo, anulação, evidências privadas (foto por 1 ano, vídeo por link), classificação derivada |

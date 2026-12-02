@@ -177,8 +177,12 @@ export function DrawPresentation({
         </Button>
       </header>
 
-      <main className="relative grid flex-1 gap-6 overflow-y-auto px-6 pb-4 lg:grid-cols-[1fr_24rem]">
-        <section className="flex flex-col items-center justify-center text-center" aria-live="polite">
+      {/* Everything fits the screen (no vertical scroll on a projector or laptop): content shrinks on short screens. */}
+      <main className="relative grid min-h-0 flex-1 gap-6 overflow-y-auto px-6 pb-4 lg:grid-cols-[1fr_auto] lg:overflow-hidden">
+        <section
+          className="draw-fit flex min-h-0 flex-col items-center justify-center text-center"
+          aria-live="polite"
+        >
           {index < 0 ? (
             <div className="animate-reveal flex flex-col items-center gap-6">
               <Emblem className="h-52 drop-shadow-[0_0_40px_rgba(201,164,92,0.35)]" />
@@ -280,7 +284,13 @@ export function DrawPresentation({
           ) : null}
         </section>
 
-        <aside className="flex flex-col gap-3" aria-label="Composição">
+        <aside
+          className={cn(
+            'draw-fit grid min-h-0 content-center gap-3 lg:max-h-full lg:w-[24rem] lg:overflow-y-auto',
+            data.groups.length > 4 ? 'lg:w-[46rem] lg:grid-cols-2' : '',
+          )}
+          aria-label="Composição"
+        >
           {data.groups.map((group) => (
             <div key={group.name} className="rounded-lg border border-charcoal-700 bg-charcoal-900/80 p-3">
               <p className="font-display font-semibold text-gold-300">

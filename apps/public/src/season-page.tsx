@@ -4,11 +4,22 @@ import {
   platformPolicyLabels,
   seasonStatusLabels,
   tieBreakerLabels,
+  type PublicSeason,
 } from '@griffy/contracts';
 import { Badge, Card, EmptyState, PageHeader, PlayerChip } from '@griffy/ui';
 import { useCurrentSeason, usePeople, useStandings } from './data';
 import { SeasonProgress } from './results-page';
 import type { PublicPage } from './navigation';
+
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const money = (cents: number) => brl.format(cents / 100);
+
+type Entrant = PublicSeason['divisions'][number]['entrants'][number];
+
+const entrantDetail = (entrant: Entrant) =>
+  `${entrant.platform}${entrant.club ? ` · ${entrant.club}` : ''}${
+    entrant.clubDefinedByOrganizer ? ' (definido pela organização)' : ''
+  }`;
 
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'long',
@@ -98,6 +109,19 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
                   <dd>{clubAllocationLabels[division.clubAllocation]}</dd>
                 </div>
               </dl>
+              {division.prize ? (
+                <div
+                  className="rounded-lg border border-gold-700/60 bg-charcoal-900 p-3 text-sm"
+                  data-testid="prize"
+                >
+                  <p className="font-medium text-gold-300">Premiação: {money(division.prize.totalCents)}</p>
+                  <p className="mt-1 text-charcoal-300">
+                    Inscrição de {money(division.prize.entryFeeCents)} por jogador. Campeão{' '}
+                    {money(division.prize.championCents)} (50%) · Vice {money(division.prize.runnerUpCents)}{' '}
+                    (30%) · Administração {money(division.prize.administrationCents)} (20%).
+                  </p>
+                </div>
+              ) : null}
               {division.platformMerges.length > 0 ? (
                 <div className="rounded-lg border border-gold-700/60 bg-charcoal-900 p-3 text-sm">
                   <p className="font-medium text-gold-300">Exceção de plataforma autorizada</p>
@@ -116,15 +140,16 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
                   {division.entrants.map((entrant) => (
                     <li
                       key={entrant.participantId}
-                      className="flex items-center justify-between gap-2 rounded-lg bg-charcoal-900 px-3 py-2 text-sm"
+                      className="flex min-w-0 items-center gap-3 rounded-lg bg-charcoal-900 px-3 py-2 text-sm"
                     >
-                      <span className="min-w-0" data-testid="entrant-name">
+                      <span className="flex min-w-0 flex-1" data-testid="entrant-name">
                         <PlayerChip person={personOf(entrant.participantId)} size="sm" />
                       </span>
-                      <span className="shrink-0 text-xs text-charcoal-400">
-                        {entrant.platform}
-                        {entrant.club ? ` · ${entrant.club}` : ''}
-                        {entrant.clubDefinedByOrganizer ? ' (definido pela organização)' : ''}
+                      <span
+                        className="min-w-0 max-w-[55%] truncate text-right text-xs text-charcoal-400"
+                        title={entrantDetail(entrant)}
+                      >
+                        {entrantDetail(entrant)}
                       </span>
                     </li>
                   ))}

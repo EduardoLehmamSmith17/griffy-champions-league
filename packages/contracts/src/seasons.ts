@@ -93,6 +93,16 @@ export const publicSeasonSchema = z.strictObject({
           winnerId: z.uuid().nullable(),
         }),
       ),
+      /** Prize money in cents (entry fee × entrants; 50% / 30% / 20%). Absent when the division has no entry fee. */
+      prize: z
+        .strictObject({
+          entryFeeCents: z.number().int().min(0),
+          totalCents: z.number().int().min(0),
+          championCents: z.number().int().min(0),
+          runnerUpCents: z.number().int().min(0),
+          administrationCents: z.number().int().min(0),
+        })
+        .optional(),
     }),
   ),
 });

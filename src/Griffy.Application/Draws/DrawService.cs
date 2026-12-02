@@ -312,8 +312,9 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutSe
                 .Where(e => e.GameVersionId == season.GameVersionId && e.IsActive && e.StarsTenths >= config.MinimumStarsTenths)
                 .Join(db.Clubs.AsNoTracking().Where(c => c.IsActive), e => e.ClubId, c => c.Id, (e, c) => new { e.Id, e.StarsTenths, c.Name })
                 .ToListAsync(ct);
+            catalog = [.. catalog.Where(c => config.AllowsClub(c.Id, c.StarsTenths))];
             var pool = ClubPoolBuilder.Build(catalog.Select(c => new ClubCandidate(c.Id, c.StarsTenths)), entrants.Count, config.MinimumStarsTenths)
-                ?? throw new DomainValidationException("clubs", "Catálogo de clubes insuficiente para todos os inscritos nesta versão do jogo.");
+                ?? throw new DomainValidationException("clubs", "Clubes insuficientes para todos os inscritos (catálogo da versão ou clubes escolhidos).");
             var byId = catalog.ToDictionary(c => c.Id);
             DrawClub Club(ClubCandidate c) => new(c.ClubEditionId, byId[c.ClubEditionId].Name, c.StarsTenths);
             clubs = new DrawClubs([.. pool.Guaranteed.Select(Club)], [.. pool.CutoffBand.Select(Club)], pool.CutoffSlots);

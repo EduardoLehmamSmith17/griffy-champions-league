@@ -80,10 +80,22 @@ public static class RegulationText
             {
                 b.AppendLine(CultureInfo.InvariantCulture, $"- Prazo de {days} dias por rodada.");
             }
+
+            if (c.ClubPool is { Count: > 0 } chosen)
+            {
+                b.AppendLine(CultureInfo.InvariantCulture, $"- Sorteio entre {chosen.Count} clubes escolhidos pela organização.");
+            }
+
+            if (c.EntryFeeCents is > 0 and var fee)
+            {
+                b.AppendLine(CultureInfo.InvariantCulture, $"- Inscrição de {Money(fee)} por jogador. Premiação: campeão {Domain.Competition.Engine.PrizeSplit.ChampionPercent}%, vice {Domain.Competition.Engine.PrizeSplit.RunnerUpPercent}% e administração {Domain.Competition.Engine.PrizeSplit.AdministrationPercent}% do total arrecadado.");
+            }
         }
 
         return b.ToString().TrimEnd();
     }
+
+    private static string Money(int cents) => (cents / 100m).ToString("C", PtBr);
 
     private static string Category(CompetitionCategory c) => c switch
     {

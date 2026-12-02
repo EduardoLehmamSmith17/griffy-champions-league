@@ -197,6 +197,48 @@ public sealed class SeasonTests(ApiWithDatabase api) : IClassFixture<ApiWithData
     }
 
     [Fact]
+    public async Task Draft_freezes_directly_with_prize_platform_check_and_chosen_clubs()
+    {
+        var client = api.Client();
+        var setup = await ArrangeAsync(client, "Prz");
+        var season = await CreateSeasonAsync(client, setup, "Liga Prêmio");
+        var division = season.Divisions.Single();
+        var ps5Only = Registrations(setup).Take(4).ToList();
+
+        // The platform must be one of the player's own platforms.
+        var wrong = ps5Only.Select((r, i) => i == 0 ? r with { PlatformId = setup.Pc } : r).ToList();
+        (await client.PutAsJsonAsync($"/api/seasons/{season.Id}/divisions/{division.Id}/registrations", wrong, ApiWithDatabase.Json, Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.PutAsJsonAsync($"/api/seasons/{season.Id}/divisions/{division.Id}/registrations", ps5Only, ApiWithDatabase.Json, Ct)).EnsureSuccessStatusCode();
+
+        // Only two clubs chosen for four players: the preview asks for more.
+        using var clubs = JsonDocument.Parse(await client.GetStringAsync("/api/clubs", Ct));
+        var editions = clubs.RootElement.EnumerateArray()
+            .Where(c => c.GetProperty("name").GetString()!.StartsWith("Prz ", StringComparison.Ordinal))
+            .SelectMany(c => c.GetProperty("editions").EnumerateArray().Select(e => e.GetProperty("id").GetGuid()))
+            .ToList();
+        var config = division.Config with { Format = CompetitionFormat.League, EntryFeeCents = 1000, ClubPool = editions.Take(2).ToList() };
+        async Task SaveAsync(DivisionConfig c) => (await client.PutAsJsonAsync($"/api/seasons/{season.Id}",
+            new SeasonInput("Liga Prêmio", "Temporada 1", setup.VersionId, null, null, null, false, null, [new DivisionInput(division.Id, division.Name, c)]),
+            ApiWithDatabase.Json, Ct)).EnsureSuccessStatusCode();
+        await SaveAsync(config);
+        var short_ = await api.ReadAsync<SeasonPreviewDto>(await client.GetAsync($"/api/seasons/{season.Id}/preview", Ct));
+        short_.Divisions.Single().Issues.ShouldContain(i => i.StartsWith("Clubes escolhidos insuficientes", StringComparison.Ordinal));
+
+        await SaveAsync(config with { ClubPool = editions.Take(5).ToList() });
+        var preview = await api.ReadAsync<SeasonPreviewDto>(await client.GetAsync($"/api/seasons/{season.Id}/preview", Ct));
+        preview.CanFreeze.ShouldBeTrue();
+        preview.Divisions.Single().Prize!.ChampionCents.ShouldBe(2000); // 4 × R$ 10 = R$ 40: 50% / 30% / 20%
+
+        // Straight from draft to frozen, without publishing open registrations first.
+        var frozen = await api.ReadAsync<SeasonDto>(await client.PostAsync($"/api/seasons/{season.Id}/freeze", null, Ct));
+        frozen.Status.ShouldBe(SeasonStatus.Draw);
+        var published = await File.ReadAllTextAsync(Path.Combine(api.PublishRoot, "seasons.json"), Ct);
+        published.ShouldContain("\"championCents\":2000");
+        published.ShouldContain("\"administrationCents\":800");
+    }
+
+    [Fact]
     public async Task Published_seasons_match_shared_contract_fixture()
     {
         var client = api.Client();

@@ -59,11 +59,16 @@ automaticamente" e "API local conectada".
    todos, e a pesquisa filtra por nome (a caixa vale só para quem está na lista filtrada). **Salvar campeonato**.
 2. **Admin → Regulamento**: veja o modelo com as suas regras (4 minutos por tempo, derrota dupla, anti-jogo) e as
    regras do sistema preenchidas automaticamente. Edite algo e salve (sem motivo enquanto as inscrições estão abertas).
-3. Abra as inscrições e depois **feche e congele** as regras: o regulamento congela junto.
-4. Edite o regulamento de novo: agora ele pede **motivo público** e cria a versão 2. **Exportar PDF** gera o arquivo
+3. Na divisão, preencha **Inscrição (R$)** (ex.: 10) e, em **Clubes do sorteio → Escolher clubes**, veja só os clubes
+   com as estrelas mínimas; desmarque alguns ou use **Selecionar todos**. Na aba **Inscrições**, a plataforma vem do
+   cadastro do jogador (travada quando ele tem só uma).
+4. **Validação e status**: confira **Total de jogos** (a conta aparece embaixo: 2 grupos de 4 em ida e volta = 2 × 12)
+   e a **Premiação** (campeão 50%, vice 30%, administração 20%). Escolha **Abrir inscrições (publica no site)** ou
+   **Congelar regras e ir para o sorteio** direto do rascunho; o regulamento congela junto.
+5. Edite o regulamento de novo: agora ele pede **motivo público** e cria a versão 2. **Exportar PDF** gera o arquivo
    pela impressão do navegador ("Salvar como PDF").
-5. **Site → Regulamento**: texto, versões com o motivo e **Baixar PDF**.
-6. **Arquivar** (em um rascunho de teste): some da lista e do site; **Restaurar** traz de volta.
+6. **Site → Regulamento**: texto, versões com o motivo e **Baixar PDF**.
+7. **Arquivar** (em um rascunho de teste): some da lista e do site; **Restaurar** traz de volta.
 
 ## 5. Sorteio (Admin → Sorteio)
 
@@ -72,7 +77,7 @@ automaticamente" e "API local conectada".
 3. **Refazer sorteio (admin)**: com motivo, só antes do primeiro resultado. O anterior fica como "substituído" em
    **Site → Transparência** (os códigos de verificação ficam em "Dados técnicos da verificação").
 4. Prepare e confirme o novo sorteio.
-5. **Entrou ou saiu jogador?** (DP-28): com motivo, só antes do primeiro resultado. O campeonato volta para
+5. **Entrou ou saiu jogador?**: com motivo, só antes do primeiro resultado. O campeonato volta para
    inscrições; ajuste a lista, feche as inscrições, faça o novo sorteio e gere o calendário. Depois do primeiro
    resultado o botão recusa.
 6. **Número ímpar**: inscreva 5 ou 7 jogadores. Nos pontos corridos e nos grupos, cada rodada mostra quem folga; no

@@ -149,6 +149,10 @@ export interface DivisionConfig {
   uniqueClubPerDivision: boolean;
   roundDeadlineDays: number | null;
   titleWeight?: number | null;
+  /** Clubs chosen by hand for the draw; null = every club with the minimum stars. */
+  clubPool?: string[] | null;
+  /** Entry fee per player, in cents (prize: champion 50%, runner-up 30%, administration 20%). */
+  entryFeeCents?: number | null;
 }
 
 export interface Registration {
@@ -203,6 +207,15 @@ export interface SeasonSummary {
   isArchived: boolean;
 }
 
+export interface Prize {
+  entryFeeCents: number;
+  entrants: number;
+  totalCents: number;
+  championCents: number;
+  runnerUpCents: number;
+  administrationCents: number;
+}
+
 export interface DivisionPreview {
   divisionId: string;
   name: string;
@@ -220,6 +233,7 @@ export interface DivisionPreview {
     cutoffSlots: number;
   } | null;
   issues: string[];
+  prize?: Prize | null;
 }
 
 export interface SeasonPreview {

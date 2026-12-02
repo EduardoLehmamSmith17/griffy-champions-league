@@ -485,3 +485,41 @@ test('home shows the league tagline from the brand settings', async ({ page }) =
     'https://www.instagram.com/griffy.fc/',
   );
 });
+
+test('long names never overflow the screen and the prize is shown', async ({ page }) => {
+  // Regression (02/12/2026): long player and club names pushed the games list past the edge of a phone.
+  const long = 'Jogador Com Um Nome Muito Comprido Mesmo';
+  const club = 'Paris Saint-Germain Football Club de Futebol';
+  const seasons = structuredClone(seasonsFixture) as unknown as {
+    seasons: { divisions: Record<string, unknown>[] }[];
+  };
+  const division = seasons.seasons[0]?.divisions[0] as {
+    entrants: { displayName: string; club: string | null }[];
+  };
+  for (const entrant of division.entrants) {
+    entrant.displayName = long;
+    entrant.club = club;
+  }
+  Object.assign(division, {
+    prize: {
+      entryFeeCents: 1000,
+      totalCents: 8000,
+      championCents: 4000,
+      runnerUpCents: 2400,
+      administrationCents: 1600,
+    },
+  });
+  await serveResults(page);
+  await page.route('**/data/seasons.json*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(seasons) }),
+  );
+  for (const path of ['/jogos', '/campeonato', '/tabelas']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, path).toBeLessThanOrEqual(0);
+  }
+  await page.goto('/campeonato');
+  await expect(page.getByTestId('prize')).toContainText('R$ 40,00');
+  await expect(page.getByTestId('entrant-name').first().getByTitle(long)).toBeVisible();
+});

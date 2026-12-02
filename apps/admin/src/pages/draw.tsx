@@ -167,9 +167,9 @@ function SeasonDraws({ seasonId }: { seasonId: string }) {
           {reopening ? (
             <>
               <p className="text-sm text-charcoal-300">
-                Para incluir ou tirar jogador antes do primeiro resultado (DP-28). Os sorteios atuais ficam
-                públicos como "substituído" com o motivo e o calendário não jogado é desfeito. Depois ajuste
-                os inscritos, feche as inscrições e faça o novo sorteio.
+                Para incluir ou tirar jogador antes do primeiro resultado. Os sorteios atuais ficam públicos
+                como "substituído" com o motivo e o calendário não jogado é desfeito. Depois ajuste os
+                inscritos, feche as inscrições e faça o novo sorteio.
               </p>
               <Field
                 label="Motivo público"

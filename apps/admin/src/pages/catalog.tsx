@@ -209,7 +209,7 @@ function VersionForm({
           <legend className="px-1 text-sm font-medium">Grupos de compatibilidade (crossplay)</legend>
           <p className="text-xs text-charcoal-400">
             Plataformas do mesmo grupo podem se enfrentar quando a fase permitir. A 1ª fase usa “mesma
-            plataforma” (D1).
+            plataforma”.
           </p>
           {groups.map((group, index) => (
             <div key={index} className="flex flex-col gap-2 rounded-lg bg-charcoal-900 p-3">
