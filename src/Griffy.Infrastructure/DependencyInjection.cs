@@ -45,6 +45,8 @@ public static class DependencyInjection
         services.AddSingleton<IArtRenderer, SkiaArtRenderer>();
         services.AddSingleton(new ShareOptions(ShareLink(publishing.SiteUrl)));
 
+        services.AddSingleton<PublishedState>();
+        services.AddSingleton<PublicationScheduler>();
         services.AddScoped<ManifestPublisher>();
         services.AddScoped<AssetService>();
         services.AddScoped<CatalogService>();

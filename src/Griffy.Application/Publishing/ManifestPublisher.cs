@@ -1,70 +1,115 @@
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Griffy.Application.Common;
 using Microsoft.EntityFrameworkCore;
 
 namespace Griffy.Application.Publishing;
 
 /// <summary>
-/// Regenerates every public read model from the database and publishes them. Data files are written first
-/// and the manifest last, so readers never see a manifest pointing to files that do not exist yet.
+/// Regenerates every public read model from the database and publishes them. Only files whose content changed are
+/// uploaded, in parallel; the manifest is written last, so readers never see a manifest pointing to files that do
+/// not exist yet. Link previews are rendered again only when what they show changed.
 /// </summary>
-public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeProvider, IAppDbContext? db = null, Griffy.Application.Arts.IArtRenderer? renderer = null)
+public sealed class ManifestPublisher(
+    IObjectStorage storage,
+    TimeProvider timeProvider,
+    IAppDbContext? db = null,
+    Griffy.Application.Arts.IArtRenderer? renderer = null,
+    PublishedState? state = null)
 {
     public const string LeagueName = "Griffy Champions League";
 
+    /// <summary>Uploads at the same time (R2 answers each upload in about half a second from Brazil).</summary>
+    private const int ParallelUploads = 8;
+
+    private readonly PublishedState _state = state ?? new PublishedState();
+
     public async Task<PublicManifest> PublishAsync(CancellationToken cancellationToken)
+    {
+        await _state.Gate.WaitAsync(cancellationToken);
+        try
+        {
+            return await PublishCoreAsync(cancellationToken);
+        }
+        catch
+        {
+            _state.Reset(); // unknown storage state: next publication sends everything again
+            throw;
+        }
+        finally
+        {
+            _state.Gate.Release();
+        }
+    }
+
+    private async Task<PublicManifest> PublishCoreAsync(CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
         var files = new Dictionary<string, PublicFileRef>();
+        var uploads = new List<Upload>();
         Guid? currentSeason = null;
         var league = new PublicLeague(LeagueName, null);
 
         if (db is not null)
         {
             var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == Domain.Honours.LeagueSettings.SingletonId, cancellationToken);
-            league = new PublicLeague(settings?.LeagueName ?? LeagueName, settings?.Tagline,
-                await Honours.HonoursService.LogoKeyAsync(db, settings?.LogoAssetId, cancellationToken), settings?.Instagram);
+            var logoKey = await Honours.HonoursService.LogoKeyAsync(db, settings?.LogoAssetId, cancellationToken);
+            league = new PublicLeague(settings?.LeagueName ?? LeagueName, settings?.Tagline, logoKey, settings?.Instagram);
 
             var participants = await BuildParticipantsAsync(db, now, cancellationToken);
-            files["participants"] = await PutJsonAsync(PublicParticipants.Key, participants, cancellationToken);
+            files["participants"] = Json(uploads, PublicParticipants.Key, participants);
 
             var (seasons, current) = await PublicSeasonsBuilder.BuildAsync(db, now, cancellationToken);
-            files["seasons"] = await PutJsonAsync(PublicSeasons.Key, seasons, cancellationToken);
+            files["seasons"] = Json(uploads, PublicSeasons.Key, seasons);
             currentSeason = current;
 
-            var transparency = await PublicTransparencyBuilder.BuildAsync(db, now, cancellationToken);
-            files["transparency"] = await PutJsonAsync(PublicTransparency.Key, transparency, cancellationToken);
+            files["transparency"] = Json(uploads, PublicTransparency.Key, await PublicTransparencyBuilder.BuildAsync(db, now, cancellationToken));
 
             var (matches, standings) = await PublicResultsBuilder.BuildAsync(db, now, cancellationToken);
-            files["matches"] = await PutJsonAsync(PublicMatches.Key, matches, cancellationToken);
-            files["standings"] = await PutJsonAsync(PublicStandings.Key, standings, cancellationToken);
+            files["matches"] = Json(uploads, PublicMatches.Key, matches);
+            files["standings"] = Json(uploads, PublicStandings.Key, standings);
 
-            var stats = await PublicStatsBuilder.BuildAsync(db, now, cancellationToken);
-            files["stats"] = await PutJsonAsync(PublicStats.Key, stats, cancellationToken);
+            files["stats"] = Json(uploads, PublicStats.Key, await PublicStatsBuilder.BuildAsync(db, now, cancellationToken));
 
             var dashboard = await PublicDashboardBuilder.BuildAsync(db, currentSeason, now, cancellationToken);
-            files["dashboard"] = await PutJsonAsync(PublicDashboard.Key, dashboard, cancellationToken);
+            files["dashboard"] = Json(uploads, PublicDashboard.Key, dashboard);
 
-            var hallOfFame = await PublicHonoursBuilder.BuildHallOfFameAsync(db, now, cancellationToken);
-            files["hallOfFame"] = await PutJsonAsync(PublicHallOfFame.Key, hallOfFame, cancellationToken);
+            files["hallOfFame"] = Json(uploads, PublicHallOfFame.Key, await PublicHonoursBuilder.BuildHallOfFameAsync(db, now, cancellationToken));
+            files["rivalries"] = Json(uploads, PublicRivalries.Key, await PublicHonoursBuilder.BuildRivalriesAsync(db, now, cancellationToken));
+            files["regulations"] = Json(uploads, PublicRegulations.Key, await PublicRegulationsBuilder.BuildAsync(db, now, cancellationToken));
 
-            var rivalries = await PublicHonoursBuilder.BuildRivalriesAsync(db, now, cancellationToken);
-            files["rivalries"] = await PutJsonAsync(PublicRivalries.Key, rivalries, cancellationToken);
-
-            var regulations = await PublicRegulationsBuilder.BuildAsync(db, now, cancellationToken);
-            files["regulations"] = await PutJsonAsync(PublicRegulations.Key, regulations, cancellationToken);
-
-            // Link previews of the public pages (fixed keys, never cached for long).
+            // Link previews of the public pages (fixed keys, never cached for long): rendered only when they change.
             if (renderer is not null)
             {
                 var names = participants.Participants.ToDictionary(p => p.Id, p => p.DisplayName);
-                var brand = await Arts.ArtService.BrandAsync(db, storage, cancellationToken);
+                Griffy.Application.Arts.ArtBrand? brand = null;
                 foreach (var (key, card) in OpenGraphImages.Cards(league.Name, dashboard, seasons, names))
                 {
-                    await storage.PutAsync(key, renderer.Render(card, Griffy.Application.Arts.ArtFormat.OpenGraph, brand), "image/png", PublicJson.PreviewCacheControl, cancellationToken);
+                    var identity = JsonSerializer.Serialize(new { card, league.Name, league.Instagram, logoKey });
+                    var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
+                    if (_state.IsCurrent(key, hash))
+                    {
+                        continue;
+                    }
+
+                    brand ??= new Griffy.Application.Arts.ArtBrand(league.Name,
+                        logoKey is null ? null : await _state.ImmutableAsync(storage, logoKey, cancellationToken), league.Instagram);
+                    uploads.Add(new Upload(key, renderer.Render(card, Griffy.Application.Arts.ArtFormat.OpenGraph, brand), "image/png", PublicJson.PreviewCacheControl, hash,
+                        () => _state.MarkSent(key, hash)));
                 }
             }
         }
+
+        await Parallel.ForEachAsync(
+            uploads,
+            new ParallelOptions { MaxDegreeOfParallelism = ParallelUploads, CancellationToken = cancellationToken },
+            async (upload, ct) =>
+            {
+                await storage.PutAsync(upload.Key, upload.Content, upload.ContentType, upload.CacheControl, ct);
+                upload.Published?.Invoke();
+            });
 
         var manifest = new PublicManifest(
             PublicManifest.CurrentSchemaVersion,
@@ -99,10 +144,27 @@ public sealed class ManifestPublisher(IObjectStorage storage, TimeProvider timeP
         return new PublicParticipants(PublicParticipants.CurrentSchemaVersion, now, list);
     }
 
-    private async Task<PublicFileRef> PutJsonAsync<T>(string key, T value, CancellationToken ct)
+    /// <summary>
+    /// Every file carries its generation time, so "changed" compares the content without it. An unchanged file keeps
+    /// the copy (and the hash) already published.
+    /// </summary>
+    private PublicFileRef Json<T>(List<Upload> uploads, string key, T value)
     {
         var bytes = PublicJson.Serialize(value);
-        await storage.PutAsync(key, bytes, PublicJson.ContentType, PublicJson.CacheControl, ct);
-        return new PublicFileRef(key, Convert.ToHexStringLower(SHA256.HashData(bytes)));
+        var node = JsonNode.Parse(bytes)!.AsObject();
+        node.Remove("generatedAt");
+        var contentHash = Hex(Encoding.UTF8.GetBytes(node.ToJsonString()));
+        if (_state.PublishedSha(key, contentHash) is { } published)
+        {
+            return new PublicFileRef(key, published);
+        }
+
+        var sha = Hex(bytes);
+        uploads.Add(new Upload(key, bytes, PublicJson.ContentType, PublicJson.CacheControl, sha, () => _state.MarkPublished(key, contentHash, sha)));
+        return new PublicFileRef(key, sha);
     }
+
+    private static string Hex(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    private sealed record Upload(string Key, byte[] Content, string ContentType, string CacheControl, string Hash, Action? Published = null);
 }

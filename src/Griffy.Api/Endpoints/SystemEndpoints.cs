@@ -15,5 +15,8 @@ public static class SystemEndpoints
             var manifest = await publisher.PublishAsync(cancellationToken);
             return Results.Ok(new { publishedAt = manifest.GeneratedAt });
         });
+
+        // Background publication state (pending, ok, failed), polled by the admin after a save.
+        api.MapGet("/publication/status", (PublicationScheduler queue) => queue.Status());
     }
 }

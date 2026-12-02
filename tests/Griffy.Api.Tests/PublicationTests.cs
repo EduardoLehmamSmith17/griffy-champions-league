@@ -42,6 +42,21 @@ public sealed class PublicationTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Fact]
+    public async Task Background_publication_status_is_exposed_to_the_admin()
+    {
+        var response = await factory.CreateAuthorizedClient().GetAsync("/api/publication/status", Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
+        doc.RootElement.GetProperty("state").GetString().ShouldBeOneOf("ok", "pending", "failed");
+    }
+
+    [Fact]
+    public async Task Status_requires_the_local_token()
+    {
+        (await factory.CreateClient().GetAsync("/api/publication/status", Ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task Manifest_matches_shared_contract_fixture()
     {
         var storage = new LocalFolderObjectStorage(Path.Combine(factory.PublishRoot, "contract"));
