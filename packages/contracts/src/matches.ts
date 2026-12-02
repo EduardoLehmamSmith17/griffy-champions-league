@@ -179,3 +179,22 @@ export function matchSections<T extends { stage: string; round: number; roundNam
     .sort((a, b) => a.order - b.order)
     .map((s) => ({ key: s.key, title: s.title, knockout: s.knockout, matches: s.matches }));
 }
+
+/**
+ * DP-28: with an odd number of players, one player per group rests in each first-stage round. Derived from the
+ * fixtures: everyone who plays in the group's first stage and has no match in that round.
+ */
+export function restingInRound<
+  T extends { stage: string; round: number; group: string | null; homeId: string; awayId: string },
+>(allMatches: readonly T[], round: number): string[] {
+  const groups = new Map<string, { all: Set<string>; playing: Set<string> }>();
+  for (const m of allMatches) {
+    if (m.stage === 'Knockout') continue;
+    const key = m.group ?? '';
+    const entry = groups.get(key) ?? { all: new Set<string>(), playing: new Set<string>() };
+    entry.all.add(m.homeId).add(m.awayId);
+    if (m.round === round) entry.playing.add(m.homeId).add(m.awayId);
+    groups.set(key, entry);
+  }
+  return [...groups.values()].flatMap((g) => [...g.all].filter((id) => !g.playing.has(id)));
+}

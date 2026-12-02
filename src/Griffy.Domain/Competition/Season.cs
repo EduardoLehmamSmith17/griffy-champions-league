@@ -368,6 +368,28 @@ public sealed class Season
         Status = SeasonStatus.Draw;
     }
 
+    /// <summary>
+    /// DP-28: late entry or withdrawal before the first result. The caller supersedes the confirmed draws and removes
+    /// the unplayed fixtures first; the season goes back to registration (rules unfrozen) and needs a new freeze and draw.
+    /// </summary>
+    public void ReopenRegistration()
+    {
+        if (Status is not (SeasonStatus.Draw or SeasonStatus.InProgress))
+        {
+            throw new DomainValidationException("status", "Só é possível reabrir as inscrições depois do congelamento e antes do primeiro resultado.");
+        }
+
+        if (_divisions.Any(d => d.DrawId is not null))
+        {
+            throw new DomainValidationException("draw", "Refaça os sorteios confirmados antes de reabrir as inscrições.");
+        }
+
+        FrozenConfig = null;
+        FrozenConfigHash = null;
+        FrozenAt = null;
+        Status = SeasonStatus.Registration;
+    }
+
     private void Require(SeasonStatus expected, string message)
     {
         if (Status != expected)

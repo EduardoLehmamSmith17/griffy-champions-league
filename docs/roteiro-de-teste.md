@@ -72,6 +72,11 @@ automaticamente" e "API local conectada".
 3. **Refazer sorteio (admin)**: com motivo, só antes do primeiro resultado. O anterior fica como "substituído" em
    **Site → Transparência** (os códigos de verificação ficam em "Dados técnicos da verificação").
 4. Prepare e confirme o novo sorteio.
+5. **Entrou ou saiu jogador?** (DP-28): com motivo, só antes do primeiro resultado. O campeonato volta para
+   inscrições; ajuste a lista, feche as inscrições, faça o novo sorteio e gere o calendário. Depois do primeiro
+   resultado o botão recusa.
+6. **Número ímpar**: inscreva 5 ou 7 jogadores. Nos pontos corridos e nos grupos, cada rodada mostra quem folga; no
+   mata-mata, quem não tem adversário passa direto (BYE). Nunca há bot.
 
 ## 6. Calendário, resultados e punições (Admin → Calendário)
 

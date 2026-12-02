@@ -33,5 +33,9 @@ public static class DrawEndpoints
         app.MapPost("/api/seasons/{seasonId:guid}/divisions/{divisionId:guid}/redraw",
             async (Guid seasonId, Guid divisionId, CancelDrawInput input, DrawService s, HttpContext http, CancellationToken ct) =>
                 await Publication.AfterChangeAsync(http, await s.RedrawAsync(seasonId, divisionId, input, ct)));
+        // DP-28: late entry or withdrawal until the first result (draws replaced publicly, season back to registration).
+        app.MapPost("/api/seasons/{seasonId:guid}/reopen-registration",
+            async (Guid seasonId, CancelDrawInput input, DrawService s, HttpContext http, CancellationToken ct) =>
+                await Publication.AfterChangeAsync(http, await s.ReopenRegistrationAsync(seasonId, input, ct)));
     }
 }

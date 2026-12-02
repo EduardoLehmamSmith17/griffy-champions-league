@@ -1,6 +1,7 @@
 import {
   formatScore,
   matchSections,
+  restingInRound,
   matchStateLabels,
   resultEventLabels,
   tieBreakerLabels,
@@ -75,21 +76,31 @@ export function GamesPage({ page }: { page: PublicPage }) {
           return (
             <section key={division.id} className="flex flex-col gap-3">
               <h2 className="font-display text-xl font-semibold">{division.name}</h2>
-              {matchSections(games).map((section) => (
-                <Card
-                  key={section.key}
-                  className={section.knockout ? 'flex flex-col gap-1 border-gold-700' : 'flex flex-col gap-1'}
-                >
-                  <h3 className="text-sm font-semibold uppercase tracking-wider text-charcoal-300">
-                    {section.title}
-                  </h3>
-                  <ul className="flex flex-col divide-y divide-charcoal-800">
-                    {section.matches.map((m) => (
-                      <GameRow key={m.id} match={m} personOf={personOf} />
-                    ))}
-                  </ul>
-                </Card>
-              ))}
+              {matchSections(games).map((section) => {
+                const resting = section.knockout ? [] : restingInRound(games, section.matches[0]?.round ?? 0);
+                return (
+                  <Card
+                    key={section.key}
+                    className={
+                      section.knockout ? 'flex flex-col gap-1 border-gold-700' : 'flex flex-col gap-1'
+                    }
+                  >
+                    <h3 className="text-sm font-semibold uppercase tracking-wider text-charcoal-300">
+                      {section.title}
+                    </h3>
+                    {resting.length > 0 ? (
+                      <p className="text-xs text-charcoal-400" data-testid="resting">
+                        Folga nesta rodada: {resting.map((id) => personOf(id).name).join(', ')}
+                      </p>
+                    ) : null}
+                    <ul className="flex flex-col divide-y divide-charcoal-800">
+                      {section.matches.map((m) => (
+                        <GameRow key={m.id} match={m} personOf={personOf} />
+                      ))}
+                    </ul>
+                  </Card>
+                );
+              })}
             </section>
           );
         })}

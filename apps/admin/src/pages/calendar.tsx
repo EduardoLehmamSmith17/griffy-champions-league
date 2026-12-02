@@ -4,6 +4,7 @@ import { CalendarPlus, Camera, Link2, Pencil, RotateCcw, Swords, Trophy, UserX }
 import {
   formatScore,
   matchSections,
+  restingInRound,
   matchStateLabels,
   resultEventLabels,
   type PublicBracketTie,
@@ -218,11 +219,22 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
 }
 
 function Rounds({ matches, onEdit }: { matches: Match[]; onEdit: ((id: string) => void) | undefined }) {
+  const names = new Map(
+    matches.flatMap((m) => [m.home, m.away]).map((side) => [side.participantId, side.name]),
+  );
+  const fixtures = matches.map((m) => ({
+    stage: m.stage,
+    round: m.round,
+    group: m.groupName,
+    homeId: m.home.participantId,
+    awayId: m.away.participantId,
+  }));
   return (
     <div className="flex flex-col gap-4">
       {matchSections(matches).map((section) => {
         const games = section.matches;
         const deadline = games.find((g) => g.deadline)?.deadline;
+        const resting = section.knockout ? [] : restingInRound(fixtures, games[0]?.round ?? 0);
         return (
           <Card
             key={section.key}
@@ -234,6 +246,11 @@ function Rounds({ matches, onEdit }: { matches: Match[]; onEdit: ((id: string) =
                 <span className="text-xs font-normal normal-case">prazo {dateOnly(deadline)}</span>
               ) : null}
             </h3>
+            {resting.length > 0 ? (
+              <p className="text-xs text-charcoal-400" data-testid="resting">
+                Folga nesta rodada: {resting.map((id) => names.get(id) ?? 'Jogador').join(', ')}
+              </p>
+            ) : null}
             <ul className="flex flex-col divide-y divide-charcoal-800">
               {games.map((m) => (
                 <li key={m.id} className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:gap-3">

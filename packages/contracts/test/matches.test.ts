@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { formatScore, parseMatches, parseStandings } from '../src';
+import { formatScore, parseMatches, parseStandings, restingInRound } from '../src';
 
 const read = (name: string) =>
   JSON.parse(readFileSync(new URL(`../fixtures/${name}`, import.meta.url), 'utf8')) as {
@@ -36,5 +36,31 @@ describe('public matches contract', () => {
 describe('public standings contract', () => {
   it('accepts the shared fixture', () => {
     expect(parseStandings(read('standings.example.json')).tables[0]?.rows[0]?.points).toBe(3);
+  });
+});
+
+describe('resting player per round (DP-28)', () => {
+  const m = (round: number, group: string | null, homeId: string, awayId: string, stage = 'League') => ({
+    stage,
+    round,
+    group,
+    homeId,
+    awayId,
+  });
+
+  it('lists who rests in each round of an odd group and ignores the knockout', () => {
+    const games = [
+      m(1, 'A', 'a', 'b'),
+      m(2, 'A', 'a', 'c'),
+      m(3, 'A', 'b', 'c'),
+      m(1, 'B', 'd', 'e'),
+      m(1, null, 'a', 'd', 'Knockout'),
+    ];
+    expect(restingInRound(games, 1)).toEqual(['c']);
+    expect(restingInRound(games, 2)).toEqual(['b', 'd', 'e']);
+  });
+
+  it('is empty when everyone plays', () => {
+    expect(restingInRound([m(1, null, 'a', 'b'), m(1, null, 'c', 'd')], 1)).toEqual([]);
   });
 });

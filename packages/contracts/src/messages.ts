@@ -44,6 +44,8 @@ export const successMessages = {
   drawConfirmed: 'Sorteio confirmado: semente revelada e resultado publicado.',
   drawRedone: 'Sorteio desfeito. Prepare o novo sorteio oficial; o anterior fica público como substituído.',
   drawCancelled: 'Sorteio cancelado. O compromisso fica visível no histórico público.',
+  registrationReopened:
+    'Inscrições reabertas. Ajuste os inscritos, feche as inscrições de novo e faça o novo sorteio.',
   seasonFrozen: 'Inscrições fechadas e regras congeladas.',
   fixturesGenerated: 'Calendário gerado e publicado.',
   resultSaved: 'Resultado salvo e publicado. A tabela já foi atualizada.',
