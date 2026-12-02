@@ -61,11 +61,17 @@ GRANT USAGE ON SCHEMA griffy TO griffy_app, griffy_backup;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA griffy TO griffy_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA griffy TO griffy_app;
 GRANT SELECT ON ALL TABLES IN SCHEMA griffy TO griffy_backup;
+GRANT SELECT ON ALL SEQUENCES IN SCHEMA griffy TO griffy_backup;
 ALTER DEFAULT PRIVILEGES IN SCHEMA griffy GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO griffy_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA griffy GRANT USAGE, SELECT ON SEQUENCES TO griffy_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA griffy GRANT SELECT ON TABLES TO griffy_backup;
+ALTER DEFAULT PRIVILEGES IN SCHEMA griffy GRANT SELECT ON SEQUENCES TO griffy_backup;
 ```
 
 Connection strings (formato Npgsql): `Host=<host>.neon.tech;Database=griffy;Username=griffy_app;Password=<senha>;SSL Mode=VerifyFull`.
+Use o host **direto** (sem `-pooler`): na janela *Connect* do Neon, desligue *Connection pooling*. O `pg_dump` do
+backup precisa de `SELECT` também nas sequences (comando acima); sem ele o backup falha com
+`failed to get data for sequence`.
 
 ## 2. Cloudflare R2 (arquivos)
 
@@ -85,7 +91,10 @@ Connection strings (formato Npgsql): `Host=<host>.neon.tech;Database=griffy;User
 
 ## 3. Cloudflare Pages (site)
 
-1. *Workers & Pages → Create → Pages → Direct Upload*, projeto `griffy` (o deploy é feito pelo GitHub Actions).
+1. *Workers & Pages → Criar aplicação* → link **"Continuar para o Pages"** (embaixo dos cartões) → **Arraste e solte
+   seus arquivos** → projeto `griffy`, enviando uma pasta com um `index.html` qualquer. O deploy de verdade é feito
+   pelo GitHub Actions. Não use os cartões da tela inicial (GitHub, Hello World, "Upload your static files"): eles
+   criam um **Worker**, que roda `npx wrangler deploy` na raiz do monorepo e falha.
 2. Crie um **API token** (*My Profile → API Tokens → Custom*) com a permissão *Account · Cloudflare Pages · Edit*, só nesta conta.
 
 ## 4. GitHub (Settings → Secrets and variables → Actions)

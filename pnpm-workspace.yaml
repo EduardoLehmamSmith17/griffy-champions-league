@@ -12,3 +12,8 @@ engineStrict: true
 # Install scripts explicitly denied (reviewed): tesseract.js only prints a donation message.
 allowBuilds:
   tesseract.js: false
+
+# Security overrides: transitive fixes not yet picked up by the direct dependencies.
+overrides:
+  # GHSA-ghv9-86vm-4v8m (command injection on Windows), via eslint.
+  cross-spawn: ^7.1.2
