@@ -30,6 +30,7 @@ public sealed class ApiWithDatabase : IAsyncLifetime
             builder.UseSetting("Database:MigrateOnStartup", "true");
             builder.UseSetting("Publishing:Provider", "Local");
             builder.UseSetting("Publishing:LocalPath", PublishRoot);
+            builder.UseSetting("Publishing:Background", "false"); // assertions read the published files right after a change
             builder.UseSetting("Logging:FileDirectory", Path.Combine(PublishRoot, "logs"));
         });
     }

@@ -24,6 +24,7 @@
 | PROMPT 10 — Automações e IA opcional | Concluída em 30/11/2026: kit de compartilhamento com texto determinístico; IA não adotada (ver I01) |
 | PROMPT 11 — Endurecimento da publicação e operação | Concluída em 30/11/2026: auditoria automática, cache, monitoramento e guia de publicação. Contas Neon e Cloudflare a configurar pelo organizador (docs/deploy.md) |
 | Ajustes de 01/12/2026 (teste local do organizador) | Concluídos: dados sempre atualizados (o site confere publicação nova a cada 15 s; o admin atualiza todas as telas após qualquer gravação; editar clube ou versão republica), lista de jogos alinhada em colunas, arte de pré-jogo também depois do resultado, "empate sem critério" virou ícone com explicação, selecionar todos e pesquisa nas inscrições, logo da liga (ícone do site e do admin, cabeçalho e todas as artes) e Instagram (artes, textos e rodapé do site) |
+| Ajustes de 02/12/2026 (primeira publicação) | Concluídos: deploy do site pelo GitHub Actions, estado vazio antes da primeira publicação, regra de número ímpar e inscrição tardia (DP-28) com folga por rodada, **gravação instantânea**: publicação em segundo plano enviando só o que mudou (salvar caiu de 34 s para menos de 0,1 s; publicar, de 34 s para 1 a 2 s) |
 | Ajustes de 30/11/2026 (3º pedido do organizador) | Concluídos: modal cortado em notebook pequeno, rolagem vertical nas abas, arquivar participante, regra de queda de conexão (DP-26), derrota dupla no mata-mata (DP-27), mata-mata sem grupos (DP-23) |
 
 ## Decisões pendentes

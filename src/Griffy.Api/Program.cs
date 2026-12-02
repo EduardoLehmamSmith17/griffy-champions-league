@@ -44,6 +44,7 @@ if (!builder.Environment.IsEnvironment("Testing"))
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddGriffyInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
+builder.Services.AddHostedService<Griffy.Api.PublicationWorker>();
 
 var app = builder.Build();
 

@@ -15,6 +15,32 @@ const tokenKey = 'griffy.localToken';
 export const TOKEN_HEADER = 'X-Griffy-Token';
 export const PUBLICATION_FAILED_EVENT = 'griffy:publication-failed';
 
+/** Checks of the background publication after a save (ms): it usually finishes within a couple of seconds. */
+const PUBLICATION_CHECKS_MS = [3_000, 10_000, 25_000];
+let publicationWatch = 0;
+
+/** The save already answered; the API publishes in the background. Only a failure is shown to the organizer. */
+function watchPublication(): void {
+  const watch = ++publicationWatch;
+  for (const delay of PUBLICATION_CHECKS_MS) {
+    window.setTimeout(() => {
+      if (watch !== publicationWatch) return; // a newer save restarted the checks
+      void fetch(`${apiUrl}/api/publication/status`, {
+        headers: { [TOKEN_HEADER]: getLocalToken() ?? '' },
+        credentials: 'omit',
+      })
+        .then((r) => (r.ok ? (r.json() as Promise<{ state: string }>) : null))
+        .then((status) => {
+          if (status?.state === 'failed' && watch === publicationWatch) {
+            publicationWatch++;
+            window.dispatchEvent(new Event(PUBLICATION_FAILED_EVENT));
+          }
+        })
+        .catch(() => undefined);
+    }, delay);
+  }
+}
+
 /** URL of a published image (local folder in development, R2 in production). */
 export function publicDataUrl(path: string | null | undefined): string | null {
   return path ? `${dataUrl}/${path}` : null;
@@ -119,8 +145,11 @@ async function send(path: string, init: RequestInit & { json?: unknown } = {}): 
     });
   }
 
-  if (response.headers.get('X-Griffy-Publication') === 'failed') {
+  const publication = response.headers.get('X-Griffy-Publication');
+  if (publication === 'failed') {
     window.dispatchEvent(new Event(PUBLICATION_FAILED_EVENT));
+  } else if (publication === 'queued') {
+    watchPublication();
   }
 
   if (!response.ok) {

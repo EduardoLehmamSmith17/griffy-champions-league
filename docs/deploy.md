@@ -135,6 +135,16 @@ dotnet user-secrets set "Publishing:SiteUrl" "https://griffy.pages.dev" --id $id
 
 Rodar: `dotnet run --project src/Griffy.Api --launch-profile Production` (ou o perfil Production no Visual Studio).
 
+**Admin com a API de produção**: as imagens publicadas (fotos, escudos, logo) ficam no R2. Crie
+`apps/admin/.env.local` (fora do Git) com `VITE_PUBLIC_DATA_URL=https://pub-….r2.dev` (endereço público do bucket, não
+é segredo) e rode `pnpm --filter @griffy/admin dev`. Sem esse arquivo o admin procura as imagens na pasta local.
+
+**Velocidade**: salvar no admin responde na hora; a publicação roda em segundo plano (cabeçalho
+`X-Griffy-Publication: queued`, estado em `GET /api/publication/status`) e só envia ao R2 os arquivos que mudaram,
+em paralelo. A primeira publicação depois de abrir a API envia tudo (alguns segundos); as seguintes, cerca de 1 a 2 s.
+Se a publicação falhar, o admin mostra o aviso e "Publicar agora" tenta de novo. O Neon gratuito desliga o banco
+após alguns minutos sem uso: o primeiro acesso depois disso demora um pouco mais.
+
 ## 6. Proteção na Cloudflare (painel, plano gratuito)
 
 As regras abaixo valem para um **domínio próprio** na Cloudflare (registro pago, DP-T03). Sem domínio, o site em
