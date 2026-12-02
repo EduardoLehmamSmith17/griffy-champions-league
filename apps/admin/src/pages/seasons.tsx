@@ -598,7 +598,7 @@ function ConfigTab({ editable }: { editable: boolean }) {
         disabled={!editable}
         className="grid gap-4 rounded-lg border border-charcoal-700 p-4 lg:grid-cols-2"
       >
-        <legend className="px-1 font-display font-semibold">Regras do motor (D5)</legend>
+        <legend className="px-1 font-display font-semibold">Regras do motor</legend>
         <div className="grid grid-cols-3 gap-3">
           {(
             [
@@ -720,6 +720,7 @@ function ConfigTab({ editable }: { editable: boolean }) {
           index={index}
           editable={editable}
           division={division}
+          gameVersionId={form.gameVersionId}
           error={save.error}
           canRemove={divisions.length > 1}
           onChange={(change) =>
@@ -756,6 +757,7 @@ function DivisionForm({
   index,
   editable,
   division,
+  gameVersionId,
   error,
   canRemove,
   onChange,
@@ -764,6 +766,7 @@ function DivisionForm({
   index: number;
   editable: boolean;
   division: { name: string; config: DivisionConfig };
+  gameVersionId: string;
   error: unknown;
   canRemove: boolean;
   onChange: (change: { name?: string; config?: DivisionConfig }) => void;
@@ -972,12 +975,44 @@ function DivisionForm({
           ))}
         </Select>
       </Field>
+      <Field
+        label={
+          <Hint label="Inscrição (R$)">
+            Valor que cada jogador paga. Premiação: campeão 50%, vice 30% e administração 20% do total. Vazio
+            = sem premiação.
+          </Hint>
+        }
+        htmlFor={`d${index}-fee`}
+        error={fieldError(error, `${prefix}.entryFee`)}
+      >
+        <TextInput
+          id={`d${index}-fee`}
+          type="number"
+          min={0}
+          step="0.01"
+          inputMode="decimal"
+          placeholder="Ex.: 10"
+          value={c.entryFeeCents != null ? c.entryFeeCents / 100 : ''}
+          onChange={(e) =>
+            set({ entryFeeCents: e.target.value ? Math.round(Number(e.target.value) * 100) : null })
+          }
+          data-testid="entry-fee"
+        />
+      </Field>
       <Checkbox
         id={`d${index}-unique`}
         label="Clube não se repete na divisão"
         checked={c.uniqueClubPerDivision}
         onChange={(e) => set({ uniqueClubPerDivision: e.target.checked })}
       />
+      {c.clubAllocation === 'DrawFromStarPool' ? (
+        <ClubPoolPicker
+          config={c}
+          gameVersionId={gameVersionId}
+          error={fieldError(error, `${prefix}.clubPool`)}
+          onChange={(clubPool) => set({ clubPool })}
+        />
+      ) : null}
       {canRemove && editable ? (
         <div className="md:col-span-3">
           <Button variant="ghost" onClick={onRemove}>
@@ -986,6 +1021,130 @@ function DivisionForm({
         </div>
       ) : null}
     </fieldset>
+  );
+}
+
+/**
+ * Clubs that enter the draw (requested on 02/12/2026): only clubs of the game version with the minimum stars are
+ * listed; all start selected. Keeping everything selected stores "all" (new clubs added later also enter).
+ */
+function ClubPoolPicker({
+  config,
+  gameVersionId,
+  error,
+  onChange,
+}: {
+  config: DivisionConfig;
+  gameVersionId: string;
+  error: string | undefined;
+  onChange: (clubPool: string[] | null) => void;
+}) {
+  const clubs = useClubs();
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const options = useMemo(
+    () =>
+      (clubs.data ?? [])
+        .filter((club) => club.isActive)
+        .flatMap((club) =>
+          club.editions
+            .filter(
+              (e) =>
+                e.gameVersionId === gameVersionId && e.isActive && e.starsTenths >= config.minimumStarsTenths,
+            )
+            .map((e) => ({ id: e.id, name: club.name, stars: e.starsTenths })),
+        )
+        .sort((a, b) => b.stars - a.stars || a.name.localeCompare(b.name, 'pt-BR')),
+    [clubs.data, gameVersionId, config.minimumStarsTenths],
+  );
+  const selected = new Set(config.clubPool ?? options.map((o) => o.id));
+  const count = options.filter((o) => selected.has(o.id)).length;
+  const term = normalize(search);
+  const shown = term ? options.filter((o) => normalize(o.name).includes(term)) : options;
+  const allShown = shown.length > 0 && shown.every((o) => selected.has(o.id));
+  const commit = (next: Set<string>) =>
+    onChange(
+      options.every((o) => next.has(o.id)) ? null : options.filter((o) => next.has(o.id)).map((o) => o.id),
+    );
+  const toggle = (ids: string[], checked: boolean) => {
+    const next = new Set(selected);
+    for (const id of ids) {
+      if (checked) next.add(id);
+      else next.delete(id);
+    }
+    commit(next);
+  };
+
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-charcoal-700 p-3 md:col-span-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm">
+          <span className="font-medium">Clubes do sorteio:</span>{' '}
+          <span className="text-charcoal-300" data-testid="club-pool-count">
+            {count} de {options.length}
+            {config.minimumStarsTenths > 0 ? ` (a partir de ${formatStars(config.minimumStarsTenths)}★)` : ''}
+          </span>
+        </p>
+        <Button variant="outline" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+          {open ? 'Fechar lista' : 'Escolher clubes'}
+        </Button>
+      </div>
+      {error ? (
+        <p role="alert" className="text-xs text-danger">
+          {error}
+        </p>
+      ) : null}
+      {open ? (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <TextInput
+              type="search"
+              aria-label="Pesquisar clube"
+              placeholder="Pesquisar clube"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="max-w-xs"
+            />
+            <Checkbox
+              id={`pool-all-${gameVersionId}`}
+              label={allShown ? 'Desmarcar todos' : 'Selecionar todos'}
+              checked={allShown}
+              onChange={(e) =>
+                toggle(
+                  shown.map((o) => o.id),
+                  e.target.checked,
+                )
+              }
+              data-testid="club-pool-all"
+            />
+          </div>
+          {options.length === 0 ? (
+            <p className="text-sm text-charcoal-400">
+              Nenhum clube ativo com essas estrelas nesta versão. Cadastre em Versões & Clubes.
+            </p>
+          ) : (
+            <ul className="grid max-h-80 gap-1 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+              {shown.map((o) => (
+                <li key={o.id}>
+                  <label className="flex min-w-0 cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-charcoal-800">
+                    <input
+                      type="checkbox"
+                      className="size-4 shrink-0 accent-[var(--color-gold-500)]"
+                      checked={selected.has(o.id)}
+                      onChange={(e) => toggle([o.id], e.target.checked)}
+                    />
+                    <span className="min-w-0 flex-1 truncate" title={o.name}>
+                      {o.name}
+                    </span>
+                    <span className="shrink-0 text-xs text-gold-300">{formatStars(o.stars)}★</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : null}
+    </div>
   );
 }
 
@@ -1069,8 +1228,12 @@ function DivisionRegistrations({
     (p) => (season.isDemo || !p.isDemo) && !takenElsewhere.has(p.id) && (!p.isArchived || !!rows[p.id]),
   );
   const activePlatforms = platforms.data?.filter((p) => p.isActive) ?? [];
-  const defaultPlatformOf = (p: { platformIds: string[] }) =>
-    p.platformIds.find((id) => activePlatforms.some((a) => a.id === id)) ?? activePlatforms[0]?.id ?? '';
+  // The player's own platforms (profile); everyone else's list only when the profile has none.
+  const platformsOf = (p: { platformIds: string[] }) => {
+    const own = activePlatforms.filter((a) => p.platformIds.includes(a.id));
+    return own.length > 0 ? own : activePlatforms;
+  };
+  const defaultPlatformOf = (p: { platformIds: string[] }) => platformsOf(p)[0]?.id ?? '';
   const term = normalize(search);
   const shown = term ? candidates.filter((p) => normalize(p.displayName).includes(term)) : candidates;
   const allShownChecked = shown.length > 0 && shown.every((p) => rows[p.id]);
@@ -1091,8 +1254,8 @@ function DivisionRegistrations({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-charcoal-300">
-        {Object.keys(rows).length} inscritos. A plataforma da edição define quem enfrenta quem na 1ª fase
-        (D1).
+        {Object.keys(rows).length} inscritos. A plataforma define quem enfrenta quem na 1ª fase e vem do
+        cadastro do jogador.
       </p>
       {candidates.length > 0 ? (
         <TextInput
@@ -1133,6 +1296,7 @@ function DivisionRegistrations({
               {shown.map((p) => {
                 const row = rows[p.id];
                 const defaultPlatform = defaultPlatformOf(p);
+                const options = platformsOf(p);
                 return (
                   <tr key={p.id} className="border-t border-charcoal-800">
                     <td className="px-3 py-2">
@@ -1162,11 +1326,12 @@ function DivisionRegistrations({
                     <td className="px-3 py-2">
                       <Select
                         aria-label={`Plataforma de ${p.displayName}`}
-                        disabled={!editable || !row}
+                        disabled={!editable || !row || options.length === 1}
+                        title={options.length === 1 ? 'Única plataforma do cadastro do jogador' : undefined}
                         value={row?.platformId ?? defaultPlatform}
                         onChange={(e) => updateRow(p.id, { platformId: e.target.value })}
                       >
-                        {activePlatforms.map((pl) => (
+                        {options.map((pl) => (
                           <option key={pl.id} value={pl.id}>
                             {pl.name}
                           </option>
@@ -1252,12 +1417,28 @@ function ValidationTab({ season, editable }: { season: Season; editable: boolean
               value={`${d.pools.reduce((n, p) => n + p.groupSizes.length, 0)}`}
               detail={d.pools.map((p) => `${p.platforms.join(' + ')}: ${p.groupSizes.join('/')}`).join(' · ')}
             />
-            <Stat label="Jogos da 1ª fase" value={`${d.groupStageMatches}`} />
+            <Stat
+              label="Jogos da 1ª fase"
+              value={`${d.groupStageMatches}`}
+              detail={groupMatchesDetail(d, season)}
+            />
             <Stat
               label="Mata-mata"
               value={`${d.knockoutQualifiers} classificados`}
               detail={`${d.knockoutMatches} jogos${d.byes > 0 ? ` · ${d.byes} BYE` : ''}`}
             />
+            <Stat
+              label="Total de jogos"
+              value={`${d.groupStageMatches + d.knockoutMatches}`}
+              detail={`${d.groupStageMatches} da 1ª fase + ${d.knockoutMatches} do mata-mata`}
+            />
+            {d.prize ? (
+              <Stat
+                label="Premiação"
+                value={money(d.prize.totalCents)}
+                detail={`Campeão ${money(d.prize.championCents)} · Vice ${money(d.prize.runnerUpCents)} · Administração ${money(d.prize.administrationCents)}`}
+              />
+            ) : null}
             {d.clubPool ? (
               <Stat
                 label="Pool de clubes"
@@ -1286,50 +1467,79 @@ function ValidationTab({ season, editable }: { season: Season; editable: boolean
         <ErrorMessage error={open.error ?? back.error ?? freeze.error} />
         <div className="flex flex-wrap gap-2">
           {season.status === 'Draft' ? (
-            <Button onClick={() => open.mutate(undefined)} disabled={dirty || open.isPending}>
+            <Button
+              variant="outline"
+              onClick={() => open.mutate(undefined)}
+              disabled={dirty || open.isPending}
+              title="Mostra o campeonato no site como “inscrições abertas”. Depois você congela as regras."
+            >
               Abrir inscrições (publica no site)
             </Button>
           ) : null}
           {season.status === 'Registration' ? (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => back.mutate(undefined)}
-                disabled={dirty || back.isPending}
-              >
-                Voltar ao rascunho
-              </Button>
-              {confirmFreeze ? (
-                <>
-                  <Button
-                    variant="danger"
-                    onClick={() => freeze.mutate(undefined)}
-                    disabled={freeze.isPending}
-                  >
-                    <Lock aria-hidden="true" className="size-4" /> Confirmar: fechar e congelar
-                  </Button>
-                  <Button variant="ghost" onClick={() => setConfirmFreeze(false)}>
-                    Cancelar
-                  </Button>
-                </>
-              ) : (
-                <Button onClick={() => setConfirmFreeze(true)} disabled={dirty || !preview.data?.canFreeze}>
-                  <Lock aria-hidden="true" className="size-4" /> Fechar inscrições e congelar regras
+            <Button
+              variant="outline"
+              onClick={() => back.mutate(undefined)}
+              disabled={dirty || back.isPending}
+            >
+              Voltar ao rascunho
+            </Button>
+          ) : null}
+          {season.status === 'Draft' || season.status === 'Registration' ? (
+            confirmFreeze ? (
+              <>
+                <Button variant="danger" onClick={() => freeze.mutate(undefined)} disabled={freeze.isPending}>
+                  <Lock aria-hidden="true" className="size-4" /> Confirmar: congelar regras
                 </Button>
-              )}
-            </>
+                <Button variant="ghost" onClick={() => setConfirmFreeze(false)}>
+                  Cancelar
+                </Button>
+              </>
+            ) : (
+              <Button
+                onClick={() => setConfirmFreeze(true)}
+                disabled={dirty || !preview.data?.canFreeze}
+                data-testid="freeze"
+                title="Fecha as inscrições e libera o sorteio."
+              >
+                <Lock aria-hidden="true" className="size-4" />
+                {season.status === 'Draft'
+                  ? 'Congelar regras e ir para o sorteio'
+                  : 'Fechar inscrições e congelar regras'}
+              </Button>
+            )
           ) : null}
         </div>
         <p className="text-xs text-charcoal-400">
-          Congelar publica as regras com um identificador de versão (hash). Depois disso, mudanças só por ação
-          auditada (PROMPT 09). O sorteio vem no PROMPT 04.
+          Congelar publica as regras com um identificador de versão. Depois disso, mudanças só com motivo
+          registrado. Com as regras congeladas, o sorteio fica liberado na tela Sorteio.
         </p>
       </div>
     </div>
   );
 }
 
-function Stat({ label, value, detail }: { label: string; value: string; detail?: string }) {
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const money = (cents: number) => brl.format(cents / 100);
+
+/** "Grupo de 4: 12 jogos" — each pair plays once (or twice with home and away). */
+function groupMatchesDetail(d: SeasonPreview['divisions'][number], season: Season): string | undefined {
+  const config = season.divisions.find((x) => x.id === d.divisionId)?.config;
+  const sizes = d.pools.flatMap((p) => p.groupSizes);
+  if (!config || sizes.length === 0 || config.format === 'Knockout') return undefined;
+  const legs = config.homeAndAway ? 2 : 1;
+  if (config.format === 'League') return `Todos contra todos${legs === 2 ? ' (ida e volta)' : ''}`;
+  const counts = new Map<number, number>();
+  for (const size of sizes) counts.set(size, (counts.get(size) ?? 0) + 1);
+  return [...counts]
+    .map(([size, n]) => {
+      const games = ((size * (size - 1)) / 2) * legs;
+      return `${n > 1 ? `${n} grupos` : '1 grupo'} de ${size} × ${games} jogos${legs === 2 ? ' (ida e volta)' : ''}`;
+    })
+    .join(' · ');
+}
+
+function Stat({ label, value, detail }: { label: string; value: string; detail?: string | undefined }) {
   return (
     <div className="rounded-lg bg-charcoal-900 p-3">
       <p className="text-xs uppercase tracking-wider text-charcoal-400">{label}</p>

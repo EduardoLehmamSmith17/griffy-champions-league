@@ -31,7 +31,7 @@ import { apiFetch, apiObjectUrl, fieldError, publicDataUrl, uploadFile } from '.
 import { ErrorMessage, Loading, Panel } from '../components';
 import type { AdminPage } from '../navigation';
 import { ScoreReader } from '../ocr/ScoreReader';
-import { useSeasons } from '../queries';
+import { useClubs, useParticipants, useSeasons } from '../queries';
 import { seasonStatusLabels, type Match, type MatchSide, type Season, type StandingTable } from '../types';
 
 const matchesKey = (seasonId: string) => ['matches', seasonId] as const;
@@ -151,7 +151,7 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
           { id: 'table', label: 'Tabela' },
         ]}
       />
-      {tab === 'table' ? <Standings seasonId={seasonId} matches={matches.data} /> : null}
+      {tab === 'table' ? <Standings season={season.data} matches={matches.data} /> : null}
       {tab === 'games'
         ? season.data.divisions.map((division) => {
             const list = matches.data.filter((m) => m.divisionId === division.id);
@@ -186,7 +186,8 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
                 </div>
                 {list.length === 0 ? (
                   <p className="text-sm text-charcoal-400">
-                    Sem partidas ainda. O calendário segue os grupos do sorteio (ou pontos corridos).
+                    Sem partidas ainda. Os grupos do sorteio já aparecem na aba Tabela; o calendário segue
+                    esses grupos (ou pontos corridos).
                   </p>
                 ) : (
                   <Rounds matches={list} onEdit={editable ? setEditing : undefined} />
@@ -661,7 +662,14 @@ function History({ match }: { match: Match }) {
   );
 }
 
-function Standings({ seasonId, matches }: { seasonId: string; matches: Match[] }) {
+/**
+ * Group tables come from the confirmed draw, so they show up (all zero) before the fixtures are generated. Photos and
+ * clubs come from the match sides when there are matches, otherwise from the registrations (drawn clubs).
+ */
+function Standings({ season, matches }: { season: Season; matches: Match[] }) {
+  const seasonId = season.id;
+  const participants = useParticipants();
+  const clubs = useClubs();
   const standings = useQuery({
     queryKey: standingsKey(seasonId),
     queryFn: () => apiFetch<StandingTable[]>(`/api/seasons/${seasonId}/standings`),
@@ -675,16 +683,28 @@ function Standings({ seasonId, matches }: { seasonId: string; matches: Match[] }
   });
   // Photos and clubs come from the match sides already loaded for the calendar.
   const sides = new Map(matches.flatMap((m) => [m.home, m.away]).map((side) => [side.participantId, side]));
+  const registrations = new Map(
+    season.divisions.flatMap((d) => d.registrations).map((r) => [r.participantId, r.clubEditionId]),
+  );
   const personOf = (id: string): Person => {
     const side = sides.get(id);
-    return side
-      ? {
-          name: side.name,
-          photoUrl: publicDataUrl(side.photoPath),
-          club: side.club,
-          crestUrl: publicDataUrl(side.crestPath),
-        }
-      : unknownPerson;
+    if (side)
+      return {
+        name: side.name,
+        photoUrl: publicDataUrl(side.photoPath),
+        club: side.club,
+        crestUrl: publicDataUrl(side.crestPath),
+      };
+    const participant = participants.data?.find((p) => p.id === id);
+    if (!participant) return unknownPerson;
+    const editionId = registrations.get(id);
+    const club = editionId ? clubs.data?.find((c) => c.editions.some((e) => e.id === editionId)) : undefined;
+    return {
+      name: participant.displayName,
+      photoUrl: publicDataUrl(participant.photoUrl),
+      club: club?.name ?? null,
+      crestUrl: publicDataUrl(club?.crestUrl),
+    };
   };
   if (standings.isPending) return <Loading what="tabela" />;
   if (standings.isError) return <ErrorMessage error={standings.error} />;

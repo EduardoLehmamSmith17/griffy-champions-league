@@ -44,7 +44,15 @@ public sealed record PublicDivision(
     IReadOnlyList<PublicPlatformMerge> PlatformMerges,
     IReadOnlyList<PublicEntrant> Entrants,
     IReadOnlyList<PublicGroup> Groups,
-    IReadOnlyList<PublicBracketTie> Bracket);
+    IReadOnlyList<PublicBracketTie> Bracket,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    PublicPrize? Prize = null);
+
+/// <summary>
+/// Prize money of a division in cents (entry fee × entrants; champion 50%, runner-up 30%, administration 20%).
+/// Left out of the JSON when the division has no entry fee.
+/// </summary>
+public sealed record PublicPrize(int EntryFeeCents, int TotalCents, int ChampionCents, int RunnerUpCents, int AdministrationCents);
 
 /// <summary>
 /// One knockout tie for the bracket tree: who plays (when known), the aggregate (extra time included) and the
@@ -132,11 +140,17 @@ public static class PublicSeasonsBuilder
                     .OrderBy(e => e.DisplayName, StringComparer.Ordinal)
                     .ToList(),
                 d.Groups.Select(g => new PublicGroup(g.Name, g.Platforms, g.ParticipantIds)).ToList(),
-                Bracket(d, knockoutMatches.Where(m => m.DivisionId == d.Id).ToList()))).ToList())).ToList();
+                Bracket(d, knockoutMatches.Where(m => m.DivisionId == d.Id).ToList()),
+                Prize(d))).ToList())).ToList();
 
         var current = seasons.FirstOrDefault(s => s.Status is not SeasonStatus.Archived and not SeasonStatus.Finished)?.Id;
         return (new PublicSeasons(PublicSeasons.CurrentSchemaVersion, now, list), current);
     }
+
+    private static PublicPrize? Prize(Division division) =>
+        Griffy.Domain.Competition.Engine.PrizeSplit.Calculate(division.Config.EntryFeeCents, division.Registrations.Count) is { } p
+            ? new PublicPrize(p.EntryFeeCents, p.TotalCents, p.ChampionCents, p.RunnerUpCents, p.AdministrationCents)
+            : null;
 
     public static List<PublicBracketTie> Bracket(Division division, List<Griffy.Domain.Matches.Match> matches)
     {

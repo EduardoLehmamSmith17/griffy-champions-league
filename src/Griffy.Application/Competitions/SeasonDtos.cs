@@ -87,6 +87,7 @@ public sealed record DivisionPreviewDto(
     int KnockoutMatches,
     int Byes,
     ClubPoolPreviewDto? ClubPool,
-    IReadOnlyList<string> Issues);
+    IReadOnlyList<string> Issues,
+    Prize? Prize = null);
 
 public sealed record SeasonPreviewDto(bool CanFreeze, IReadOnlyList<DivisionPreviewDto> Divisions);

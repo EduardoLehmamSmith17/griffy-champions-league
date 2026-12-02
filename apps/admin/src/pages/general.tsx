@@ -124,11 +124,7 @@ export function SectionPage({ page }: { page: AdminPage }) {
   return (
     <>
       <PageHeader eyebrow="Administração" title={page.label} description={page.description} />
-      <EmptyState
-        icon={page.icon}
-        title={page.emptyTitle}
-        description={`Funcionalidade prevista no ${page.step} do PRD.`}
-      />
+      <EmptyState icon={page.icon} title={page.emptyTitle} description="Em breve." />
     </>
   );
 }

@@ -71,6 +71,13 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
             throw new DomainValidationException("registrations", "Há participantes arquivados na lista. Restaure-os antes de inscrever.");
         }
 
+        // The platform comes from the player's profile: only one of the platforms registered for that player is accepted.
+        var byId = participants.ToDictionary(p => p.Id);
+        if (registrations.Any(r => byId[r.ParticipantId].PlatformIds.Count > 0 && !byId[r.ParticipantId].PlatformIds.Contains(r.PlatformId)))
+        {
+            throw new DomainValidationException("registrations", "A plataforma de cada inscrito deve ser uma das plataformas do cadastro dele.");
+        }
+
         var platformIds = registrations.Select(r => r.PlatformId).Distinct().ToList();
         if (await db.Platforms.CountAsync(p => platformIds.Contains(p.Id), ct) != platformIds.Count)
         {
@@ -309,10 +316,13 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
             ClubPoolPreviewDto? clubPool = null;
             if (config.ClubAllocation == ClubAllocationMode.DrawFromStarPool && entrants.Count > 0)
             {
-                var pool = ClubPoolBuilder.Build(catalog, entrants.Count, config.MinimumStarsTenths);
+                var allowed = catalog.Where(c => config.AllowsClub(c.ClubEditionId, c.StarsTenths)).ToList();
+                var pool = ClubPoolBuilder.Build(allowed, entrants.Count, config.MinimumStarsTenths);
                 if (pool is null)
                 {
-                    issues.Add($"Catálogo insuficiente: {catalog.Count(c => c.StarsTenths >= config.MinimumStarsTenths)} clubes ativos em {version.ShortName} para {entrants.Count} inscritos.");
+                    issues.Add(config.ClubPool is null
+                        ? $"Catálogo insuficiente: {allowed.Count} clubes ativos em {version.ShortName} para {entrants.Count} inscritos."
+                        : $"Clubes escolhidos insuficientes: {allowed.Count} válidos para {entrants.Count} inscritos. Marque mais clubes.");
                 }
                 else
                 {
@@ -335,7 +345,8 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
                 knockoutMatches,
                 byes,
                 clubPool,
-                issues));
+                issues,
+                PrizeSplit.Calculate(config.EntryFeeCents, entrants.Count)));
         }
 
         return new SeasonPreviewDto(divisions.All(d => d.Issues.Count == 0), divisions);

@@ -59,8 +59,16 @@ public sealed record DivisionConfig(
     int MinimumStarsTenths,
     bool UniqueClubPerDivision,
     int? RoundDeadlineDays,
-    int? TitleWeight = null)
+    int? TitleWeight = null,
+    IReadOnlyList<Guid>? ClubPool = null,
+    int? EntryFeeCents = null)
 {
+    /// <summary>Highest accepted entry fee: R$ 10.000,00 per player.</summary>
+    public const int MaxEntryFeeCents = 1_000_000;
+
+    /// <summary>Most clubs the organizer can pick by hand for the draw.</summary>
+    public const int MaxClubPool = 500;
+
     /// <summary>First edition defaults: groups + knockout (DP-01), same platform in the first stage (D1), star-pool draw (DP-03).</summary>
     public static DivisionConfig Default { get; } = new(
         CompetitionFormat.GroupsThenKnockout,
@@ -99,7 +107,14 @@ public sealed record DivisionConfig(
         v.Require(MinimumStarsTenths is 0 || ClubEdition_IsValidStars(MinimumStarsTenths), $"{prefix}.minimumStars", "Estrelas mínimas inválidas.");
         v.Require(RoundDeadlineDays is null or >= 1 and <= 60, $"{prefix}.roundDeadlineDays", "Prazo por rodada deve ser de 1 a 60 dias.");
         v.Require(TitleWeight is null or >= 1 and <= 5, $"{prefix}.titleWeight", "Peso do título deve ser de 1 a 5 estrelas.");
+        v.Require(EntryFeeCents is null or >= 0 and <= MaxEntryFeeCents, $"{prefix}.entryFee", "Valor da inscrição deve ser de R$ 0 a R$ 10.000.");
+        v.Require(ClubPool is null || (ClubPool.Count is >= 1 and <= MaxClubPool && ClubPool.Distinct().Count() == ClubPool.Count),
+            $"{prefix}.clubPool", "Escolha pelo menos um clube (sem repetir).");
     }
+
+    /// <summary>Clubs allowed in the draw: the organizer's selection when there is one, otherwise every club with the minimum stars.</summary>
+    public bool AllowsClub(Guid clubEditionId, int starsTenths) =>
+        starsTenths >= MinimumStarsTenths && (ClubPool is null || ClubPool.Contains(clubEditionId));
 
     private static bool ClubEdition_IsValidStars(int tenths) => Catalog.ClubEdition.IsValidStars(tenths);
 }
@@ -304,12 +319,17 @@ public sealed class Season
     }
 
     /// <summary>
-    /// Leaving registration freezes the engine rules and structure (PRD §6 "Congelamento", D7).
+    /// Leaving registration freezes the engine rules and structure (PRD §6 "Congelamento", D7). A draft can be frozen
+    /// directly, without publishing open registrations first (requested on 02/12/2026: players already chosen).
     /// The caller must have checked feasibility with the engine first.
     /// </summary>
     public void CloseRegistrationAndFreeze(DateTimeOffset now)
     {
-        Require(SeasonStatus.Registration, "Só é possível congelar ao fechar as inscrições.");
+        if (Status is not (SeasonStatus.Draft or SeasonStatus.Registration))
+        {
+            throw new DomainValidationException("status", "Só é possível congelar um rascunho ou um campeonato com inscrições abertas.");
+        }
+
         if (_divisions.Any(d => d.Registrations.Count < 2))
         {
             throw new DomainValidationException("registrations", "Cada divisão precisa de pelo menos 2 inscritos.");

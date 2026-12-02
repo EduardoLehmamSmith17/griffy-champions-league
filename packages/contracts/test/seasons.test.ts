@@ -28,4 +28,19 @@ describe('public seasons contract', () => {
   it('rejects unknown fields', () => {
     expect(() => parseSeasons(withSeason({ isDemo: false }))).toThrow();
   });
+  it('accepts an optional prize and rejects negative amounts', () => {
+    const division = (fixture.seasons[0] as { divisions: Record<string, unknown>[] }).divisions[0];
+    const prize = {
+      entryFeeCents: 1000,
+      totalCents: 8000,
+      championCents: 4000,
+      runnerUpCents: 2400,
+      administrationCents: 1600,
+    };
+    const parsed = parseSeasons(withSeason({ divisions: [{ ...division, prize }] }));
+    expect(parsed.seasons[0]?.divisions[0]?.prize?.championCents).toBe(4000);
+    expect(() =>
+      parseSeasons(withSeason({ divisions: [{ ...division, prize: { ...prize, totalCents: -1 } }] })),
+    ).toThrow();
+  });
 });

@@ -48,19 +48,21 @@ export function StandingsTable({
   qualifiers?: number;
 }) {
   const shown = columns.filter(([short]) => !compact || short === 'J' || short === 'SG');
+  // Phones keep points, matches and goal difference; the other columns appear from the "sm" width up.
+  const cell = (short: string) => (short === 'J' || short === 'SG' ? '' : 'hidden sm:table-cell');
   return (
     <Card className="overflow-x-auto p-0">
       <h3 className="px-4 pt-3 font-display font-semibold">{title}</h3>
       <table className="w-full text-left text-sm">
         <thead className="text-xs uppercase tracking-wider text-charcoal-400">
           <tr>
-            <th className="w-14 px-3 py-2">#</th>
+            <th className="w-10 px-3 py-2 sm:w-14">#</th>
             <th className="px-3 py-2">Jogador</th>
             <th className="px-2 py-2 text-right">
               <Hint label="P">Pontos (já com punições descontadas)</Hint>
             </th>
             {shown.map(([short, long]) => (
-              <th key={short} className="px-2 py-2 text-right">
+              <th key={short} className={`px-2 py-2 text-right ${cell(short)}`}>
                 <Hint label={short}>{long}</Hint>
               </th>
             ))}
@@ -88,7 +90,7 @@ export function StandingsTable({
                   r.position
                 )}
               </td>
-              <td className="min-w-44 px-3 py-2">
+              <td className="max-w-0 min-w-32 px-3 py-2 sm:min-w-44">
                 <PlayerChip person={personOf(r.participantId)} size="sm" />
               </td>
               <td className="px-2 py-2 text-right font-semibold text-gold-300">
@@ -98,7 +100,7 @@ export function StandingsTable({
                 ) : null}
               </td>
               {shown.map(([short, , key]) => (
-                <td key={short} className="px-2 py-2 text-right">
+                <td key={short} className={`px-2 py-2 text-right ${cell(short)}`}>
                   {r[key]}
                 </td>
               ))}
