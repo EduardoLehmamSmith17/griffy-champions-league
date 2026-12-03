@@ -375,7 +375,9 @@ espera a sua confirmação explícita.
 ### 13.2 Release (só depois do ensaio ok e da sua confirmação, nesta ordem)
 
 1. Backup manual do Neon (workflow *Backup database* → *Run workflow*) e anote o deploy atual do Pages.
-2. Marque o PR `mvp2 → main` como pronto, espere o CI verde e faça o merge.
+2. Na `mvp2`, volte `Release:Channel` para `stable` (e ajuste o teste
+   `Repository_defaults_to_the_preview_channel_on_the_mvp2_branch`). Marque o PR `mvp2 → main` como pronto, espere o
+   CI verde e faça o merge.
 3. Migrations em produção: `.	ools\migrate-production.ps1` (perfil Production, na `main`).
 4. Worker e Turnstile: seção 12 (passos 1 a 10).
 5. Publique pelo admin (perfil Production) e confira o site: início, campeonato, Hall da Fama, um perfil e `/convite`
