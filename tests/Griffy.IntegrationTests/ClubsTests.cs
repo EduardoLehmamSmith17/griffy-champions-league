@@ -98,6 +98,8 @@ public sealed class ClubsTests(ApiWithDatabase api) : IClassFixture<ApiWithDatab
         await api.ReadAsync<SeasonDto>(await client.PostAsync($"/api/seasons/{season.Id}/freeze", null, Ct));
 
         var draw = await api.ReadAsync<DrawSummaryDto>(await client.PostAsJsonAsync($"/api/seasons/{season.Id}/draws", new PrepareDrawInput(division.Id, false), ApiWithDatabase.Json, Ct));
+        var presentation = await api.ReadAsync<DrawPresentationDto>(await client.GetAsync($"/api/draws/{draw.Id}/presentation", Ct));
+        presentation.Entrants.Single(e => e.Id == teams[0].Id).Team.ShouldBe("Clubs Jogador 1"); // the captain is shown with the team
         await api.ReadAsync<DrawSummaryDto>(await client.PostAsync($"/api/draws/{draw.Id}/confirm", null, Ct));
         var matches = await api.ReadAsync<List<MatchDto>>(await client.PostAsync($"/api/seasons/{season.Id}/divisions/{division.Id}/fixtures", null, Ct));
         matches.Count.ShouldBe(6);
@@ -182,5 +184,54 @@ public sealed class ClubsTests(ApiWithDatabase api) : IClassFixture<ApiWithDatab
         var regulation = await client.GetStringAsync($"/api/seasons/{season.Id}/regulation", Ct);
         regulation.ShouldContain("Tiro curto");
         regulation.ShouldContain("goleiro");
+    }
+
+    [Fact]
+    public async Task Registering_a_team_copies_its_permanent_squad()
+    {
+        var client = api.Client();
+        var platforms = await api.ReadAsync<List<PlatformDto>>(await client.GetAsync("/api/platforms", Ct));
+        var ps5 = platforms.Single(p => p.Code == "PS5").Id;
+        var versions = await api.ReadAsync<List<GameVersionDto>>(await client.GetAsync("/api/game-versions", Ct));
+        var fc27 = versions.Single(v => v.ShortName == "FC 27").Id;
+        var suffix = Guid.NewGuid().ToString("N")[..6];
+
+        var teams = new List<TeamDto>();
+        for (var i = 1; i <= 2; i++)
+        {
+            teams.Add(await api.ReadAsync<TeamDto>(await client.PostAsJsonAsync("/api/teams",
+                new TeamInput($"Fixo {suffix} {i}", $"F{i}{suffix[..2]}".ToUpperInvariant(), null, null, ps5, false), ApiWithDatabase.Json, Ct)));
+        }
+
+        var players = new List<ParticipantDto>();
+        for (var i = 1; i <= 3; i++)
+        {
+            players.Add(await api.ReadAsync<ParticipantDto>(await client.PostAsJsonAsync("/api/participants",
+                new ParticipantInput($"Fixo {suffix} Jogador {i}", null, ParticipantStatus.Active, null, false, [ps5], []), ApiWithDatabase.Json, Ct)));
+        }
+
+        await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[0].Id}/pro-clubs", new ProClubsInput(teams[0].Id, PlayerPosition.Goalkeeper), ApiWithDatabase.Json, Ct));
+        await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[1].Id}/pro-clubs", new ProClubsInput(teams[0].Id, PlayerPosition.Forward), ApiWithDatabase.Json, Ct));
+        await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[2].Id}/pro-clubs", new ProClubsInput(teams[1].Id, PlayerPosition.Forward), ApiWithDatabase.Json, Ct));
+
+        // Moving a player leaves the old team.
+        var members = await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[2].Id}/pro-clubs", new ProClubsInput(teams[0].Id, PlayerPosition.Defender), ApiWithDatabase.Json, Ct));
+        members.Where(m => m.ParticipantId == players[2].Id).Select(m => m.TeamId).ShouldBe([teams[0].Id]);
+        members = await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[2].Id}/pro-clubs", new ProClubsInput(teams[1].Id, PlayerPosition.Forward), ApiWithDatabase.Json, Ct));
+
+        var keeper = members.Single(m => m.ParticipantId == players[0].Id);
+        await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/teams/{teams[0].Id}/members/{keeper.Id}", new RosterUpdateInput(PlayerPosition.Goalkeeper, RosterRole.Captain), ApiWithDatabase.Json, Ct));
+
+        var season = await api.ReadAsync<SeasonDto>(await client.PostAsJsonAsync("/api/seasons",
+            new SeasonInput($"Copa Fixo {suffix}", "1", fc27, null, null, null, false, null, null, Modality: Modality.Clubs, ClubsRules: Rules),
+            ApiWithDatabase.Json, Ct));
+        var division = season.Divisions.Single();
+        (await client.PutAsJsonAsync($"/api/seasons/{season.Id}/divisions/{division.Id}/registrations",
+            teams.Select(t => new RegistrationDto(t.Id, ps5, null)).ToList(), ApiWithDatabase.Json, Ct)).EnsureSuccessStatusCode();
+
+        var roster = await api.ReadAsync<List<RosterEntryDto>>(await client.GetAsync($"/api/seasons/{season.Id}/roster", Ct));
+        roster.Count(e => e.TeamId == teams[0].Id).ShouldBe(2);
+        roster.Single(e => e.ParticipantId == players[0].Id).Role.ShouldBe(RosterRole.Captain);
+        roster.Single(e => e.ParticipantId == players[2].Id).TeamId.ShouldBe(teams[1].Id);
     }
 }

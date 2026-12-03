@@ -133,10 +133,20 @@ participante).
 | Id | Guid | |
 | Name | string (2–40) | Único |
 | ShortName | string | 2 a 5 letras ou números, maiúsculas |
-| PrimaryColor, SecondaryColor | `#RRGGBB` | Secundária opcional |
+| PrimaryColor, SecondaryColor | `#RRGGBB` | Sem campo na tela desde 03/12/2026: novos times recebem a cor padrão |
 | PlatformId | Guid | Plataforma do time; travada com o time num campeonato congelado em andamento |
 | CrestAssetId | Guid? | Upload seguro (PNG/JPEG/WebP regravado) |
 | IsDemo, ArchivedAt | | Arquivar em vez de excluir |
+
+### TeamMember (MVP 2, DP-34)
+Elenco permanente de um time de Pro Clubs, no cadastro. Inscrever o time num campeonato copia os membros ativos
+(com capitão e vice) para o `RosterEntry` daquele campeonato.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id, TeamId, ParticipantId | | Único ativo por jogador: um time por vez |
+| Position, Role | como no `RosterEntry` | Novo capitão (ou vice) substitui o anterior |
+| JoinedAt, LeftAt | DateTimeOffset | Trocar de time encerra o vínculo anterior; nada é apagado |
 
 ### RosterEntry (MVP 2, D14)
 Jogador no elenco de um time num campeonato.

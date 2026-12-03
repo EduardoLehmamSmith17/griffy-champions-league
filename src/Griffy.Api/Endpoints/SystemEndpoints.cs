@@ -1,4 +1,5 @@
 using Griffy.Application.Publishing;
+using Griffy.Infrastructure.Storage;
 
 namespace Griffy.Api.Endpoints;
 
@@ -8,8 +9,14 @@ public static class SystemEndpoints
     {
         var api = app.MapGroup("/api");
 
-        // The environment name lets the admin flag the MVP 2 staging profile (never a secret).
-        api.MapGet("/health", (IHostEnvironment environment) => Results.Ok(new { status = "ok", environment = environment.EnvironmentName }));
+        // The environment name lets the admin flag the MVP 2 staging profile; "publishing" tells it where uploaded images
+        // are (Local folder served at /data, or R2), so a development API never shows production images (never a secret).
+        api.MapGet("/health", (IHostEnvironment environment, IConfiguration configuration) => Results.Ok(new
+        {
+            status = "ok",
+            environment = environment.EnvironmentName,
+            publishing = string.Equals(configuration[$"{PublishingOptions.SectionName}:Provider"], "R2", StringComparison.OrdinalIgnoreCase) ? "R2" : "Local",
+        }));
 
         api.MapPost("/publication/manifest", async (ManifestPublisher publisher, CancellationToken cancellationToken) =>
         {

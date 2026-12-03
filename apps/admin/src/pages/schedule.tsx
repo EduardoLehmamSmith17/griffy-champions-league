@@ -150,7 +150,6 @@ export function MatchSchedule({
 export function ShortTournamentGrid({ season }: { season: Season }) {
   const queryClient = useQueryClient();
   const [start, setStart] = useState('');
-  const [interval, setInterval] = useState(String(season.schedule.maxIntervalMinutes));
   const [simultaneous, setSimultaneous] = useState('2');
   const [periodEnd, setPeriodEnd] = useState('');
   const run = useMutation({
@@ -160,7 +159,8 @@ export function ShortTournamentGrid({ season }: { season: Season }) {
         method: 'POST',
         json: {
           start: start ? `${start}:00` : null,
-          intervalMinutes: Number(interval) || 0,
+          // The championship's interval already runs from one kick-off to the next.
+          intervalMinutes: 0,
           simultaneous: Number(simultaneous) || 1,
           periodEnd: periodEnd ? `${periodEnd}:00` : null,
           apply,
@@ -177,11 +177,11 @@ export function ShortTournamentGrid({ season }: { season: Season }) {
       <h3 className="flex items-center gap-2 font-display font-semibold">
         <LayoutGrid aria-hidden="true" className="size-4" />
         <Hint label="Grade do tiro curto">
-          {`Monta os horários de todas as partidas sem resultado: ninguém joga duas ao mesmo tempo e a ordem das rodadas é mantida. Cada partida dura ${String(season.schedule.matchMinutes)} min (com a entrada na sala).`}
+          {`Monta os horários de todas as partidas sem resultado: ninguém joga duas ao mesmo tempo e a ordem das rodadas é mantida. Uma leva começa a cada ${String(season.schedule.matchMinutes)} min (intervalo do campeonato).`}
         </Hint>
       </h3>
       <form
-        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid gap-3 sm:grid-cols-3"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -194,22 +194,6 @@ export function ShortTournamentGrid({ season }: { season: Season }) {
             type="datetime-local"
             value={start}
             onChange={(e) => setStart(e.target.value)}
-          />
-        </Field>
-        <Field
-          label={
-            <Hint label="Intervalo (min)">
-              {`Pausa entre uma leva de partidas e a próxima. Máximo: ${String(season.schedule.maxIntervalMinutes)} min.`}
-            </Hint>
-          }
-          htmlFor="grid-interval"
-          error={fieldError(run.error, 'intervalMinutes')}
-        >
-          <TextInput
-            id="grid-interval"
-            inputMode="numeric"
-            value={interval}
-            onChange={(e) => setInterval(e.target.value)}
           />
         </Field>
         <Field
@@ -236,7 +220,7 @@ export function ShortTournamentGrid({ season }: { season: Season }) {
             onChange={(e) => setPeriodEnd(e.target.value)}
           />
         </Field>
-        <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
+        <div className="flex flex-wrap gap-2 sm:col-span-3">
           <Button type="submit" variant="outline" disabled={!start || run.isPending}>
             Ver grade
           </Button>

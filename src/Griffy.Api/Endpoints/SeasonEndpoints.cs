@@ -1,4 +1,5 @@
 using Griffy.Application.Competitions;
+using Griffy.Application.Teams;
 
 namespace Griffy.Api.Endpoints;
 
@@ -18,8 +19,12 @@ public static class SeasonEndpoints
         seasons.MapPut("/{id:guid}", async (Guid id, SeasonInput input, SeasonService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.UpdateAsync(id, input, ct)));
         seasons.MapPut("/{id:guid}/divisions/{divisionId:guid}/registrations",
-            async (Guid id, Guid divisionId, List<RegistrationDto> registrations, SeasonService s, HttpContext http, CancellationToken ct) =>
-                await Publication.AfterChangeAsync(http, await s.SetRegistrationsAsync(id, divisionId, registrations, ct)));
+            async (Guid id, Guid divisionId, List<RegistrationDto> registrations, SeasonService s, TeamService teams, HttpContext http, CancellationToken ct) =>
+            {
+                var saved = await s.SetRegistrationsAsync(id, divisionId, registrations, ct);
+                await teams.SeedRostersAsync(id, ct); // Clubs: registered teams bring their permanent squads
+                return await Publication.AfterChangeAsync(http, saved);
+            });
         seasons.MapPut("/{id:guid}/divisions/{divisionId:guid}/platform-merges",
             async (Guid id, Guid divisionId, List<PlatformMergeDto> merges, SeasonService s, HttpContext http, CancellationToken ct) =>
                 await Publication.AfterChangeAsync(http, await s.SetPlatformMergesAsync(id, divisionId, merges, ct)));

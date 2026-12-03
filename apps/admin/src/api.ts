@@ -9,7 +9,9 @@ import { errorMessages, isErrorCode, supportHint, type ErrorCode } from '@griffy
  * (details stay in the API log under the same reference).
  */
 const apiUrl = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:5080';
-const dataUrl = (import.meta.env.VITE_PUBLIC_DATA_URL as string | undefined) ?? '/data';
+const configuredDataUrl = (import.meta.env.VITE_PUBLIC_DATA_URL as string | undefined) ?? '/data';
+/** Where uploaded images are: decided by the API at startup (a development API writes to the local folder). */
+let dataUrl = configuredDataUrl;
 const tokenKey = 'griffy.localToken';
 
 export const TOKEN_HEADER = 'X-Griffy-Token';
@@ -38,6 +40,25 @@ function watchPublication(): void {
         })
         .catch(() => undefined);
     }, delay);
+  }
+}
+
+/**
+ * Asks the API where it publishes (Local folder or R2) before the first render. A development API with an
+ * .env.local pointing at the production bucket would otherwise show broken photos and crests.
+ */
+export async function detectDataUrl(): Promise<void> {
+  try {
+    const response = await fetch(`${apiUrl}/api/health`, {
+      headers: { [TOKEN_HEADER]: getLocalToken() ?? '' },
+      credentials: 'omit',
+      signal: AbortSignal.timeout(2_000),
+    });
+    if (!response.ok) return;
+    const health = (await response.json()) as { publishing?: string };
+    dataUrl = health.publishing === 'Local' ? '/data' : configuredDataUrl;
+  } catch {
+    // API off: keep the configured address; the screens already explain the API is unreachable.
   }
 }
 

@@ -27,6 +27,22 @@ Mudanças relevantes para o organizador e para quem joga. Formato inspirado em
   os números do time; o perfil mostra 1x1, Clubs e o total.
 - Regulamento por modalidade e tipo de evento; artes de UT e Clubs (artilharia pela súmula, com escudo do time).
 
+### Ajustes do teste do organizador (03/12/2026)
+
+- Menus **Clubes e times** (abas Clubes reais, Ultimate Team e Pro Clubs) e **Versões** no lugar de "Versões & Clubes"
+  e "Times".
+- Cadastro do participante com o time UT já na criação e o time de Pro Clubs (um por vez, com posição). Inscrever o
+  time num campeonato copia o elenco permanente (DP-34).
+- Time sem campos de cor; o escudo aparece logo depois de salvar.
+- Horários só com tolerância e intervalo entre partidas; check-in vira uma opção (DP-33). Restrições de elenco do UT
+  só com overall e raridade (DP-36).
+- Inscrições filtradas por modalidade: no UT só quem tem time UT na versão.
+- Arquivar qualquer campeonato tira os números dele de estatísticas, rivalidades, Hall da Fama e perfis; restaurar
+  traz de volta (DP-35).
+- Sorteio em tela cheia com letras grandes; UT mostra o time UT e a plataforma, Pro Clubs mostra o capitão.
+- "Buscar envios" com o Worker desligado mostra um aviso em vez de quebrar; o admin local lê fotos e escudos da
+  publicação local.
+
 ### Segurança
 
 - Uma única porta de entrada pública (Worker `griffy-inbox`), sem acesso ao banco oficial. Testes de convite

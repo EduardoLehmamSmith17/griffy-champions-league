@@ -76,6 +76,17 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
             throw new DomainValidationException("registrations", "Há participantes arquivados na lista. Restaure-os antes de inscrever.");
         }
 
+        // Ultimate Team: only players with a UT team for this game version (decided on 03/12/2026).
+        if (season.Modality == Modality.UltimateTeam)
+        {
+            var newIds = participantIds.Where(p => !alreadyRegistered.Contains(p)).ToList();
+            var withTeam = await db.UltimateTeams.AsNoTracking().Where(t => t.GameVersionId == season.GameVersionId && newIds.Contains(t.ParticipantId)).Select(t => t.ParticipantId).Distinct().CountAsync(ct);
+            if (withTeam != newIds.Count)
+            {
+                throw new DomainValidationException("registrations", "No Ultimate Team só entra quem tem time UT na versão do campeonato. Cadastre o time no participante.");
+            }
+        }
+
         // The platform comes from the player's profile: only one of the platforms registered for that player is accepted.
         var byId = participants.ToDictionary(p => p.Id);
         if (registrations.Any(r => byId[r.ParticipantId].PlatformIds.Count > 0 && !byId[r.ParticipantId].PlatformIds.Contains(r.PlatformId)))

@@ -82,12 +82,18 @@ O MVP 2 não pode mudar nada do que já existe.
 
 ## 5. Ultimate Team (M2) (cerca de 15 minutos)
 
-1. **Participantes → editar → Times Ultimate Team**: crie um time UT para 4 jogadores (2 com escudo, 2 sem).
-2. **Campeonatos → novo**, modalidade **Ultimate Team**. Preencha restrições de elenco (ex.: overall máximo 85).
-3. Inscreva os 4, congele e faça o sorteio.
+1. **Participantes → Novo participante**: crie 1 jogador já com foto e time UT (versão, nome e escudo) no mesmo
+   formulário. Nos outros, use **Editar → Times Ultimate Team** até ter 4 com time UT (2 com escudo, 2 sem) e 1 sem
+   time UT.
+2. **Campeonatos → novo**, modalidade **Ultimate Team**. Restrições de elenco: só overall máximo (ex.: 85) e raridade.
+3. Inscreva os 4, congele e faça o sorteio em **tela cheia**.
 4. **Calendário**: lance 2 resultados, anexe o print do elenco de um jogador.
 
+- [ ] Foto e escudo aparecem logo depois de salvar (admin e lista de participantes).
+- [ ] A lista de inscrição do UT mostra só quem tem time UT na versão; o jogador sem time UT não aparece.
+- [ ] **Clubes e times → Ultimate Team** lista os times da versão com escudo e dono.
 - [ ] Inscrição não pede clube; o sorteio sorteia só grupos ou confrontos.
+- [ ] Sorteio ocupa a tela toda, letras legíveis de longe; cada revelação mostra jogador, time UT e plataforma.
 - [ ] Sem escudo, o site mostra as iniciais do time.
 - [ ] Restrições aparecem no regulamento e no quadro "Elenco (Ultimate Team)" do site.
 - [ ] Print do elenco não aparece no site (privado).
@@ -96,26 +102,36 @@ O MVP 2 não pode mudar nada do que já existe.
 
 ## 6. Agenda, WO e tiro curto (M3) (cerca de 15 minutos)
 
-1. Num campeonato **Evento longo**, **Calendário → Marcar horário** em uma partida para daqui a 2 minutos, tolerância 1 min.
-2. Espere passar o horário + tolerância.
-3. Num campeonato **Tiro curto**, abra a grade: início, intervalo, jogos simultâneos e um fim que **não** cabe; depois um que cabe.
+1. **Horários e WO** do campeonato: só **Tolerância** (minutos depois do horário) e **Intervalo entre partidas** (do
+   início de uma ao início da próxima), mais a opção **Check-in pelo link**.
+2. Num campeonato **Evento longo**, **Calendário → Marcar horário** em uma partida para daqui a 2 minutos, tolerância 1 min.
+3. Espere passar o horário + tolerância.
+4. Num campeonato **Tiro curto** com intervalo de 20 min, abra a grade: início, jogos simultâneos e um fim que **não**
+   cabe; depois um que cabe.
 
 - [ ] No limite exato da tolerância a partida ainda **não** é WO pendente; um minuto depois é.
 - [ ] Confirmar o WO é um clique; o motivo público aparece na transparência e o WO conta na tabela.
 - [ ] Grade que não cabe avisa e não deixa aplicar; a que cabe mostra o fim previsto e aplica.
-- [ ] Ninguém joga duas partidas no mesmo horário.
+- [ ] Ninguém joga duas partidas no mesmo horário; cada leva começa 20 min depois da anterior.
 - [ ] Site: "Adicionar ao calendário" baixa o `.ics`; ele abre no Google Agenda ou Outlook com o horário de Brasília certo.
 - [ ] Botão de WhatsApp abre o `wa.me` com a mensagem pronta.
 
 ## 7. Clubs: times, elencos e súmula (M4 e M5) (cerca de 25 minutos)
 
-1. **Times**: crie 4 times (nome, sigla, escudo, cores, plataforma).
-2. **Campeonatos → novo**, modalidade **Clubs**, com mínimo/máximo de elenco, goleiro obrigatório e janela de transferências.
-3. Aba **Elencos**: monte os elencos com capitão e vice. Tente colocar o mesmo jogador em dois times.
-4. Ligue **Estatísticas individuais**, congele e sorteie.
-5. **Calendário**: lance o placar de uma partida e depois a **Súmula** (escalação, gols, assistências, goleiro, craque).
-6. Corrija o placar dessa partida para outro valor.
+1. **Clubes e times → Pro Clubs**: crie 4 times (nome, sigla, escudo, plataforma; sem cores).
+2. **Participantes → Editar → Pro Clubs**: ligue 2 jogadores a cada time, com posição. Troque um jogador de time.
+3. **Clubes e times → Pro Clubs → time**: escolha capitão e vice no elenco.
+4. **Campeonatos → novo**, modalidade **Clubs**, com mínimo/máximo de elenco, goleiro obrigatório e janela de transferências.
+   Inscreva os 4 times e salve.
+5. Aba **Elencos**: confira o elenco copiado. Tente colocar o mesmo jogador em dois times.
+6. Ligue **Estatísticas individuais**, congele e sorteie.
+7. **Calendário**: lance o placar de uma partida e depois a **Súmula** (escalação, gols, assistências, goleiro, craque).
+8. Corrija o placar dessa partida para outro valor.
 
+- [ ] O escudo do time aparece logo depois de salvar (sem as iniciais).
+- [ ] Participantes mostra o time de Pro Clubs com o escudo; trocar de time tira o jogador do time anterior.
+- [ ] Ao inscrever os times, o elenco de cada um vem copiado com capitão e vice.
+- [ ] Sorteio mostra cada time com o capitão.
 - [ ] Jogador em dois times é recusado.
 - [ ] Congelar sem capitão ou sem goleiro (quando exigido) é recusado com a pendência explicada.
 - [ ] Súmula com gols que não batem com o placar é recusada.
@@ -139,6 +155,8 @@ O MVP 2 não pode mudar nada do que já existe.
       tolerância, check-in e resultado pelo link quando ligados).
 - [ ] **Artes**: pré-jogo, resultado, tabela e campeão do Clubs com o escudo do time; artilharia do Clubs com os
       jogadores da súmula e o escudo do time; artes UT com o escudo do time UT.
+- [ ] Arquivar um campeonato com jogos pede confirmação e tira os números dele das estatísticas, rivalidades, Hall da
+  Fama e perfis; restaurar traz tudo de volta.
 
 ## 9. Links, fila, check-in e resultado (M6 a M8)
 
@@ -146,6 +164,9 @@ O MVP 2 não pode mudar nada do que já existe.
 
 - [ ] **Inscrições → Links** sem os user-secrets `Invites:*` e `Inbox:*`: aviso claro de canal não configurado, sem erro técnico.
 - [ ] Site local `/convite`: "Envios pelo site desativados".
+- [ ] Com o modo local configurado mas o Worker **desligado**, **Buscar envios** mostra o aviso "O Worker da fila
+      não respondeu…" (rode `pnpm inbox:local`) e o admin continua funcionando.
+- [ ] Jogador aprovado pelo link do Pro Clubs aparece em Participantes ligado ao time (com escudo) e no elenco do time.
 - [ ] Testes automáticos dedicados verdes:
 
 ```powershell

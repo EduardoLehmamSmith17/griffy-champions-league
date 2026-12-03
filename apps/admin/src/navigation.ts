@@ -39,17 +39,17 @@ export const adminPages = [
     emptyTitle: 'Nenhum participante cadastrado',
   },
   {
-    to: '/times',
-    label: 'Times',
+    to: '/clubes-e-times',
+    label: 'Clubes e times',
     icon: Shield,
-    description: 'Times de Clubs: nome, sigla, escudo, cores e plataforma. Elencos ficam em cada campeonato.',
+    description: 'Clubes reais com estrelas, times de Ultimate Team e times de Pro Clubs com o elenco.',
     emptyTitle: 'Nenhum time cadastrado',
   },
   {
-    to: '/versoes-clubes',
-    label: 'Versões & Clubes',
+    to: '/versoes',
+    label: 'Versões',
     icon: Shirt,
-    description: 'Versões do EA SPORTS FC, compatibilidade de plataformas e catálogo de clubes com estrelas.',
+    description: 'Versões do EA SPORTS FC e compatibilidade de plataformas (crossplay).',
     emptyTitle: 'Nenhuma versão do jogo cadastrada',
   },
   {

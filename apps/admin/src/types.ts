@@ -200,6 +200,18 @@ export interface Team {
 export type PlayerPosition = 'Goalkeeper' | 'Defender' | 'Midfielder' | 'Forward';
 export type RosterRole = 'Player' | 'Captain' | 'ViceCaptain';
 
+/** Permanent Pro Clubs squad: the player is linked to one team at a time in the register. */
+export interface TeamMember {
+  id: string;
+  teamId: string;
+  participantId: string;
+  name: string;
+  photoPath: string | null;
+  position: PlayerPosition;
+  role: RosterRole;
+  joinedAt: string;
+}
+
 export interface RosterEntry {
   id: string;
   teamId: string;
@@ -481,7 +493,15 @@ export interface DrawPresentation {
   season: string;
   edition: string;
   gameVersion: string;
-  entrants: { id: string; name: string; platform: string; photoPath: string | null }[];
+  /** UT: team = the player's UT team and its crest. Clubs: team = the captain's name and photo. */
+  entrants: {
+    id: string;
+    name: string;
+    platform: string;
+    photoPath: string | null;
+    team?: string | null;
+    teamImagePath?: string | null;
+  }[];
   clubs: {
     id: string;
     name: string;
@@ -500,6 +520,7 @@ export interface DrawPresentation {
     clubId: string | null;
   }[];
   seed: string | null;
+  modality?: Modality;
 }
 
 export const drawStatusAdminLabels: Record<DrawStatus, string> = {

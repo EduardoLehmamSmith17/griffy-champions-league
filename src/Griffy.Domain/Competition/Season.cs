@@ -323,16 +323,11 @@ public sealed class Season
         Division(divisionId).SetPlatformMerges(merges);
     }
 
-    /// <summary>Only championships that have not started (draft or open registration) can be archived.</summary>
-    public void Archive(DateTimeOffset now)
-    {
-        if (Status is not (SeasonStatus.Draft or SeasonStatus.Registration))
-        {
-            throw new DomainValidationException("status", "Só campeonatos que ainda não começaram (rascunho ou inscrições) podem ser arquivados.");
-        }
-
-        ArchivedAt ??= now;
-    }
+    /// <summary>
+    /// Any championship can be archived (decided on 03/12/2026): it leaves lists, the public site, statistics,
+    /// rivalries, the Hall of Fame and profiles. Nothing is erased; <see cref="Restore"/> brings everything back.
+    /// </summary>
+    public void Archive(DateTimeOffset now) => ArchivedAt ??= now;
 
     public void Restore() => ArchivedAt = null;
 

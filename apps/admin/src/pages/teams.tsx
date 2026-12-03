@@ -13,13 +13,23 @@ import {
   Hint,
   PageHeader,
   Select,
+  Tabs,
   TextInput,
 } from '@griffy/ui';
 import { apiFetch, fieldError, publicDataUrl, uploadFile } from '../api';
 import { ErrorMessage, Loading, Panel } from '../components';
 import type { AdminPage } from '../navigation';
 import { formatDateTime } from '../time';
-import { keys, useParticipants, usePlatforms, useTeams } from '../queries';
+import {
+  keys,
+  useGameVersions,
+  useParticipants,
+  usePlatforms,
+  useTeamMembers,
+  useTeams,
+  useUltimateTeams,
+} from '../queries';
+import { ClubsTab, ImportTab } from './catalog';
 import type {
   MatchEligibility,
   PlayerPosition,
@@ -28,31 +38,133 @@ import type {
   Season,
   Team,
   TeamHistory,
+  TeamMember,
 } from '../types';
 
 const positions: PlayerPosition[] = ['Goalkeeper', 'Defender', 'Midfielder', 'Forward'];
 const roles: RosterRole[] = ['Player', 'Captain', 'ViceCaptain'];
 
-/** D14: Clubs teams registered by the organizer (name, short name, crest, colors, platform). */
-export function TeamsPage({ page }: { page: AdminPage }) {
+type Section = 'real' | 'ut' | 'pro';
+
+const sections = [
+  { id: 'real', label: 'Clubes reais' },
+  { id: 'ut', label: 'Ultimate Team' },
+  { id: 'pro', label: 'Pro Clubs' },
+] as const;
+
+/** Clubs and teams of the three modalities: catalog clubs, Ultimate Team teams and Pro Clubs teams. */
+export function ClubsAndTeamsPage({ page }: { page: AdminPage }) {
+  const [tab, setTab] = useState<Section>('real');
+  return (
+    <>
+      <PageHeader eyebrow="Administração" title={page.label} description={page.description} />
+      <Tabs label="Modalidades" tabs={sections} active={tab} onChange={setTab} />
+      {tab === 'real' ? <RealClubs /> : null}
+      {tab === 'ut' ? <UltimateTeamsList /> : null}
+      {tab === 'pro' ? <ProClubsTeams emptyTitle={page.emptyTitle} icon={page.icon} /> : null}
+    </>
+  );
+}
+
+/** Catalog clubs with stars per game version, plus the CSV import. */
+function RealClubs() {
+  const [importing, setImporting] = useState(false);
+  return (
+    <div className="flex flex-col gap-6">
+      <ClubsTab />
+      <div>
+        <Button variant="outline" onClick={() => setImporting((v) => !v)} aria-expanded={importing}>
+          {importing ? 'Fechar importação' : 'Importar clubes (CSV)'}
+        </Button>
+      </div>
+      {importing ? <ImportTab /> : null}
+    </div>
+  );
+}
+
+/** D13: every Ultimate Team by game version. Teams are created and edited in the player's register. */
+function UltimateTeamsList() {
+  const teams = useUltimateTeams();
+  const versions = useGameVersions();
+  const participants = useParticipants();
+  const [versionId, setVersionId] = useState('');
+  if (teams.isPending || versions.isPending || participants.isPending) return <Loading what="times" />;
+  if (teams.isError) return <ErrorMessage error={teams.error} />;
+  if (versions.isError) return <ErrorMessage error={versions.error} />;
+  const selected = versionId || versions.data[0]?.id || '';
+  const names = new Map((participants.data ?? []).map((p) => [p.id, p.displayName]));
+  const list = teams.data
+    .filter((t) => t.gameVersionId === selected)
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="Versão" htmlFor="ut-list-version" className="min-w-48">
+          <Select id="ut-list-version" value={selected} onChange={(e) => setVersionId(e.target.value)}>
+            {versions.data.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <p className="pb-2 text-sm text-charcoal-300">
+          <Hint label={`${String(list.length)} times`}>
+            Crie ou edite o time UT no cadastro do participante (Participantes › Editar). Só quem tem time na
+            versão entra em campeonatos Ultimate Team.
+          </Hint>
+        </p>
+      </div>
+      {list.length === 0 ? (
+        <EmptyState
+          title="Nenhum time UT nesta versão"
+          description="Cadastre o time no participante: versão, nome e escudo."
+        />
+      ) : (
+        <div
+          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+          role="list"
+          aria-label="Times Ultimate Team"
+        >
+          {list.map((team) => (
+            <div
+              key={team.id}
+              role="listitem"
+              className="flex items-center gap-3 rounded-lg border border-charcoal-700 bg-charcoal-850 p-3"
+            >
+              <Avatar name={team.name} src={publicDataUrl(team.crestPath)} className="size-12" />
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{team.name}</span>
+                <span className="block truncate text-xs text-charcoal-400">
+                  {names.get(team.participantId) ?? '?'}
+                </span>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** D14: Pro Clubs teams (name, short name, crest, platform) and their permanent squads. */
+function ProClubsTeams({ emptyTitle, icon }: { emptyTitle: string; icon: AdminPage['icon'] }) {
   const teams = useTeams();
+  const members = useTeamMembers();
   const [editing, setEditing] = useState<Team | 'new' | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const visible = (teams.data ?? []).filter((t) => showArchived || !t.isArchived);
   const archivedCount = (teams.data ?? []).filter((t) => t.isArchived).length;
+  const squad = (teamId: string) => (members.data ?? []).filter((m) => m.teamId === teamId);
+  const captain = (teamId: string) => squad(teamId).find((m) => m.role === 'Captain')?.name;
 
   return (
     <>
-      <PageHeader
-        eyebrow="Administração"
-        title={page.label}
-        description={page.description}
-        actions={
-          <Button onClick={() => setEditing('new')}>
-            <Plus aria-hidden="true" className="size-4" /> Novo time
-          </Button>
-        }
-      />
+      <div className="mb-4">
+        <Button onClick={() => setEditing('new')}>
+          <Plus aria-hidden="true" className="size-4" /> Novo time
+        </Button>
+      </div>
       {editing ? (
         <div className="mb-6">
           <TeamForm
@@ -66,9 +178,9 @@ export function TeamsPage({ page }: { page: AdminPage }) {
       {teams.isError ? <ErrorMessage error={teams.error} /> : null}
       {teams.data && teams.data.length === 0 && !editing ? (
         <EmptyState
-          icon={page.icon}
-          title={page.emptyTitle}
-          description="Cadastre os times de Clubs; os elencos são montados em cada campeonato."
+          icon={icon}
+          title={emptyTitle}
+          description="Cadastre os times de Pro Clubs e ligue os jogadores no cadastro de cada participante."
         />
       ) : null}
       {archivedCount > 0 ? (
@@ -80,7 +192,7 @@ export function TeamsPage({ page }: { page: AdminPage }) {
           onChange={(e) => setShowArchived(e.target.checked)}
         />
       ) : null}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" role="list" aria-label="Times">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" role="list" aria-label="Times de Pro Clubs">
         {visible.map((team) => (
           <button
             key={team.id}
@@ -92,17 +204,13 @@ export function TeamsPage({ page }: { page: AdminPage }) {
             <Avatar name={team.name} src={publicDataUrl(team.crestPath)} className="size-12" />
             <span className="min-w-0">
               <span className="block truncate font-semibold">{team.name}</span>
-              <span className="block text-xs text-charcoal-400">
-                {team.shortName}
+              <span className="block truncate text-xs text-charcoal-400">
+                {team.shortName} · {squad(team.id).length} no elenco
+                {captain(team.id) ? ` · capitão ${captain(team.id) ?? ''}` : ''}
                 {team.isDemo ? ' · demonstração' : ''}
                 {team.isArchived ? ' · arquivado' : ''}
               </span>
             </span>
-            <span
-              aria-hidden="true"
-              className="ml-auto size-4 shrink-0 rounded-full border border-charcoal-600"
-              style={{ backgroundColor: team.primaryColor }}
-            />
           </button>
         ))}
       </div>
@@ -116,8 +224,6 @@ function TeamForm({ team, onClose }: { team: Team | null; onClose: () => void })
   const active = (platforms.data ?? []).filter((p) => p.isActive);
   const [name, setName] = useState(team?.name ?? '');
   const [shortName, setShortName] = useState(team?.shortName ?? '');
-  const [primaryColor, setPrimaryColor] = useState(team?.primaryColor ?? '#C9A45C');
-  const [secondaryColor, setSecondaryColor] = useState(team?.secondaryColor ?? '');
   const [platformId, setPlatformId] = useState(team?.platformId ?? '');
   const [isDemo, setIsDemo] = useState(team?.isDemo ?? false);
   const [crest, setCrest] = useState<File | null>(null);
@@ -130,8 +236,9 @@ function TeamForm({ team, onClose }: { team: Team | null; onClose: () => void })
       const json = {
         name,
         shortName,
-        primaryColor,
-        secondaryColor: secondaryColor || null,
+        // No color fields on screen: existing colors are kept, new teams get the default.
+        primaryColor: team?.primaryColor ?? null,
+        secondaryColor: team?.secondaryColor ?? null,
         platformId: selectedPlatform,
         isDemo,
       };
@@ -205,28 +312,6 @@ function TeamForm({ team, onClose }: { team: Team | null; onClose: () => void })
             ))}
           </Select>
         </Field>
-        <Field label="Cor principal" htmlFor="team-color" error={fieldError(save.error, 'primaryColor')}>
-          <TextInput
-            id="team-color"
-            type="color"
-            value={primaryColor}
-            onChange={(e) => setPrimaryColor(e.target.value.toUpperCase())}
-          />
-        </Field>
-        <Field
-          label="Cor secundária"
-          htmlFor="team-color2"
-          hint="Opcional"
-          error={fieldError(save.error, 'secondaryColor')}
-        >
-          <TextInput
-            id="team-color2"
-            placeholder="#FFFFFF"
-            maxLength={7}
-            value={secondaryColor}
-            onChange={(e) => setSecondaryColor(e.target.value.toUpperCase())}
-          />
-        </Field>
         <Field
           label={<Hint label="Escudo">PNG, JPEG ou WebP. É regravado no servidor (sem metadados).</Hint>}
           htmlFor="team-crest"
@@ -281,7 +366,80 @@ function TeamForm({ team, onClose }: { team: Team | null; onClose: () => void })
           ) : null}
         </div>
       </form>
+      {team ? <TeamSquad team={team} /> : null}
     </Panel>
+  );
+}
+
+/** Permanent squad of the team: players join in the register; captain and vice are chosen here. */
+function TeamSquad({ team }: { team: Team }) {
+  const queryClient = useQueryClient();
+  const members = useTeamMembers();
+  const squad = (members.data ?? []).filter((m) => m.teamId === team.id);
+  const change = useMutation({
+    meta: { success: 'saved' },
+    mutationFn: (input: { member: TeamMember; position: PlayerPosition; role: RosterRole }) =>
+      apiFetch<TeamMember[]>(`/api/teams/${team.id}/members/${input.member.id}`, {
+        method: 'PUT',
+        json: { position: input.position, role: input.role },
+      }),
+    onSuccess: (list) => queryClient.setQueryData(keys.teamMembers, list),
+  });
+  return (
+    <section className="mt-6 flex flex-col gap-3" aria-label="Elenco do time">
+      <h3 className="text-sm font-medium">
+        <Hint label={`Elenco (${String(squad.length)})`}>
+          Ligue o jogador ao time no cadastro do participante. Ao inscrever o time num campeonato, este elenco
+          é copiado para ele; depois as mudanças seguem a janela de transferências.
+        </Hint>
+      </h3>
+      <ErrorMessage error={change.error} />
+      {squad.length === 0 ? (
+        <p className="text-sm text-charcoal-400">Nenhum jogador ligado a este time.</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {squad.map((member) => (
+            <li
+              key={member.id}
+              className="grid items-center gap-2 rounded-lg bg-charcoal-900 p-2 sm:grid-cols-[1fr_10rem_10rem]"
+            >
+              <span className="flex items-center gap-2">
+                <Avatar name={member.name} src={publicDataUrl(member.photoPath)} className="size-8" />
+                {member.name}
+              </span>
+              <Select
+                aria-label={`Posição de ${member.name}`}
+                value={member.position}
+                disabled={change.isPending}
+                onChange={(e) =>
+                  change.mutate({ member, position: e.target.value as PlayerPosition, role: member.role })
+                }
+              >
+                {positions.map((p) => (
+                  <option key={p} value={p}>
+                    {positionLabels[p]}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label={`Função de ${member.name}`}
+                value={member.role}
+                disabled={change.isPending}
+                onChange={(e) =>
+                  change.mutate({ member, position: member.position, role: e.target.value as RosterRole })
+                }
+              >
+                {roles.map((r) => (
+                  <option key={r} value={r}>
+                    {roleLabels[r]}
+                  </option>
+                ))}
+              </Select>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

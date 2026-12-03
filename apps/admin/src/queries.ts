@@ -8,6 +8,7 @@ import type {
   Platform,
   SeasonSummary,
   Team,
+  TeamMember,
   UltimateTeam,
 } from './types';
 
@@ -18,6 +19,7 @@ export const keys = {
   participants: ['participants'] as const,
   ultimateTeams: ['ultimate-teams'] as const,
   teams: ['teams'] as const,
+  teamMembers: ['team-members'] as const,
 };
 
 /** D17: match sheets of a championship. */
@@ -26,6 +28,10 @@ export const sheetsKey = (seasonId: string) => ['sheets', seasonId] as const;
 /** D14: Clubs teams. */
 export const useTeams = () =>
   useQuery({ queryKey: keys.teams, queryFn: () => apiFetch<Team[]>('/api/teams') });
+
+/** Permanent Pro Clubs squads (one team per player). */
+export const useTeamMembers = () =>
+  useQuery({ queryKey: keys.teamMembers, queryFn: () => apiFetch<TeamMember[]>('/api/team-members') });
 
 export const usePlatforms = () =>
   useQuery({ queryKey: keys.platforms, queryFn: () => apiFetch<Platform[]>('/api/platforms') });

@@ -666,13 +666,9 @@ public sealed class InboxService(
         {
             await inbox.ReportAsync(decided.Select(i => new RemoteReceipt(i.Id, i.Status == InboxStatus.Approved ? "approved" : "rejected", i.Reason)).ToList(), ct);
         }
-        catch (HttpRequestException)
+        catch (UnavailableException)
         {
-            return;
-        }
-        catch (TaskCanceledException)
-        {
-            return;
+            return; // sent again on the next pull
         }
 
         var now = clock.GetUtcNow();
@@ -702,6 +698,11 @@ public sealed class InboxService(
         var entry = RosterRules.Add(season, season.ClubsRules ?? ClubsRules.Default, entries, p.TeamId, participant.Id, p.Position, now);
         db.Participants.Add(participant);
         db.RosterEntries.Add(entry);
+        // Signed up through a Pro Clubs link: the player also joins the team's permanent squad (register).
+        if (TeamMembership.Assign([], participant.Id, p.TeamId, p.Position, now) is { } member)
+        {
+            db.TeamMembers.Add(member);
+        }
     }
 
     private void EnsureConfigured()

@@ -30,7 +30,10 @@ public sealed record ScheduleSettings(
     public const int DefaultToleranceMinutes = 5;
     public const int DefaultMaxIntervalMinutes = 10;
 
-    /// <summary>Estimated length of one match including entering the room (only plans the grid and the calendar).</summary>
+    /// <summary>
+    /// Interval between matches, from one kick-off to the next with the match included (decided on 03/12/2026). Plans
+    /// the short tournament grid and the calendar.
+    /// </summary>
     public const int DefaultMatchMinutes = 20;
     public const int DefaultRosterDeadlineHours = 2;
 
@@ -42,7 +45,7 @@ public sealed record ScheduleSettings(
     {
         v.Require(ToleranceMinutes is >= 0 and <= 120, "schedule.toleranceMinutes", "Tolerância deve ser de 0 a 120 minutos.");
         v.Require(MaxIntervalMinutes is >= 0 and <= 60, "schedule.maxIntervalMinutes", "Intervalo máximo deve ser de 0 a 60 minutos.");
-        v.Require(MatchMinutes is >= 5 and <= 180, "schedule.matchMinutes", "Duração da partida deve ser de 5 a 180 minutos.");
+        v.Require(MatchMinutes is >= 5 and <= 180, "schedule.matchMinutes", "Intervalo entre partidas deve ser de 5 a 180 minutos.");
         v.Require(RosterDeadlineHours is >= 0 and <= 168, "schedule.rosterDeadlineHours", "Prazo de inscrição deve ser de 0 a 168 horas antes do jogo.");
         v.Require(CheckInMinutes == 0 || CheckInMinutes is >= 5 and <= 240, "schedule.checkInMinutes", "Check-in deve abrir de 5 a 240 minutos antes (ou ficar desligado).");
         return this;

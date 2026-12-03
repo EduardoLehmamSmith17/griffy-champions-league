@@ -2,25 +2,3 @@
 @import '@griffy/ui/theme.css';
 
 @source '../../../packages/ui/src';
-
-/* Draw presentation: shrink the stage and the groups so they fit short screens without scrolling. */
-@media (min-width: 64rem) {
-  .draw-fit {
-    zoom: 1;
-  }
-  @media (max-height: 900px) {
-    .draw-fit {
-      zoom: 0.85;
-    }
-  }
-  @media (max-height: 760px) {
-    .draw-fit {
-      zoom: 0.72;
-    }
-  }
-  @media (max-height: 640px) {
-    .draw-fit {
-      zoom: 0.6;
-    }
-  }
-}

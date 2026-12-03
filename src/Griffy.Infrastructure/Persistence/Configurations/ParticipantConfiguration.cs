@@ -81,6 +81,22 @@ internal sealed class RosterEntryConfiguration : IEntityTypeConfiguration<Griffy
     }
 }
 
+/// <summary>Permanent Pro Clubs squads: one active team per player, guaranteed by the database too.</summary>
+internal sealed class TeamMemberConfiguration : IEntityTypeConfiguration<Griffy.Domain.Teams.TeamMember>
+{
+    public void Configure(EntityTypeBuilder<Griffy.Domain.Teams.TeamMember> builder)
+    {
+        builder.ToTable("team_members");
+        builder.HasKey(m => m.Id);
+        builder.Property(m => m.Id).ValueGeneratedNever();
+        builder.Ignore(m => m.IsActive);
+        builder.HasIndex(m => m.TeamId);
+        builder.HasIndex(m => m.ParticipantId).IsUnique().HasFilter("\"LeftAt\" IS NULL");
+        builder.HasOne<Griffy.Domain.Teams.Team>().WithMany().HasForeignKey(m => m.TeamId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Participant>().WithMany().HasForeignKey(m => m.ParticipantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 /// <summary>D17: one sheet per match (lineups and individual numbers stored as jsonb).</summary>
 internal sealed class MatchSheetConfiguration : IEntityTypeConfiguration<Griffy.Domain.Teams.MatchSheet>
 {

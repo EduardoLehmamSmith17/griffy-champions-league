@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Archive, ArchiveRestore, Plus, Trash2 } from 'lucide-react';
-import { identityKindLabels } from '@griffy/contracts';
+import { identityKindLabels, positionLabels } from '@griffy/contracts';
 import {
   Avatar,
   Hint,
@@ -20,12 +20,22 @@ import { apiFetch, publicDataUrl, uploadFile, fieldError } from '../api';
 import { ErrorMessage, Loading, Panel } from '../components';
 import type { AdminPage } from '../navigation';
 import { TeamHistoryList } from './teams';
-import { keys, useGameVersions, useParticipants, usePlatforms, useUltimateTeams } from '../queries';
+import {
+  keys,
+  useGameVersions,
+  useParticipants,
+  usePlatforms,
+  useTeamMembers,
+  useTeams,
+  useUltimateTeams,
+} from '../queries';
 import {
   participantStatusLabels,
   type Participant,
   type ParticipantStatus,
   type Platform,
+  type PlayerPosition,
+  type Team,
   type PlatformIdentity,
   type PlatformIdentityKind,
   type UltimateTeam,
@@ -34,6 +44,9 @@ import {
 export function ParticipantsPage({ page }: { page: AdminPage }) {
   const participants = useParticipants();
   const platforms = usePlatforms();
+  const teams = useTeams();
+  const members = useTeamMembers();
+  const ultimateTeams = useUltimateTeams();
   const [editing, setEditing] = useState<string | 'new' | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const queryClient = useQueryClient();
@@ -93,6 +106,19 @@ export function ParticipantsPage({ page }: { page: AdminPage }) {
                       {participant.platformIds.map(platformName).join(', ') || 'Sem plataforma'}
                     </p>
                     <div className="mt-1 flex flex-wrap gap-1">
+                      <ProClubsBadge
+                        team={(teams.data ?? []).find(
+                          (t) =>
+                            t.id === members.data?.find((m) => m.participantId === participant.id)?.teamId,
+                        )}
+                      />
+                      {(ultimateTeams.data ?? [])
+                        .filter((t) => t.participantId === participant.id)
+                        .map((t) => (
+                          <Badge key={t.id} title={`Time Ultimate Team no ${t.gameVersion}`}>
+                            UT · {t.name}
+                          </Badge>
+                        ))}
                       {participant.status !== 'Active' ? (
                         <Badge>{participantStatusLabels[participant.status]}</Badge>
                       ) : null}
@@ -170,6 +196,27 @@ function ParticipantForm({
   const [platformIds, setPlatformIds] = useState<string[]>(participant?.platformIds ?? []);
   const [identities, setIdentities] = useState<PlatformIdentity[]>(participant?.identities ?? []);
 
+  // Pro Clubs: one team at a time, linked here in the register (copied into each championship on registration).
+  const teams = useTeams();
+  const members = useTeamMembers();
+  const versions = useGameVersions();
+  const currentMember = participant
+    ? members.data?.find((m) => m.participantId === participant.id)
+    : undefined;
+  const [proTeamId, setProTeamId] = useState<string | null>(null);
+  const [proPosition, setProPosition] = useState<PlayerPosition | null>(null);
+  const selectedTeamId = proTeamId ?? currentMember?.teamId ?? '';
+  const selectedPosition = proPosition ?? currentMember?.position ?? 'Forward';
+  const teamOptions = (teams.data ?? []).filter(
+    (t) => (!t.isArchived && t.isDemo === isDemo) || t.id === currentMember?.teamId,
+  );
+
+  // Ultimate Team of a new player: filled in here and saved together (existing players use the section below).
+  const [utVersionId, setUtVersionId] = useState('');
+  const [utName, setUtName] = useState('');
+  const [utCrest, setUtCrest] = useState<File | null>(null);
+  const utVersion = utVersionId || versions.data?.[0]?.id || '';
+
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
   const photoPreview = useMemo(() => (photoFile ? URL.createObjectURL(photoFile) : null), [photoFile]);
@@ -194,12 +241,30 @@ function ParticipantForm({
       if (photoFile) await uploadFile<Participant>(`/api/participants/${saved.id}/photo`, photoFile);
       else if (removePhoto && participant?.photoUrl)
         await apiFetch<Participant>(`/api/participants/${saved.id}/photo`, { method: 'DELETE' });
+      if (!participant && utName.trim() && utVersion) {
+        const base = `/api/participants/${saved.id}/ultimate-teams/${utVersion}`;
+        await apiFetch<UltimateTeam>(`${base}/`, { method: 'PUT', json: { name: utName } });
+        if (utCrest) await uploadFile<UltimateTeam>(`${base}/crest`, utCrest);
+      }
+      const teamChanged = selectedTeamId !== (currentMember?.teamId ?? '');
+      const positionChanged = currentMember && selectedPosition !== currentMember.position;
+      if (teamChanged || positionChanged)
+        await apiFetch<unknown>(`/api/participants/${saved.id}/pro-clubs`, {
+          method: 'PUT',
+          json: { teamId: selectedTeamId || null, position: selectedPosition },
+        });
       return saved;
     },
     onSuccess: async () => {
-      await refresh();
+      await Promise.all([
+        refresh(),
+        queryClient.invalidateQueries({ queryKey: keys.teamMembers }),
+        queryClient.invalidateQueries({ queryKey: keys.ultimateTeams }),
+      ]);
       onClose();
     },
+    // A failure after the player was created (team or crest) must still show the new player in the list.
+    onError: () => refresh(),
   });
 
   const updateIdentity = (index: number, change: Partial<PlatformIdentity>) =>
@@ -356,6 +421,96 @@ function ParticipantForm({
             </Button>
           </div>
         </fieldset>
+
+        <fieldset className="flex flex-col gap-3 rounded-lg border border-charcoal-700 p-3">
+          <legend className="px-1 text-sm font-medium">
+            <Hint label="Pro Clubs">
+              Um time por vez. Ao inscrever o time num campeonato, o elenco atual (com capitão e vice) é
+              copiado para ele.
+            </Hint>
+          </legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Time" htmlFor="part-pro-team" error={fieldError(save.error, 'teamId')}>
+              <Select
+                id="part-pro-team"
+                value={selectedTeamId}
+                onChange={(e) => setProTeamId(e.target.value)}
+              >
+                <option value="">Sem time</option>
+                {teamOptions.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Posição" htmlFor="part-pro-position">
+              <Select
+                id="part-pro-position"
+                value={selectedPosition}
+                disabled={!selectedTeamId}
+                onChange={(e) => setProPosition(e.target.value as PlayerPosition)}
+              >
+                {(Object.keys(positionLabels) as PlayerPosition[]).map((p) => (
+                  <option key={p} value={p}>
+                    {positionLabels[p]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          {currentMember && currentMember.role !== 'Player' ? (
+            <p className="text-xs text-charcoal-400">
+              {currentMember.role === 'Captain' ? 'Capitão' : 'Vice'} do time. Troque em Clubes e times › Pro
+              Clubs.
+            </p>
+          ) : null}
+        </fieldset>
+
+        {participant ? null : (
+          <fieldset className="flex flex-col gap-3 rounded-lg border border-charcoal-700 p-3">
+            <legend className="px-1 text-sm font-medium">
+              <Hint label="Ultimate Team">
+                Opcional. Um time por versão do jogo; só quem tem time na versão entra em campeonatos Ultimate
+                Team. Sem escudo, mostra as iniciais.
+              </Hint>
+            </legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Versão" htmlFor="part-ut-version">
+                <Select
+                  id="part-ut-version"
+                  value={utVersion}
+                  onChange={(e) => setUtVersionId(e.target.value)}
+                >
+                  {(versions.data ?? []).map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Nome do time" htmlFor="part-ut-name" error={fieldError(save.error, 'name')}>
+                <TextInput
+                  id="part-ut-name"
+                  maxLength={40}
+                  value={utName}
+                  onChange={(e) => setUtName(e.target.value)}
+                />
+              </Field>
+            </div>
+            <label className="text-sm font-medium" htmlFor="part-ut-crest">
+              Escudo do time
+            </label>
+            <input
+              id="part-ut-crest"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              disabled={!utName.trim()}
+              className="text-xs text-charcoal-300 file:mr-3 file:rounded-lg file:border-0 file:bg-charcoal-700 file:px-3 file:py-1 file:text-ivory"
+              onChange={(e) => setUtCrest(e.target.files?.[0] ?? null)}
+            />
+          </fieldset>
+        )}
 
         <Field
           label="Observações (privado)"
@@ -534,5 +689,16 @@ function UltimateTeamRow({
         ) : null}
       </div>
     </form>
+  );
+}
+
+/** Pro Clubs team of the player, with its crest (initials when there is none). */
+function ProClubsBadge({ team }: { team: Team | undefined }) {
+  if (!team) return null;
+  return (
+    <Badge className="flex items-center gap-1" title="Time de Pro Clubs">
+      <Avatar name={team.name} src={publicDataUrl(team.crestPath)} className="size-4 text-[8px]" />
+      {team.name}
+    </Badge>
   );
 }

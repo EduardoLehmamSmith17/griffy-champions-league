@@ -28,6 +28,13 @@ public static class TeamEndpoints
 
         app.MapGet("/api/participants/{id:guid}/teams", (Guid id, TeamService s, CancellationToken ct) => s.HistoryAsync(id, ct));
 
+        // Permanent Pro Clubs squads (03/12/2026): the player is linked to the team in the register.
+        app.MapGet("/api/team-members", (TeamService s, CancellationToken ct) => s.MembersAsync(ct));
+        app.MapPut("/api/participants/{id:guid}/pro-clubs", async (Guid id, ProClubsInput input, TeamService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.AssignAsync(id, input, ct)));
+        teams.MapPut("/{id:guid}/members/{memberId:guid}", async (Guid id, Guid memberId, RosterUpdateInput input, TeamService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.UpdateMemberAsync(id, memberId, input, ct)));
+
         var roster = app.MapGroup("/api/seasons/{seasonId:guid}/roster");
         roster.MapGet("/", (Guid seasonId, TeamService s, CancellationToken ct) => s.RosterAsync(seasonId, ct));
         roster.MapGet("/eligibility", (Guid seasonId, TeamService s, CancellationToken ct) => s.EligibilityAsync(seasonId, ct));

@@ -160,6 +160,9 @@ public sealed class InboxTests(ApiWithDatabase api) : IClassFixture<ApiWithDatab
         approved.Status.ShouldBe(InboxStatus.Approved);
         var roster = await api.ReadAsync<List<RosterEntryDto>>(await client.GetAsync($"/api/seasons/{season.Id}/roster", Ct));
         roster.ShouldHaveSingleItem().TeamId.ShouldBe(teams[0].Id);
+        // The link counts as Pro Clubs: the player also joins the team's permanent squad in the register.
+        var members = await api.ReadAsync<List<TeamMemberDto>>(await client.GetAsync("/api/team-members", Ct));
+        members.ShouldContain(m => m.ParticipantId == roster[0].ParticipantId && m.TeamId == teams[0].Id);
         (await PublishedTextAsync()).ShouldContain("Fila Convidado Um");
         (await client.PostAsync($"/api/inbox/{accepted}/approve", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await client.PostAsync($"/api/inbox/{refused[0].Id}/approve", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);

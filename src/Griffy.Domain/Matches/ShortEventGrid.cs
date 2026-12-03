@@ -34,7 +34,7 @@ public static class ShortEventGrid
     public static GridPlan Build(IReadOnlyList<GridMatch> matches, GridSettings settings, int maxIntervalMinutes)
     {
         var v = new Validator();
-        v.Require(settings.MatchMinutes is >= 5 and <= 180, "matchMinutes", "Duração da partida deve ser de 5 a 180 minutos.");
+        v.Require(settings.MatchMinutes is >= 5 and <= 180, "matchMinutes", "Intervalo entre partidas deve ser de 5 a 180 minutos.");
         v.Require(settings.IntervalMinutes >= 0 && settings.IntervalMinutes <= maxIntervalMinutes, "intervalMinutes",
             $"No tiro curto o intervalo entre partidas é de no máximo {maxIntervalMinutes} min.");
         v.Require(settings.Simultaneous is >= 1 and <= 32, "simultaneous", "Jogos simultâneos devem ser de 1 a 32.");

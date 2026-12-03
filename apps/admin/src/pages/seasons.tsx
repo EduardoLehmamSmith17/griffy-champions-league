@@ -47,6 +47,7 @@ import {
   useSeasons,
   useTeams,
   useTemplates,
+  useUltimateTeams,
 } from '../queries';
 import {
   formatStars,
@@ -362,13 +363,18 @@ function SeasonEditor({ id, archived }: { id: string; archived: boolean }) {
 
 function SeasonDraftEditor({ season: s, archived }: { season: Season; archived: boolean }) {
   const queryClient = useQueryClient();
-  // Soft delete: championships that never started are archived (hidden everywhere), never erased.
+  // Soft delete: any championship can be archived (hidden everywhere, numbers included), never erased.
   const archive = useMutation({
     meta: { success: archived ? 'restored' : 'archived' },
     mutationFn: () =>
       apiFetch<Season>(`/api/seasons/${s.id}/${archived ? 'restore' : 'archive'}`, { method: 'POST' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['seasons'] }),
+    onSuccess: () => {
+      setConfirmArchive(false);
+      return queryClient.invalidateQueries({ queryKey: ['seasons'] });
+    },
   });
+  const started = s.status !== 'Draft' && s.status !== 'Registration';
+  const [confirmArchive, setConfirmArchive] = useState(false);
   const [tab, setTab] = useState<EditorTab>('config');
   const [draft, setDraft] = useState<SeasonDraft>(() => toDraft(s));
   const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(s));
@@ -449,21 +455,23 @@ function SeasonDraftEditor({ season: s, archived }: { season: Season; archived: 
                 </Button>
               </>
             ) : null}
-            {editable || archived ? (
-              <Button
-                variant="ghost"
-                onClick={() => archive.mutate()}
-                disabled={archive.isPending}
-                title={archived ? 'Volta a aparecer nas listas' : 'Some das listas e do site; nada é apagado'}
-              >
-                {archived ? (
-                  <ArchiveRestore aria-hidden="true" className="size-4" />
-                ) : (
-                  <Archive aria-hidden="true" className="size-4" />
-                )}{' '}
-                {archived ? 'Restaurar' : 'Arquivar'}
-              </Button>
-            ) : null}
+            <Button
+              variant="ghost"
+              onClick={() => (!archived && started ? setConfirmArchive(true) : archive.mutate())}
+              disabled={archive.isPending}
+              title={
+                archived
+                  ? 'Volta às listas, ao site e a todas as estatísticas'
+                  : 'Some das listas, do site e das estatísticas; nada é apagado'
+              }
+            >
+              {archived ? (
+                <ArchiveRestore aria-hidden="true" className="size-4" />
+              ) : (
+                <Archive aria-hidden="true" className="size-4" />
+              )}{' '}
+              {archived ? 'Restaurar' : 'Arquivar'}
+            </Button>
             {editable ? (
               <Button onClick={() => save.mutate()} disabled={!dirty || save.isPending}>
                 <Save aria-hidden="true" className="size-4" />{' '}
@@ -473,9 +481,26 @@ function SeasonDraftEditor({ season: s, archived }: { season: Season; archived: 
           </div>
         </div>
         <ErrorMessage error={save.error ?? archive.error} />
+        {confirmArchive ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-3 rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-sm text-warning"
+          >
+            <span className="flex-1">
+              Este campeonato já tem jogos. Arquivar tira os números dele das estatísticas, rivalidades, Hall
+              da Fama e perfis. Nada é apagado: restaurar traz tudo de volta.
+            </span>
+            <Button variant="ghost" onClick={() => setConfirmArchive(false)}>
+              Cancelar
+            </Button>
+            <Button onClick={() => archive.mutate()} disabled={archive.isPending}>
+              Arquivar mesmo assim
+            </Button>
+          </div>
+        ) : null}
         {archived ? (
           <p className="rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-sm text-warning">
-            Arquivado: não aparece nas listas nem no site. Restaure para voltar a usar.
+            Arquivado: fica fora das listas, do site e de todas as estatísticas. Restaure para voltar.
           </p>
         ) : null}
         <Tabs
@@ -920,7 +945,11 @@ function ScheduleForm({
         </Hint>
       </legend>
       <Field
-        label={<Hint label="Tolerância (min)">Atraso aceito depois do horário marcado. Padrão: 5.</Hint>}
+        label={
+          <Hint label="Tolerância (min)">
+            Minutos depois do horário marcado até a partida poder virar WO. Padrão: 5.
+          </Hint>
+        }
         htmlFor="sc-tolerance"
         error={errorOf('toleranceMinutes')}
       >
@@ -933,8 +962,9 @@ function ScheduleForm({
       </Field>
       <Field
         label={
-          <Hint label="Duração (min)">
-            Tempo estimado de uma partida, com a entrada na sala. Usado na grade.
+          <Hint label="Intervalo entre partidas (min)">
+            Do início de uma partida ao início da próxima, com o jogo incluído. Usado na grade do tiro curto e
+            no calendário. Padrão: 20.
           </Hint>
         }
         htmlFor="sc-match"
@@ -947,39 +977,18 @@ function ScheduleForm({
           onChange={(e) => set('matchMinutes', e.target.value)}
         />
       </Field>
-      {eventType === 'ShortTournament' ? (
-        <Field
-          label={
-            <Hint label="Intervalo máx. (min)">Maior pausa entre partidas no tiro curto. Padrão: 10.</Hint>
-          }
-          htmlFor="sc-interval"
-          error={errorOf('maxIntervalMinutes')}
-        >
-          <TextInput
-            id="sc-interval"
-            inputMode="numeric"
-            value={value.maxIntervalMinutes}
-            onChange={(e) => set('maxIntervalMinutes', e.target.value)}
-          />
-        </Field>
-      ) : null}
-      <Field
-        label={
-          <Hint label="Check-in (min)">
-            Quantos minutos antes do horário o check-in abre pelo link do capitão ou do participante. Fecha no
-            horário mais a tolerância. 0 desliga. Sugestão: 60.
-          </Hint>
-        }
-        htmlFor="sc-checkin"
-        error={errorOf('checkInMinutes')}
-      >
-        <TextInput
+      <div className="flex items-end gap-1 pb-2">
+        <Checkbox
           id="sc-checkin"
-          inputMode="numeric"
-          value={value.checkInMinutes}
-          onChange={(e) => set('checkInMinutes', e.target.value)}
+          label="Check-in pelo link"
+          checked={value.checkInMinutes > 0}
+          onChange={(e) => onChange({ ...value, checkInMinutes: e.target.checked ? 60 : 0 })}
         />
-      </Field>
+        <Hint label="">
+          Abre 60 min antes do horário pelo link do capitão ou do participante e fecha no horário mais a
+          tolerância.
+        </Hint>
+      </div>
       <div className="flex items-end gap-1 pb-2">
         <Checkbox
           id="sc-results"
@@ -1123,18 +1132,29 @@ function SquadRulesForm({
   onChange: (value: SquadRules | null) => void;
 }) {
   const rules = value ?? {};
-  const set = (change: Partial<SquadRules>) => onChange({ ...rules, ...change });
+  // Only overall and rarity are offered (decided on 03/12/2026); older extra limits are cleared on edit.
+  const set = (change: Partial<SquadRules>) =>
+    onChange({
+      maxSquadOverall: rules.maxSquadOverall ?? null,
+      rarity: rules.rarity ?? null,
+      ...change,
+      maxPlayersAboveOverall: null,
+      aboveOverall: null,
+      league: null,
+      nationality: null,
+      freeText: null,
+    });
   const fieldErrorOf = (key: string) =>
     fieldError(error, `squadRules.${key}`) ?? fieldError(error, 'squadRules');
   return (
     <fieldset
       disabled={!editable}
-      className="grid gap-4 rounded-lg border border-charcoal-700 p-4 md:grid-cols-3"
+      className="grid gap-4 rounded-lg border border-charcoal-700 p-4 md:grid-cols-2"
       data-testid="squad-rules"
     >
       <legend className="px-1 font-display font-semibold">
         <Hint label="Restrições de elenco">
-          Opcionais. Vazio = elenco livre. Aparecem no regulamento e são conferidas pelo print do elenco.
+          Opcionais. Vazio = vale tudo. Aparecem no regulamento e são conferidas pelo print do elenco.
         </Hint>
       </legend>
       <Field label="Overall máx. do elenco" htmlFor="sq-max" error={fieldErrorOf('maxSquadOverall')}>
@@ -1146,64 +1166,13 @@ function SquadRulesForm({
           onChange={(e) => set({ maxSquadOverall: numberOrNull(e.target.value) })}
         />
       </Field>
-      <Field
-        label={<Hint label="Máx. de jogadores">Quantos jogadores podem ter overall acima do limite.</Hint>}
-        htmlFor="sq-count"
-        error={fieldErrorOf('maxPlayersAboveOverall')}
-      >
-        <TextInput
-          id="sq-count"
-          inputMode="numeric"
-          placeholder="Ex.: 2"
-          value={rules.maxPlayersAboveOverall ?? ''}
-          onChange={(e) => set({ maxPlayersAboveOverall: numberOrNull(e.target.value) })}
-        />
-      </Field>
-      <Field label="Acima do overall" htmlFor="sq-above" error={fieldErrorOf('aboveOverall')}>
-        <TextInput
-          id="sq-above"
-          inputMode="numeric"
-          placeholder="Ex.: 88"
-          value={rules.aboveOverall ?? ''}
-          onChange={(e) => set({ aboveOverall: numberOrNull(e.target.value) })}
-        />
-      </Field>
       <Field label="Raridade" htmlFor="sq-rarity" error={fieldErrorOf('rarity')}>
         <TextInput
           id="sq-rarity"
           maxLength={120}
-          placeholder="Ex.: só ouro"
+          placeholder="Vazio = todas"
           value={rules.rarity ?? ''}
           onChange={(e) => set({ rarity: textOrNull(e.target.value) })}
-        />
-      </Field>
-      <Field label="Liga" htmlFor="sq-league" error={fieldErrorOf('league')}>
-        <TextInput
-          id="sq-league"
-          maxLength={120}
-          value={rules.league ?? ''}
-          onChange={(e) => set({ league: textOrNull(e.target.value) })}
-        />
-      </Field>
-      <Field label="Nacionalidade" htmlFor="sq-nation" error={fieldErrorOf('nationality')}>
-        <TextInput
-          id="sq-nation"
-          maxLength={120}
-          value={rules.nationality ?? ''}
-          onChange={(e) => set({ nationality: textOrNull(e.target.value) })}
-        />
-      </Field>
-      <Field
-        label="Outras regras"
-        htmlFor="sq-free"
-        className="md:col-span-3"
-        error={fieldErrorOf('freeText')}
-      >
-        <TextArea
-          id="sq-free"
-          maxLength={1000}
-          value={rules.freeText ?? ''}
-          onChange={(e) => set({ freeText: textOrNull(e.target.value) })}
         />
       </Field>
     </fieldset>
@@ -1588,7 +1557,7 @@ function ClubPoolPicker({
           </div>
           {options.length === 0 ? (
             <p className="text-sm text-charcoal-400">
-              Nenhum clube ativo com essas estrelas nesta versão. Cadastre em Versões & Clubes.
+              Nenhum clube ativo com essas estrelas nesta versão. Cadastre em Clubes e times › Clubes reais.
             </p>
           ) : (
             <ul className="grid max-h-80 gap-1 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
@@ -1727,6 +1696,7 @@ function PlayerRegistrations({
   const participants = useParticipants();
   const platforms = usePlatforms();
   const clubs = useClubs();
+  const ultimateTeams = useUltimateTeams();
   const takenElsewhere = new Set(
     season.divisions
       .filter((d) => d.id !== division.id)
@@ -1766,8 +1736,19 @@ function PlayerRegistrations({
   if (participants.isPending || platforms.isPending) return <Loading what="participantes" />;
   if (participants.isError) return <ErrorMessage error={participants.error} />;
 
+  // Ultimate Team: only players with a UT team for this game version (already registered ones stay visible).
+  const ultimate = draft.form.modality === 'UltimateTeam';
+  const withUltimateTeam = new Set(
+    (ultimateTeams.data ?? [])
+      .filter((t) => t.gameVersionId === season.gameVersionId)
+      .map((t) => t.participantId),
+  );
   const candidates = participants.data.filter(
-    (p) => (season.isDemo || !p.isDemo) && !takenElsewhere.has(p.id) && (!p.isArchived || !!rows[p.id]),
+    (p) =>
+      (season.isDemo || !p.isDemo) &&
+      !takenElsewhere.has(p.id) &&
+      (!p.isArchived || !!rows[p.id]) &&
+      (!ultimate || withUltimateTeam.has(p.id) || !!rows[p.id]),
   );
   const activePlatforms = platforms.data?.filter((p) => p.isActive) ?? [];
   // The player's own platforms (profile); everyone else's list only when the profile has none.
@@ -1798,6 +1779,7 @@ function PlayerRegistrations({
       <p className="text-sm text-charcoal-300">
         {Object.keys(rows).length} inscritos. A plataforma define quem enfrenta quem na 1ª fase e vem do
         cadastro do jogador.
+        {ultimate ? ' Só aparece quem tem time UT nesta versão.' : ''}
       </p>
       {candidates.length > 0 ? (
         <TextInput
@@ -1811,7 +1793,14 @@ function PlayerRegistrations({
         />
       ) : null}
       {candidates.length === 0 ? (
-        <EmptyState title="Nenhum participante disponível" description="Cadastre participantes primeiro." />
+        <EmptyState
+          title="Nenhum participante disponível"
+          description={
+            ultimate
+              ? 'No Ultimate Team só aparece quem tem time UT nesta versão. Cadastre em Participantes › Editar.'
+              : 'Cadastre participantes primeiro.'
+          }
+        />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">

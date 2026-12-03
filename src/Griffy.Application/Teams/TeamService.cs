@@ -19,10 +19,19 @@ public sealed record TeamDto(
     bool IsDemo,
     bool IsArchived);
 
-public sealed record TeamInput(string Name, string ShortName, string PrimaryColor, string? SecondaryColor, Guid PlatformId, bool IsDemo)
+/// <summary>Colors are optional since 03/12/2026 (not asked in the admin): the monogram uses the league gold.</summary>
+public sealed record TeamInput(string Name, string ShortName, string? PrimaryColor, string? SecondaryColor, Guid PlatformId, bool IsDemo)
 {
-    public TeamData ToData() => new(Name, ShortName, PrimaryColor, SecondaryColor, PlatformId, IsDemo);
+    public const string DefaultColor = "#C9A45C";
+
+    public TeamData ToData() => new(Name, ShortName, string.IsNullOrWhiteSpace(PrimaryColor) ? DefaultColor : PrimaryColor, SecondaryColor, PlatformId, IsDemo);
 }
+
+/// <summary>A player of a Pro Clubs team's permanent squad.</summary>
+public sealed record TeamMemberDto(Guid Id, Guid TeamId, Guid ParticipantId, string Name, string? PhotoPath, PlayerPosition Position, RosterRole Role, DateTimeOffset JoinedAt);
+
+/// <summary>Links the player to a Pro Clubs team (null = no team).</summary>
+public sealed record ProClubsInput(Guid? TeamId, PlayerPosition Position);
 
 public sealed record RosterEntryDto(
     Guid Id,
@@ -177,6 +186,89 @@ public sealed class TeamService(IAppDbContext db, AssetService assets, TimeProvi
         }
 
         return result;
+    }
+
+    /// <summary>Active members of every Pro Clubs team (permanent squads).</summary>
+    public async Task<IReadOnlyList<TeamMemberDto>> MembersAsync(CancellationToken ct)
+    {
+        var members = await db.TeamMembers.AsNoTracking().Where(m => m.LeftAt == null).OrderBy(m => m.JoinedAt).ToListAsync(ct);
+        var ids = members.Select(m => m.ParticipantId).ToList();
+        var names = await Competitors.NamesAsync(db, ids, ct);
+        var photos = await Competitors.ImagesAsync(db, ids, ct);
+        return members.Select(m => new TeamMemberDto(m.Id, m.TeamId, m.ParticipantId, names.GetValueOrDefault(m.ParticipantId, "?"),
+            photos.GetValueOrDefault(m.ParticipantId), m.Position, m.Role, m.JoinedAt)).ToList();
+    }
+
+    /// <summary>Links the player to a Pro Clubs team (one at a time; moving leaves the previous team).</summary>
+    public async Task<IReadOnlyList<TeamMemberDto>> AssignAsync(Guid participantId, ProClubsInput input, CancellationToken ct)
+    {
+        var participant = await db.Participants.AsNoTracking().FirstOrDefaultAsync(p => p.Id == participantId, ct)
+            ?? throw new NotFoundException("Participante não encontrado.");
+        if (input.TeamId is { } teamId)
+        {
+            var team = await FindAsync(teamId, ct);
+            if (team.ArchivedAt is not null)
+            {
+                throw new DomainValidationException("teamId", "Time arquivado. Restaure o time antes.");
+            }
+
+            if (participant.IsDemo != team.IsDemo)
+            {
+                throw new DomainValidationException("teamId", "Jogador e time precisam ser os dois de demonstração ou os dois reais.");
+            }
+        }
+
+        await AssignMemberAsync(participantId, input.TeamId, input.Position, ct);
+        await db.SaveChangesAsync(ct);
+        return await MembersAsync(ct);
+    }
+
+    /// <summary>Adds the membership to the unit of work (no save). Used by the register and by approved link sign-ups.</summary>
+    public async Task AssignMemberAsync(Guid participantId, Guid? teamId, PlayerPosition position, CancellationToken ct)
+    {
+        var mine = await db.TeamMembers.Where(m => m.ParticipantId == participantId).ToListAsync(ct);
+        if (TeamMembership.Assign(mine, participantId, teamId, position, clock.GetUtcNow()) is { } member)
+        {
+            db.TeamMembers.Add(member);
+        }
+    }
+
+    public async Task<IReadOnlyList<TeamMemberDto>> UpdateMemberAsync(Guid teamId, Guid memberId, RosterUpdateInput input, CancellationToken ct)
+    {
+        var members = await db.TeamMembers.Where(m => m.TeamId == teamId && m.LeftAt == null).ToListAsync(ct);
+        var member = members.FirstOrDefault(m => m.Id == memberId) ?? throw new NotFoundException("Jogador não encontrado no time.");
+        TeamMembership.Update(members, member, input.Position, input.Role);
+        await db.SaveChangesAsync(ct);
+        return await MembersAsync(ct);
+    }
+
+    /// <summary>
+    /// Registration of teams in a Clubs championship (decided on 03/12/2026): each newly registered team brings its
+    /// current permanent squad, with captain and vice. Teams that already have a squad there are left alone.
+    /// </summary>
+    public async Task SeedRostersAsync(Guid seasonId, CancellationToken ct)
+    {
+        var season = await db.Seasons.AsNoTracking().FirstOrDefaultAsync(s => s.Id == seasonId, ct);
+        if (season is null || season.Modality != Modality.Clubs || season.Status is SeasonStatus.Finished or SeasonStatus.Archived)
+        {
+            return;
+        }
+
+        var rules = season.ClubsRules ?? ClubsRules.Default;
+        var teamIds = season.Divisions.SelectMany(d => d.Registrations).Select(r => r.ParticipantId).ToList();
+        var entries = await db.RosterEntries.Where(e => e.SeasonId == seasonId).ToListAsync(ct);
+        var members = await db.TeamMembers.AsNoTracking().Where(m => teamIds.Contains(m.TeamId) && m.LeftAt == null).ToListAsync(ct);
+        var now = clock.GetUtcNow();
+        foreach (var teamId in teamIds)
+        {
+            foreach (var entry in TeamMembership.SeedRoster(season, rules, entries, teamId, members.Where(m => m.TeamId == teamId).ToList(), now))
+            {
+                db.RosterEntries.Add(entry);
+                entries.Add(entry);
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>D14: every team of the player, championship by championship.</summary>

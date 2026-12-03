@@ -141,9 +141,9 @@ public static class RegulationText
         var lines = new List<string>
         {
             season.EventType == EventType.ShortTournament
-                ? $"Tipo de evento: **tiro curto** (começa e termina no mesmo dia, até {s.MaxIntervalMinutes} min entre as partidas)."
+                ? $"Tipo de evento: **tiro curto** (começa e termina no mesmo dia, uma partida a cada **{s.MatchMinutes} min**, contando do início de uma ao início da próxima)."
                 : "Tipo de evento: **longo** (partidas em dias diferentes).",
-            $"Toda partida com horário marcado tem tolerância de **{s.ToleranceMinutes} min**. Depois disso ela fica como WO pendente e a organização confirma o WO para quem compareceu.",
+            $"Toda partida com horário marcado tem tolerância de **{s.ToleranceMinutes} min** depois do horário. Depois disso ela fica como WO pendente e a organização confirma o WO para quem compareceu.",
         };
         if (season.Modality == Modality.Clubs)
         {

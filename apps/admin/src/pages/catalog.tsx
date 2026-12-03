@@ -33,13 +33,12 @@ import {
   type Platform,
 } from '../types';
 
-type TabId = 'versions' | 'platforms' | 'clubs' | 'import';
+type TabId = 'versions' | 'platforms';
 
+// Clubs and the CSV import live in "Clubes e times" (tab Clubes reais).
 const tabs = [
   { id: 'versions', label: 'Versões do jogo' },
   { id: 'platforms', label: 'Plataformas' },
-  { id: 'clubs', label: 'Clubes' },
-  { id: 'import', label: 'Importar CSV' },
 ] as const;
 
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
@@ -49,11 +48,9 @@ export function CatalogPage({ page }: { page: AdminPage }) {
   return (
     <>
       <PageHeader eyebrow="Administração" title={page.label} description={page.description} />
-      <Tabs label="Seções do catálogo" tabs={tabs} active={tab} onChange={setTab} />
+      <Tabs label="Seções" tabs={tabs} active={tab} onChange={setTab} />
       {tab === 'versions' ? <VersionsTab /> : null}
       {tab === 'platforms' ? <PlatformsTab /> : null}
-      {tab === 'clubs' ? <ClubsTab /> : null}
-      {tab === 'import' ? <ImportTab /> : null}
     </>
   );
 }
@@ -384,7 +381,7 @@ function PlatformForm({ platform, onClose }: { platform: Platform | null; onClos
 
 // ---------------------------------------------------------------- Clubs
 
-function ClubsTab() {
+export function ClubsTab() {
   const clubs = useClubs();
   const versions = useGameVersions();
   const [versionId, setVersionId] = useState('');
@@ -728,7 +725,7 @@ function ClubForm({
 
 // ---------------------------------------------------------------- CSV import
 
-function ImportTab() {
+export function ImportTab() {
   const queryClient = useQueryClient();
   const versions = useGameVersions();
   const [versionId, setVersionId] = useState('');

@@ -35,7 +35,7 @@ automaticamente" e "API local conectada".
    rodapé do site.
 4. **Site → Início**: nome, frase, logo e Instagram aparecem em até 15 segundos, sem recarregar a página.
 
-## 2. Catálogo (Admin → Versões & Clubes)
+## 2. Catálogo (Admin → Versões e Admin → Clubes e times › Clubes reais)
 
 1. Confira a versão **FC 27** com o crossplay PS5 + Xbox Series + PC.
 2. **Novo clube** com escudo (PNG/JPEG/WebP). Ou **Importar CSV** (modelo para baixar, pré-visualizar, importar).
@@ -143,7 +143,7 @@ automaticamente" e "API local conectada".
 
 ## 9.1 Dados sempre atualizados
 
-1. Deixe o site aberto numa aba. No admin, troque o nome de um clube (**Versões & Clubes**) ou a foto de um jogador.
+1. Deixe o site aberto numa aba. No admin, troque o nome de um clube (**Clubes e times › Clubes reais**) ou a foto de um jogador.
 2. Em até 15 segundos o site mostra a mudança, sem recarregar. As telas do admin (Rivalidades, Artes, Calendário)
    também já mostram o nome novo.
 3. Lance um resultado e abra **Artes**: aparecem a arte de resultado e a de pré-jogo do mesmo jogo.
@@ -158,7 +158,7 @@ automaticamente" e "API local conectada".
 2. Nomes, motivos, avisos e regulamento com `<script>` ou `<img onerror>` aparecem como texto (ou são removidos) no site.
 3. Nenhum ID de banco aparece nas telas.
 4. Rajadas de requisições na API recebem "Muitas solicitações em pouco tempo" (429).
-5. Abas (Versões & Clubes, Calendário, Estatísticas e demais): nenhuma barra de rolagem vertical na linha das abas.
+5. Abas (Versões, Clubes e times, Calendário, Estatísticas e demais): nenhuma barra de rolagem vertical na linha das abas.
 6. Varredura como no CI (opcional, com Docker): `pnpm --filter @griffy/public build`, depois
    `node tools/serve-static.mjs` num terminal e, em outro, o OWASP ZAP:
 

@@ -223,8 +223,8 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
             </div>
             {schedule.eventType === 'ShortTournament' ? (
               <div className="flex justify-between gap-4">
-                <dt className="text-charcoal-400">Intervalo máximo</dt>
-                <dd>{schedule.maxIntervalMinutes} min</dd>
+                <dt className="text-charcoal-400">Intervalo entre partidas</dt>
+                <dd>{schedule.matchMinutes} min</dd>
               </div>
             ) : null}
           </dl>

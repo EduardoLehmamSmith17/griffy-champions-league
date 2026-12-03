@@ -39,7 +39,7 @@ public sealed class UltimateTeamTests(ApiWithDatabase api) : IClassFixture<ApiWi
                 new ParticipantInput($"UT Jogador {i}", null, ParticipantStatus.Active, null, false, [ps5], []), ApiWithDatabase.Json, Ct)));
         }
 
-        // Three players bring their Ultimate Team (one with a crest); the fourth has none and keeps the monogram.
+        // Three players bring their Ultimate Team (one with a crest); the fourth has none yet.
         for (var i = 0; i < 3; i++)
         {
             (await client.PutAsJsonAsync($"/api/participants/{players[i].Id}/ultimate-teams/{fc27}", new UltimateTeamInput($"Time UT {i + 1}"), ApiWithDatabase.Json, Ct))
@@ -72,6 +72,11 @@ public sealed class UltimateTeamTests(ApiWithDatabase api) : IClassFixture<ApiWi
         var clubId = await AnyClubEditionAsync(client, fc27);
         (await client.PutAsJsonAsync(url, players.Select((p, i) => new RegistrationDto(p.Id, ps5, i == 0 ? clubId : null)).ToList(), ApiWithDatabase.Json, Ct))
             .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        // Only players with an Ultimate Team for the championship's version can register (decided on 03/12/2026).
+        (await client.PutAsJsonAsync(url, players.Select(p => new RegistrationDto(p.Id, ps5, null)).ToList(), ApiWithDatabase.Json, Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.PutAsJsonAsync($"/api/participants/{players[3].Id}/ultimate-teams/{fc27}", new UltimateTeamInput("Time UT 4"), ApiWithDatabase.Json, Ct))
+            .EnsureSuccessStatusCode();
         (await client.PutAsJsonAsync(url, players.Select(p => new RegistrationDto(p.Id, ps5, null)).ToList(), ApiWithDatabase.Json, Ct)).EnsureSuccessStatusCode();
 
         var preview = await api.ReadAsync<SeasonPreviewDto>(await client.GetAsync($"/api/seasons/{season.Id}/preview", Ct));
@@ -86,6 +91,10 @@ public sealed class UltimateTeamTests(ApiWithDatabase api) : IClassFixture<ApiWi
         var presentation = await api.ReadAsync<DrawPresentationDto>(await client.GetAsync($"/api/draws/{draw.Id}/presentation", Ct));
         presentation.Clubs.ShouldBeEmpty();
         presentation.Steps.ShouldAllBe(s => s.Kind == "group");
+        presentation.Modality.ShouldBe(Modality.UltimateTeam);
+        var revealed = presentation.Entrants.Single(e => e.Id == players[0].Id);
+        revealed.Team.ShouldBe("Time UT 1"); // the screen shows the player with the UT team and its crest
+        revealed.TeamImagePath.ShouldNotBeNull();
         await api.ReadAsync<DrawSummaryDto>(await client.PostAsync($"/api/draws/{draw.Id}/confirm", null, Ct));
 
         var matches = await api.ReadAsync<List<MatchDto>>(await client.PostAsync($"/api/seasons/{season.Id}/divisions/{division.Id}/fixtures", null, Ct));
@@ -93,7 +102,7 @@ public sealed class UltimateTeamTests(ApiWithDatabase api) : IClassFixture<ApiWi
         var withTeam = matches.SelectMany(m => new[] { m.Home, m.Away }).First(s => s.ParticipantId == players[0].Id);
         withTeam.Club.ShouldBe("Time UT 1");
         withTeam.CrestPath.ShouldStartWith("images/crests/");
-        matches.SelectMany(m => new[] { m.Home, m.Away }).First(s => s.ParticipantId == players[3].Id).Club.ShouldBeNull();
+        matches.SelectMany(m => new[] { m.Home, m.Away }).First(s => s.ParticipantId == players[3].Id).Club.ShouldBe("Time UT 4");
 
         foreach (var match in matches)
         {

@@ -42,6 +42,10 @@ public sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> log
                 LogHandled(logger, reference, path, nameof(ConflictException), conflict.Message);
                 result = Problem(StatusCodes.Status409Conflict, conflict.Message, ErrorCatalog.ConflictDetail, ErrorCatalog.Conflict, reference);
                 break;
+            case UnavailableException unavailable:
+                LogHandled(logger, reference, path, nameof(UnavailableException), unavailable.Message);
+                result = Problem(StatusCodes.Status503ServiceUnavailable, unavailable.Message, ErrorCatalog.UnavailableDetail, ErrorCatalog.Unavailable, reference);
+                break;
             case DbUpdateException dbUpdate:
                 LogUnexpected(logger, dbUpdate, reference, path);
                 result = Problem(StatusCodes.Status409Conflict, ErrorCatalog.ConflictTitle, ErrorCatalog.ConflictDetail, ErrorCatalog.Conflict, reference);
@@ -101,6 +105,7 @@ public static class ErrorCatalog
     public const string Unauthorized = "unauthorized";
     public const string Unexpected = "unexpected_error";
     public const string TooManyRequests = "too_many_requests";
+    public const string Unavailable = "unavailable";
 
     public const string TooManyRequestsTitle = "Muitas solicitações em pouco tempo.";
     public const string TooManyRequestsDetail = "Aguarde um minuto e tente de novo.";
@@ -110,6 +115,7 @@ public static class ErrorCatalog
     public const string NotFoundDetail = "O item pode ter sido removido. Atualize a página e tente de novo.";
     public const string ConflictTitle = "Não foi possível salvar: os dados entram em conflito com um registro existente.";
     public const string ConflictDetail = "Confira se o item já existe ou se está em uso e tente novamente.";
+    public const string UnavailableDetail = "Confira se o serviço está ligado e tente de novo.";
     public const string BadRequestTitle = "Não conseguimos entender a solicitação.";
     public const string BadRequestDetail = "Atualize a página e tente novamente.";
     public const string UnauthorizedTitle = "Acesso não autorizado.";

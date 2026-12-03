@@ -4,6 +4,7 @@ using Griffy.Domain.Common;
 using Griffy.Domain.Competition;
 using Griffy.Domain.Competition.Engine;
 using Griffy.Domain.Draw;
+using Griffy.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
 namespace Griffy.Application.Draws;
@@ -22,7 +23,9 @@ public sealed record DrawSummaryDto(
     DateTimeOffset? CancelledAt,
     string? CancelReason);
 
-public sealed record PresentationEntrant(Guid Id, string Name, string Platform, string? PhotoPath);
+/// <param name="Team">Ultimate Team: the player's UT team in the championship's version. Clubs: the captain's name.</param>
+/// <param name="TeamImagePath">Ultimate Team: the UT crest. Clubs: the captain's photo.</param>
+public sealed record PresentationEntrant(Guid Id, string Name, string Platform, string? PhotoPath, string? Team = null, string? TeamImagePath = null);
 
 public sealed record PresentationClub(Guid Id, string Name, string? ShortName, int StarsTenths, string? CrestPath, string PrimaryColor, string? SecondaryColor);
 
@@ -36,7 +39,8 @@ public sealed record DrawPresentationDto(
     IReadOnlyList<PresentationClub> Clubs,
     IReadOnlyList<DrawGroup> Groups,
     IReadOnlyList<DrawStep> Steps,
-    string? Seed);
+    string? Seed,
+    Modality Modality = Modality.RealClubs);
 
 public sealed record PrepareDrawInput(Guid DivisionId, bool IsTest);
 
@@ -102,8 +106,10 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutSe
 
         var participantIds = inputs.Pools.SelectMany(p => p.Entrants).Select(e => e.Id).ToList();
         var photos = await Competitors.ImagesAsync(db, participantIds, ct);
+        var teams = await EntrantTeamsAsync(season, participantIds, ct);
         var entrants = inputs.Pools.SelectMany(p => p.Entrants)
-            .Select(e => new PresentationEntrant(e.Id, e.Name, e.Platform, photos.GetValueOrDefault(e.Id))).ToList();
+            .Select(e => new PresentationEntrant(e.Id, e.Name, e.Platform, photos.GetValueOrDefault(e.Id),
+                teams.GetValueOrDefault(e.Id).Name, teams.GetValueOrDefault(e.Id).Image)).ToList();
 
         var editionIds = result.Clubs.Select(c => c.ClubId).ToList();
         var clubRows = await db.ClubEditions.AsNoTracking().Where(e => editionIds.Contains(e.Id))
@@ -118,7 +124,33 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutSe
 
         return new DrawPresentationDto(
             Summary(draw, season), season.Name, season.Edition, version, entrants, clubs, result.Groups, result.Steps,
-            draw.Status == DrawStatus.Confirmed ? draw.Seed : null);
+            draw.Status == DrawStatus.Confirmed ? draw.Seed : null, season.Modality);
+    }
+
+    /// <summary>What the presentation shows next to each entrant: the UT team (Ultimate Team) or the captain (Clubs).</summary>
+    private async Task<Dictionary<Guid, (string? Name, string? Image)>> EntrantTeamsAsync(Season season, List<Guid> ids, CancellationToken ct)
+    {
+        if (season.Modality == Modality.UltimateTeam)
+        {
+            var uts = await db.UltimateTeams.AsNoTracking().Where(t => t.GameVersionId == season.GameVersionId && ids.Contains(t.ParticipantId)).ToListAsync(ct);
+            var crestIds = uts.Where(t => t.CrestAssetId != null).Select(t => t.CrestAssetId!.Value).ToList();
+            var crests = await db.Assets.AsNoTracking().Where(a => crestIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.StorageKey, ct);
+            return uts.ToDictionary(t => t.ParticipantId,
+                t => ((string?)t.Name, t.CrestAssetId is { } crest ? crests.GetValueOrDefault(crest) : null));
+        }
+
+        if (season.Modality == Modality.Clubs)
+        {
+            var captains = await db.RosterEntries.AsNoTracking()
+                .Where(e => e.SeasonId == season.Id && e.LeftAt == null && e.Role == RosterRole.Captain && ids.Contains(e.TeamId)).ToListAsync(ct);
+            var captainIds = captains.Select(c => c.ParticipantId).ToList();
+            var names = await Competitors.NamesAsync(db, captainIds, ct);
+            var photos = await Competitors.ImagesAsync(db, captainIds, ct);
+            return captains.GroupBy(c => c.TeamId).ToDictionary(g => g.Key,
+                g => ((string?)names.GetValueOrDefault(g.First().ParticipantId), photos.GetValueOrDefault(g.First().ParticipantId)));
+        }
+
+        return [];
     }
 
     public async Task<DrawSummaryDto> ConfirmAsync(Guid drawId, CancellationToken ct)

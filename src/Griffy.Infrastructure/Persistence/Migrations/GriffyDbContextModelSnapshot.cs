@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203041033_PublicFlows";
+    public override string LastMigrationId => "20261203155136_TeamMembers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1148,6 +1148,40 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("teams", "griffy");
             });
 
+        modelBuilder.Entity("Griffy.Domain.Teams.TeamMember", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("JoinedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("LeftAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("ParticipantId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Role")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("TeamId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ParticipantId")
+                    .IsUnique()
+                    .HasFilter("\"LeftAt\" IS NULL");
+
+                b.HasIndex("TeamId");
+
+                b.ToTable("team_members", "griffy");
+            });
+
         modelBuilder.Entity("Griffy.Domain.Catalog.Club", b =>
             {
                 b.HasOne("Griffy.Domain.Assets.Asset", null)
@@ -1526,6 +1560,21 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Griffy.Domain.Catalog.Platform", null)
                     .WithMany()
                     .HasForeignKey("PlatformId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Teams.TeamMember", b =>
+            {
+                b.HasOne("Griffy.Domain.Participants.Participant", null)
+                    .WithMany()
+                    .HasForeignKey("ParticipantId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Griffy.Domain.Teams.Team", null)
+                    .WithMany()
+                    .HasForeignKey("TeamId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
             });

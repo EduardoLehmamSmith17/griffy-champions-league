@@ -100,7 +100,7 @@ public static class PublicHonoursBuilder
         var seasons = await CareerSeasonsAsync(db, includeDemo, withClubs: true, ct);
         var modalities = await db.Seasons.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.Modality, ct);
         var hidden = await db.Seasons.AsNoTracking()
-            .Where(s => !includeDemo && (s.IsDemo || s.ArchivedAt != null))
+            .Where(s => (!includeDemo && s.IsDemo) || s.ArchivedAt != null)
             .Select(s => s.Id).ToHashSetAsync(ct);
         var demoPeople = includeDemo ? [] : await db.Participants.AsNoTracking().Where(p => p.IsDemo).Select(p => p.Id).ToHashSetAsync(ct);
 
