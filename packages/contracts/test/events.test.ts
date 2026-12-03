@@ -24,4 +24,11 @@ describe('public events contract (MVP 3, E1)', () => {
     expect(() => parseEvents(withEvent({ competitions: [] }))).toThrow();
     expect(() => parseEvents(withEvent({ name: '<' }))).toThrow();
   });
+
+  it('carries the public slots and decisions of a final (E5)', () => {
+    const final = parseEvents(fixture).events[1]?.final;
+    expect(final?.slots[0]?.substitute).toBe(true);
+    expect(final?.decisions[0]?.kind).toBe('Decline');
+    expect(() => parseEvents(withEvent({ final: { ...final, privateNote: 'x' } }))).toThrow();
+  });
 });

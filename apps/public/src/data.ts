@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { unknownPerson, type Person, type PersonOf } from '@griffy/ui';
 import {
   parseDashboard,
+  parseEvents,
   parseHallOfFame,
   parseManifest,
   parseMatches,
@@ -14,6 +15,7 @@ import {
   parseTeams,
   parseTransparency,
   type PublicDashboard,
+  type PublicEvents,
   type PublicHallOfFame,
   type PublicManifest,
   type PublicMatches,
@@ -266,4 +268,12 @@ export const useRegulations = () =>
     schemaVersion: 1,
     generatedAt,
     regulations: [],
+  }));
+
+/** MVP 3 (D20/D25): events.json, only published with the "events" flag on; absent means no events. */
+export const useEvents = () =>
+  usePublishedFile<PublicEvents>('events', parseEvents, (generatedAt) => ({
+    schemaVersion: 1,
+    generatedAt,
+    events: [],
   }));

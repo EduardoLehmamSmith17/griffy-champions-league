@@ -12,6 +12,7 @@ import {
   tieBreakerLabels,
   type PublicSeason,
 } from '@griffy/contracts';
+import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Badge, Card, EmptyState, PageHeader, PlayerChip } from '@griffy/ui';
 import { CalendarLink } from './calendar-link';
@@ -38,9 +39,6 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
 
 export function CurrentSeasonPage({ page }: { page: PublicPage }) {
   const { manifest, seasons, current } = useCurrentSeason();
-  const standings = useStandings();
-  const personOf = usePeople(current?.id);
-  const stats = useStats();
 
   if (manifest.isPending || (manifest.isSuccess && seasons.isPending)) {
     return (
@@ -66,6 +64,25 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
     );
   }
 
+  return <SeasonView season={current} />;
+}
+
+/**
+ * One championship: header, progress (bracket and tables), divisions with entrants and the engine rules.
+ * Shared by "Campeonato atual" and the competition page of an event (E5).
+ */
+export function SeasonView({
+  season: current,
+  before,
+  actions,
+}: {
+  season: PublicSeason;
+  before?: ReactNode;
+  actions?: ReactNode;
+}) {
+  const standings = useStandings();
+  const personOf = usePeople(current.id);
+  const stats = useStats();
   const modality = seasonModality(current);
   const ultimateTeam = modality === 'UltimateTeam';
   const clubs = modality === 'Clubs';
@@ -75,6 +92,7 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
 
   return (
     <>
+      {before}
       <PageHeader
         eyebrow={
           modality === 'RealClubs'
@@ -84,8 +102,9 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
         title={`${current.name} · ${current.edition}`}
         description={seasonStatusLabels[current.status]}
       />
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <CalendarLink kind="season" id={current.id} label="Adicionar jogos ao calendário" />
+        {actions}
       </div>
       <div className="mb-6">
         <SeasonProgress season={current} standings={standings.data} personOf={personOf} />

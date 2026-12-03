@@ -79,6 +79,20 @@ public sealed class FinalTests(ApiWithDatabase api) : IClassFixture<ApiWithDatab
         slot.Substitute.ShouldBeTrue();
         (await RegistrationsAsync(client, final)).Select(r => r.ParticipantId).ShouldBe([pa[1]]);
 
+        // E5: the slots and the decision are public in events.json once the final leaves the draft.
+        (await client.PostAsync($"/api/seasons/{final}/open-registration", null, Ct)).EnsureSuccessStatusCode();
+        using (var events = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(api.PublishRoot, "events.json"), Ct)))
+        {
+            var published = events.RootElement.GetProperty("events").EnumerateArray().Single(e => e.GetProperty("id").GetGuid() == cup).GetProperty("final");
+            published.GetProperty("seasonId").GetGuid().ShouldBe(final);
+            var slot0 = published.GetProperty("slots").EnumerateArray().Single(x => x.GetProperty("sourceSeasonId").GetGuid() == a);
+            slot0.GetProperty("participantId").GetGuid().ShouldBe(pa[1]);
+            slot0.GetProperty("substitute").GetBoolean().ShouldBeTrue();
+            var note = published.GetProperty("decisions")[0];
+            note.GetProperty("kind").GetString().ShouldBe("Decline");
+            note.GetProperty("publicNote").GetString().ShouldBe("Viagem marcada.");
+        }
+
         var decision = declined.Decisions.Single();
         var undone = await api.ReadAsync<FinalDto>(await client.PostAsync($"/api/events/{cup}/final/decisions/{decision.Id}/revoke", null, Ct));
         undone.Slots.Single(s => s.SourceSeasonId == a).ParticipantId.ShouldBe(pa[0]);

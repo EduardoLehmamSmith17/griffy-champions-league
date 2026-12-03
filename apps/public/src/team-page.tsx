@@ -9,6 +9,8 @@ import {
 } from '@griffy/contracts';
 import { Avatar, Badge, Card, EmptyState, PageHeader, PlayerChip } from '@griffy/ui';
 import { CalendarLink } from './calendar-link';
+import { FollowButton } from './follow-button';
+import { CompetitorAgenda } from './highlights';
 import { imageUrl, useMatches, usePeople, useSeasons, useStandings, useTeams } from './data';
 
 const kickOff = new Intl.DateTimeFormat('pt-BR', {
@@ -76,10 +78,12 @@ export function TeamPage() {
             />
           </div>
         </div>
-        <div className="ml-auto">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <CalendarLink kind="team" id={team.id} label="Jogos no calendário" />
+          <FollowButton kind="teams" id={team.id} name={team.name} />
         </div>
       </div>
+      <CompetitorAgenda id={team.id} />
       <div className="flex flex-col gap-4">
         {team.seasons.map((entry) => {
           const row = standings.data?.tables

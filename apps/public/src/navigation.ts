@@ -3,17 +3,22 @@ import {
   CalendarDays,
   Crown,
   House,
+  LayoutGrid,
+  Radio,
   ShieldCheck,
   Swords,
   Table2,
   Trophy,
   Users,
 } from 'lucide-react';
+import type { FeatureFlag } from '@griffy/contracts';
 import type { NavItem } from '@griffy/ui';
 
 export interface PublicPage extends NavItem {
   description: string;
   emptyTitle: string;
+  /** Shown in the menu only when the manifest turns this feature on (ADR-010). */
+  feature?: FeatureFlag;
 }
 
 export const publicPages = [
@@ -23,6 +28,22 @@ export const publicPages = [
     icon: House,
     description: 'Último campeão, campeonato em andamento, destaques e próximos jogos.',
     emptyTitle: 'Nenhum dado publicado ainda',
+  },
+  {
+    to: '/ao-vivo',
+    label: 'Ao vivo',
+    icon: Radio,
+    description: 'Campeonatos em andamento e os jogos de hoje, de todos os eventos.',
+    emptyTitle: 'Nada acontecendo agora',
+    feature: 'events',
+  },
+  {
+    to: '/eventos',
+    label: 'Eventos',
+    icon: LayoutGrid,
+    description: 'Todos os eventos, com filtros por situação, modalidade, plataforma e período.',
+    emptyTitle: 'Nenhum evento publicado',
+    feature: 'events',
   },
   {
     to: '/campeonato',

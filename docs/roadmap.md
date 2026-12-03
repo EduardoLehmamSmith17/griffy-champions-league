@@ -31,7 +31,7 @@
 | MVP 2 — M1 e M2 (branch `mvp2`) | Concluídos em 02/12/2026: modalidade e competidor genérico; Ultimate Team (time UT por versão, sorteio sem clubes, restrições de elenco, print do elenco por partida). Ver capítulo "MVP 2" |
 | MVP 2 — M3 e M4 (branch `mvp2`) | Concluídos em 02/12/2026: evento longo ou tiro curto, horário por partida, WO pendente com confirmação em um clique, grade automática do tiro curto, calendários `.ics`, mensagem pronta no WhatsApp; Clubs com times, elencos, capitão e vice, prazo de inscrição e página pública do time. Ver capítulo "MVP 2" |
 | MVP 2 — M5 a M9 (branch `mvp2`) | Concluídos em 03/12/2026: súmula e estatísticas individuais (opcionais); escrita pública segura (Worker, convites assinados, fila de aprovação); links do capitão, de jogadores e do participante; check-in e resultado pelo link; Hall da Fama geral e por modalidade (DP-30); Clubs na carreira de quem jogou (DP-31). Worker sem deploy. Ver capítulo "MVP 2" |
-| MVP 3 — E0 a E4 (na branch `mvp2`) | Concluídos em 03/12/2026: D20–D28, ADR-008/009/010, flags de funcionalidade, Evento (avulso e paralelo independente), migration de eventos avulsos, tela Eventos no admin, `events.json`, regras de participação R1–R6/R8/R9 com garantia no banco e unificação de duplicados, distribuição verificável entre paralelas, pool de clubes compartilhado/escalonado, final com vagas automáticas, conflito de clubes e séries com acesso e rebaixamento. Ver capítulo "MVP 3" |
+| MVP 3 — E0 a E5 (na branch `mvp2`) | Concluídos em 03/12/2026: D20–D28, ADR-008/009/010, flags de funcionalidade, Evento (avulso e paralelo independente), migration de eventos avulsos, tela Eventos no admin, `events.json`, regras de participação R1–R6/R8/R9 com garantia no banco e unificação de duplicados, distribuição verificável entre paralelas, pool de clubes compartilhado/escalonado, final com vagas automáticas, conflito de clubes, séries com acesso e rebaixamento, e no site público hub de eventos, "Ao vivo", página do evento, da competição e da partida, e "Seguir" sem login. Ver capítulo "MVP 3" |
 | MVP 2 — M10 (release) | Preparado em 03/12/2026 (documentação, revisão de segurança, rollback). **Aguardando confirmação do organizador** para backup, PR pronto, merge, migrations em produção e publicação |
 
 ## MVP 2 (branch `mvp2`)
@@ -357,8 +357,8 @@ produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo f
 | E2 | Regras de participação R1–R9 e identidade | Concluído em 03/12/2026 (R4 entregue no E4, R7 na Parte B) |
 | E3 | Distribuição entre paralelas e pool de clubes | Concluído em 03/12/2026 (DP-41 a DP-44) |
 | E4 | Finais e regras de classificação | Concluído em 03/12/2026 (DP-45 a DP-48) |
-| E5 | Visibilidade no site público | Próximo |
-| E6 | Estatísticas consolidadas e Griffy Rating | Pendente |
+| E5 | Visibilidade no site público | Concluído em 03/12/2026 |
+| E6 | Estatísticas consolidadas e Griffy Rating | Próximo |
 | E7 | Escala do site público | Pendente |
 | E8 | Segurança e LGPD | Pendente |
 | E9 | Integração com o MVP 2 | Simplificado: a categoria já é a modalidade desde o E2 |
@@ -452,6 +452,28 @@ produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo f
   jogo classificatório, convites, quatro modos de conflito, sorteio de clubes e vetores), TypeScript (vetores e
   adulteração), integração (final bloqueada até as vagas, R4, desistência desfeita, sorteio de clubes verificável,
   próxima edição com acesso e rebaixamento).
+
+### E5 — entregue
+
+- Site público (menu só com a flag `events`): **Eventos** (hub com filtros por situação, modalidade, plataforma e
+  ano) e **Ao vivo** (campeonatos em andamento e jogos de hoje, horário de São Paulo, de todos os eventos).
+- **Página do evento**: visão geral, situação e período derivados, campeonatos com o papel (Série A, chave, final),
+  vagas da final com o registro público de desistências e jogos classificatórios, chaveamento da final, agenda
+  unificada (próximos e últimos) e números simples do evento (os consolidados completos são do E6).
+- **Página da competição** (`/campeonatos/{id}`) e **da partida** (`/partidas/{id}`), com trilha "Eventos › evento ›
+  campeonato › partida" para voltar a qualquer nível. O placar na lista de jogos leva à partida.
+- **Seguir sem login**: jogadores, times e campeonatos; só ids públicos no `localStorage` deste navegador, nada vai
+  para servidor. Valor adulterado é descartado; navegador que recusa salvar mantém a escolha só na aba e avisa. No
+  início, "Seguindo": próximo adversário, meus jogos e minhas competições.
+- **Link pessoal do jogador/time**: o perfil mostra competições ativas em todos os eventos, próximos jogos e últimos
+  resultados, além do calendário `.ics` que já existia.
+- `events.json` ganhou `level` por campeonato, `promotion`/`relegation` e `final` (vagas e decisões públicas). Ainda
+  não publicado em produção (flag desligada), então segue na versão 1.
+- Testes: unitários (situação, período, agenda, jogos do dia, próximo adversário, ordem das séries, armazenamento
+  do seguir com falha e valor adulterado), contrato (final no fixture), integração (vagas e decisão publicadas) e
+  E2E em desktop e celular (menu só com a flag, filtros, evento → competição → partida e volta, Ao vivo, seguir pelo
+  teclado e ver destaques, navegador sem armazenamento, valor adulterado sem XSS, nomes acessíveis, um h1 por
+  página e sem rolagem horizontal).
 
 ## Decisões pendentes
 

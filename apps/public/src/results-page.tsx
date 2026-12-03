@@ -19,6 +19,7 @@ import {
   StandingsTable,
   type PersonOf,
 } from '@griffy/ui';
+import { Link } from '@tanstack/react-router';
 import { useMatches, usePeople, useShownSeason, useStandings } from './data';
 import type { PublicPage } from './navigation';
 
@@ -78,47 +79,60 @@ export function GamesPage({ page }: { page: PublicPage }) {
         title={`${page.label} · ${season.name}`}
         description={season.edition}
       />
-      <div className="flex flex-col gap-6">
-        {season.divisions.map((division) => {
-          const games = list.filter((m) => m.divisionId === division.id);
-          if (games.length === 0) return null;
-          return (
-            <section key={division.id} className="flex flex-col gap-3">
-              <h2 className="font-display text-xl font-semibold">{division.name}</h2>
-              {matchSections(games).map((section) => {
-                const resting = section.knockout ? [] : restingInRound(games, section.matches[0]?.round ?? 0);
-                return (
-                  <Card
-                    key={section.key}
-                    className={
-                      section.knockout ? 'flex flex-col gap-1 border-gold-700' : 'flex flex-col gap-1'
-                    }
-                  >
-                    <h3 className="text-sm font-semibold uppercase tracking-wider text-charcoal-300">
-                      {section.title}
-                    </h3>
-                    {resting.length > 0 ? (
-                      <p className="text-xs text-charcoal-400" data-testid="resting">
-                        Folga nesta rodada: {resting.map((id) => personOf(id).name).join(', ')}
-                      </p>
-                    ) : null}
-                    <ul className="flex flex-col divide-y divide-charcoal-800">
-                      {section.matches.map((m) => (
-                        <GameRow key={m.id} match={m} personOf={personOf} />
-                      ))}
-                    </ul>
-                  </Card>
-                );
-              })}
-            </section>
-          );
-        })}
-      </div>
+      <SeasonGames season={season} games={list} personOf={personOf} />
     </>
   );
 }
 
-function GameRow({ match, personOf }: { match: PublicMatch; personOf: PersonOf }) {
+/** Matches of one championship by division and round (Jogos and the competition page, E5). */
+export function SeasonGames({
+  season,
+  games: list,
+  personOf,
+}: {
+  season: PublicSeason;
+  games: readonly PublicMatch[];
+  personOf: PersonOf;
+}) {
+  return (
+    <div className="flex flex-col gap-6">
+      {season.divisions.map((division) => {
+        const games = list.filter((m) => m.divisionId === division.id);
+        if (games.length === 0) return null;
+        return (
+          <section key={division.id} className="flex flex-col gap-3">
+            <h2 className="font-display text-xl font-semibold">{division.name}</h2>
+            {matchSections(games).map((section) => {
+              const resting = section.knockout ? [] : restingInRound(games, section.matches[0]?.round ?? 0);
+              return (
+                <Card
+                  key={section.key}
+                  className={section.knockout ? 'flex flex-col gap-1 border-gold-700' : 'flex flex-col gap-1'}
+                >
+                  <h3 className="text-sm font-semibold uppercase tracking-wider text-charcoal-300">
+                    {section.title}
+                  </h3>
+                  {resting.length > 0 ? (
+                    <p className="text-xs text-charcoal-400" data-testid="resting">
+                      Folga nesta rodada: {resting.map((id) => personOf(id).name).join(', ')}
+                    </p>
+                  ) : null}
+                  <ul className="flex flex-col divide-y divide-charcoal-800">
+                    {section.matches.map((m) => (
+                      <GameRow key={m.id} match={m} personOf={personOf} />
+                    ))}
+                  </ul>
+                </Card>
+              );
+            })}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+export function GameRow({ match, personOf }: { match: PublicMatch; personOf: PersonOf }) {
   const corrected = match.history.filter((e) => e.publicReason);
   return (
     <li className="flex flex-col gap-1 py-2" data-testid="game">
@@ -134,9 +148,14 @@ function GameRow({ match, personOf }: { match: PublicMatch; personOf: PersonOf }
             withClub
             className="flex-row-reverse justify-self-end text-right [&>span:last-child]:items-end"
           />
-          <span className="text-center font-display text-lg font-bold whitespace-nowrap text-gold-300">
+          <Link
+            to="/partidas/$matchId"
+            params={{ matchId: match.id }}
+            className="text-center font-display text-lg font-bold whitespace-nowrap text-gold-300 hover:underline"
+            title="Detalhes da partida"
+          >
             {match.state === 'Voided' ? '—' : formatScore(match)}
-          </span>
+          </Link>
           <PlayerChip person={personOf(match.awayId)} withClub className="justify-self-start" />
         </div>
         <span className="flex items-center justify-end gap-2">

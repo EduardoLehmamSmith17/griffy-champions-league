@@ -3,6 +3,8 @@ import { ArrowLeft } from 'lucide-react';
 import { identityKindLabels, modalityLabels, type PublicPlayerStats } from '@griffy/contracts';
 import { Avatar, Badge, Card, EmptyState, FormStrip, PageHeader, PlayerRecords } from '@griffy/ui';
 import { CalendarLink } from './calendar-link';
+import { FollowButton } from './follow-button';
+import { CompetitorAgenda } from './highlights';
 import { imageUrl, useCurrentSeason, usePeople, useParticipants, useStats, useTeams } from './data';
 
 /** Player profile: season and career numbers published in stats.json (calculated by the API). */
@@ -91,9 +93,11 @@ export function PlayerPage() {
           </div>
         </div>
       </div>
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <CalendarLink kind="participant" id={player.id} label="Meus jogos no calendário" />
+        <FollowButton kind="participants" id={player.id} name={player.displayName} />
       </div>
+      <CompetitorAgenda id={player.id} />
       {clubsTeams.length > 0 ? (
         <ul className="mb-6 flex flex-wrap gap-3" aria-label="Times de Clubs" data-testid="clubs-teams">
           {clubsTeams.map((team) => (

@@ -46,6 +46,10 @@ Mudanças relevantes para o organizador e para quem joga. Formato inspirado em
   com quatro regras e sorteio verificável de clube novo de mesmas estrelas.
 - **Séries com acesso e rebaixamento** (E4): papel Série A–E no evento e "Criar próxima edição" com os jogadores
   já movidos.
+- **Site público por eventos** (E5): menu Eventos (filtros) e Ao vivo; páginas do evento (agenda unificada, vagas e
+  chaveamento da final), da competição e da partida, com trilha de volta. "Seguir" jogadores, times e campeonatos
+  sem login (só no navegador) com próximo adversário e meus jogos no início; perfil com competições ativas e
+  próximos jogos.
 - **Identidade única** (R6): EA ID, PSN, Xbox e Nintendo pertencem a um só participante; possíveis duplicados
   aparecem em Participantes com o botão "Unificar" (auditado, só para cadastro sem histórico).
 

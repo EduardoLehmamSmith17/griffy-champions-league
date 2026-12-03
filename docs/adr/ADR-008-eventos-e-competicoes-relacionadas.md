@@ -36,6 +36,12 @@ estatísticas, regulamento e sorteio de cada um.
 - O sorteio de clube novo para finalistas em conflito usa a mesma tabela e o mesmo ciclo da distribuição
   (`event_distributions`, algoritmo `griffy-clubs/1`, ADR-003).
 
+## Como ficou no E5 (03/12/2026)
+
+- `events.json` passou a levar o nível das séries, acesso e rebaixamento e as vagas públicas da final (com as
+  decisões). Situação, período, modalidades e plataformas do evento continuam derivados no site a partir de
+  `seasons.json` e `matches.json`, nunca gravados.
+
 ## Alternativas
 
 - `EventId` opcional (sem evento = avulso): menos linhas, mas dois caminhos de código para sempre e contradiz D20

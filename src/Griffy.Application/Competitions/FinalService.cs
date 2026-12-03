@@ -297,7 +297,13 @@ public sealed class FinalService(IAppDbContext db, TimeProvider clock, SeasonSer
     }
 
     /// <summary>The slots of the final from the competitions of its event (same modality) and the active decisions.</summary>
-    private async Task<Resolution> ResolveAsync(Season final, CancellationToken ct)
+    private Task<Resolution> ResolveAsync(Season final, CancellationToken ct) => ResolveAsync(db, final, ct);
+
+    /// <summary>Same resolution, for the public events.json (E5: the slots and decisions of a final are public).</summary>
+    internal static async Task<IReadOnlyList<FinalSlot>> PublicSlotsAsync(IAppDbContext db, Season final, CancellationToken ct) =>
+        (await ResolveAsync(db, final, ct)).Slots;
+
+    private static async Task<Resolution> ResolveAsync(IAppDbContext db, Season final, CancellationToken ct)
     {
         var rules = final.Qualification ?? QualificationRules.Default;
         var sourceSeasons = (await db.Seasons.AsNoTracking()
@@ -321,7 +327,7 @@ public sealed class FinalService(IAppDbContext db, TimeProvider clock, SeasonSer
         return new Resolution(slots, rankings.ToDictionary(r => r.SeasonId), registrations);
     }
 
-    private sealed record Resolution(
+    internal sealed record Resolution(
         IReadOnlyList<FinalSlot> Slots,
         IReadOnlyDictionary<Guid, CompetitionRanking> Sources,
         IReadOnlyDictionary<Guid, Registration> SourceRegistrations);
