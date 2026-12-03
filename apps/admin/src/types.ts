@@ -358,6 +358,8 @@ export interface DivisionConfig {
   clubPool?: string[] | null;
   /** Entry fee per player, in cents (prize: champion 50%, runner-up 30%, administration 20%). */
   entryFeeCents?: number | null;
+  /** E3 tiered pool: highest stars of this competition's band; null = 5★. */
+  maximumStarsTenths?: number | null;
 }
 
 export interface Registration {
@@ -449,6 +451,41 @@ export interface LeagueEvent {
   isArchived: boolean;
   createdAt: string;
   competitions: EventCompetition[];
+  clubPool: ClubPoolMode;
+}
+
+/** E3: how the Real Clubs parallels of an event get their clubs. */
+export type ClubPoolMode = 'Separate' | 'Shared' | 'Tiered';
+
+export const clubPoolLabels: Record<ClubPoolMode, string> = {
+  Separate: 'Separado — cada chave monta o próprio pool',
+  Shared: 'Compartilhado — os mesmos clubes em todas as chaves',
+  Tiered: 'Escalonado — cada chave na sua faixa de estrelas',
+};
+
+export type DistributionMode = 'random' | 'zigzag';
+
+export interface DistributionMember {
+  id: string;
+  name: string;
+  platform: string;
+}
+
+/** E3: verifiable distribution of players between the parallels of an event. */
+export interface Distribution {
+  id: string;
+  eventId: string;
+  status: 'Committed' | 'Confirmed' | 'Cancelled' | 'Superseded';
+  mode: DistributionMode;
+  byPlatform: boolean;
+  players: number;
+  commitment: string;
+  inputsHash: string;
+  createdAt: string;
+  confirmedAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  targets: { seasonId: string; name: string; members: DistributionMember[] }[];
 }
 
 export interface Prize {

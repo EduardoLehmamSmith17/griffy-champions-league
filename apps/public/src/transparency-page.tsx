@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
 import { CircleCheck, CircleX, ShieldCheck } from 'lucide-react';
 import {
+  DISTRIBUTION_ALGORITHM,
+  distributionInputsSchema,
   drawInputsSchema,
   drawStatusLabels,
+  inputNames,
   verifyDraw,
   type DrawVerification,
   type PublicDraw,
@@ -70,19 +73,16 @@ export function TransparencyPage({ page }: { page: PublicPage }) {
 function DrawCard({ draw }: { draw: PublicDraw }) {
   const [verification, setVerification] = useState<DrawVerification | null>(null);
   const [checking, setChecking] = useState(false);
+  const isDistribution = draw.algorithm === DISTRIBUTION_ALGORITHM;
   const inputs = useMemo(
     () => drawInputsSchema.safeParse(JSON.parse(draw.inputsCanonical)),
     [draw.inputsCanonical],
   );
-  const names = useMemo(() => {
-    const map = new Map<string, string>();
-    if (inputs.success) {
-      for (const pool of inputs.data.pools) for (const e of pool.entrants) map.set(e.id, e.name);
-      for (const c of [...(inputs.data.clubs?.guaranteed ?? []), ...(inputs.data.clubs?.cutoffBand ?? [])])
-        map.set(c.id, c.name);
-    }
-    return map;
-  }, [inputs]);
+  const distribution = useMemo(
+    () => distributionInputsSchema.safeParse(JSON.parse(draw.inputsCanonical)),
+    [draw.inputsCanonical],
+  );
+  const names = useMemo(() => inputNames(draw.inputsCanonical), [draw.inputsCanonical]);
 
   async function verify() {
     if (!draw.seed || !draw.result) return;
@@ -153,6 +153,28 @@ function DrawCard({ draw }: { draw: PublicDraw }) {
         </details>
       ) : null}
 
+      {isDistribution && distribution.success ? (
+        <details className="rounded-lg bg-charcoal-900 p-3 text-sm">
+          <summary className="cursor-pointer font-medium">Entradas publicadas antes da distribuição</summary>
+          <p className="mt-2 text-xs text-charcoal-400">
+            {distribution.data.mode === 'zigzag'
+              ? 'Zigue-zague pela ordem publicada (1º → primeira chave, 2º → segunda… e volta).'
+              : 'Sorteio: cada lista é embaralhada e distribuída em rodízio entre as chaves.'}{' '}
+            Chaves: {distribution.data.targets.map((t) => t.name).join(', ')}.
+          </p>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            {distribution.data.buckets.map((bucket) => (
+              <div key={bucket.platforms.join('+')}>
+                <p className="text-xs uppercase tracking-wider text-charcoal-400">
+                  {bucket.platforms.join(' + ')}
+                </p>
+                <p className="mt-1 text-charcoal-300">{bucket.entrants.map((e) => e.name).join(', ')}</p>
+              </div>
+            ))}
+          </div>
+        </details>
+      ) : null}
+
       {draw.status === 'Cancelled' && draw.cancelReason ? (
         <p className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm text-warning">
           Cancelado em {draw.cancelledAt ? dateFormatter.format(new Date(draw.cancelledAt)) : '—'}:{' '}
@@ -164,7 +186,9 @@ function DrawCard({ draw }: { draw: PublicDraw }) {
         <div className="grid gap-3 md:grid-cols-2">
           {draw.result.groups.map((group) => (
             <div key={group.name} className="rounded-lg bg-charcoal-900 p-3 text-sm">
-              <p className="font-display font-semibold text-gold-300">Grupo {group.name}</p>
+              <p className="font-display font-semibold text-gold-300">
+                {isDistribution ? group.name : `Grupo ${group.name}`}
+              </p>
               <ul className="mt-1 space-y-0.5 text-charcoal-300">
                 {group.participantIds.map((id) => (
                   <li key={id}>{names.get(id) ?? id}</li>

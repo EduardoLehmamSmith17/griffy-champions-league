@@ -346,16 +346,12 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutSe
         DrawClubs? clubs = null;
         if (season.Modality.UsesCatalogClubs() && config.ClubAllocation == ClubAllocationMode.DrawFromStarPool)
         {
-            var catalog = await db.ClubEditions.AsNoTracking()
-                .Where(e => e.GameVersionId == season.GameVersionId && e.IsActive && e.StarsTenths >= config.MinimumStarsTenths)
-                .Join(db.Clubs.AsNoTracking().Where(c => c.IsActive), e => e.ClubId, c => c.Id, (e, c) => new { e.Id, e.StarsTenths, c.Name })
-                .ToListAsync(ct);
-            catalog = [.. catalog.Where(c => config.AllowsClub(c.Id, c.StarsTenths))];
-            var pool = ClubPoolBuilder.Build(catalog.Select(c => new ClubCandidate(c.Id, c.StarsTenths)), entrants.Count, config.MinimumStarsTenths)
-                ?? throw new DomainValidationException("clubs", "Clubes insuficientes para todos os inscritos (catálogo da versão ou clubes escolhidos).");
-            var byId = catalog.ToDictionary(c => c.Id);
-            DrawClub Club(ClubCandidate c) => new(c.ClubEditionId, byId[c.ClubEditionId].Name, c.StarsTenths);
-            clubs = new DrawClubs([.. pool.Guaranteed.Select(Club)], [.. pool.CutoffBand.Select(Club)], pool.CutoffSlots);
+            var mode = season.Role == CompetitionRole.Parallel
+                ? await db.Events.AsNoTracking().Where(e => e.Id == season.EventId).Select(e => e.ClubPool).FirstOrDefaultAsync(ct)
+                : ClubPoolMode.Separate;
+            clubs = mode == ClubPoolMode.Shared
+                ? await SharedPoolAsync(season, division, entrants.Count, ct)
+                : await StarPoolAsync(season, config, entrants.Count, tiered: mode == ClubPoolMode.Tiered, ct);
         }
 
         if (!config.HasGroups && config.Format != CompetitionFormat.Knockout && season.Modality.UsesCatalogClubs() && clubs is null)
@@ -364,6 +360,67 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutSe
         }
 
         return new DrawInputs(GriffyDraw.Algorithm, season.Id, division.Id, $"{season.Name} · {season.Edition}", division.Name, pools, clubs);
+    }
+
+    /// <summary>
+    /// DP-03 star pool of one competition. Tiered (E3): the band starts at the competition's maximum stars and, when it
+    /// is short of clubs, goes down half a star at a time below its minimum (decided on 03/12/2026).
+    /// </summary>
+    private async Task<DrawClubs> StarPoolAsync(Season season, DivisionConfig config, int slots, bool tiered, CancellationToken ct)
+    {
+        var catalog = await db.ClubEditions.AsNoTracking()
+            .Where(e => e.GameVersionId == season.GameVersionId && e.IsActive)
+            .Join(db.Clubs.AsNoTracking().Where(c => c.IsActive), e => e.ClubId, c => c.Id, (e, c) => new { e.Id, e.StarsTenths, c.Name })
+            .ToListAsync(ct);
+        catalog = [.. catalog.Where(c => config.AllowsClubInPool(c.Id, c.StarsTenths, tiered))];
+        var pool = ClubPoolBuilder.Build(catalog.Select(c => new ClubCandidate(c.Id, c.StarsTenths)), slots, config.PoolFloor(tiered))
+            ?? throw new DomainValidationException("clubs", "Clubes insuficientes para todos os inscritos (catálogo da versão ou clubes escolhidos).");
+        var byId = catalog.ToDictionary(c => c.Id);
+        DrawClub Club(ClubCandidate c) => new(c.ClubEditionId, byId[c.ClubEditionId].Name, c.StarsTenths);
+        return new DrawClubs([.. pool.Guaranteed.Select(Club)], [.. pool.CutoffBand.Select(Club)], pool.CutoffSlots);
+    }
+
+    /// <summary>
+    /// Shared pool (E3, decided on 03/12/2026): the first official draw of the event, made by a parallel with the most
+    /// players, fixes the clubs; every other parallel draws its clubs inside that same set (never repeated inside one
+    /// competition).
+    /// </summary>
+    private async Task<DrawClubs> SharedPoolAsync(Season season, Division division, int slots, CancellationToken ct)
+    {
+        var siblings = await db.Seasons.AsNoTracking()
+            .Where(s => s.EventId == season.EventId && s.Id != season.Id && s.ArchivedAt == null && s.Role == CompetitionRole.Parallel)
+            .ToListAsync(ct);
+        siblings = [.. siblings.Where(s => s.Modality.UsesCatalogClubs())];
+        var siblingIds = siblings.Select(s => s.Id).ToList();
+        var fixedBy = (await db.SeasonDraws.AsNoTracking()
+                .Where(d => siblingIds.Contains(d.SeasonId) && !d.IsTest && d.Status == DrawStatus.Confirmed)
+                .ToListAsync(ct))
+            .Where(d => d.Result.Clubs.Count > 0)
+            .OrderByDescending(d => d.Result.Clubs.Count).ThenBy(d => d.CreatedAt)
+            .FirstOrDefault();
+
+        if (fixedBy is null)
+        {
+            var largest = siblings.SelectMany(s => s.Divisions).Select(d => d.Registrations.Count).DefaultIfEmpty(0).Max();
+            if (slots < largest)
+            {
+                throw new DomainValidationException("clubs",
+                    $"Pool compartilhado: sorteie primeiro a paralela com mais inscritos ({largest}). Ela define os clubes de todas.");
+            }
+
+            return await StarPoolAsync(season, division.Config, slots, tiered: false, ct);
+        }
+
+        var ids = fixedBy.Result.Clubs.Select(c => c.ClubId).ToHashSet();
+        var published = GriffyDraw.ParseInputs(fixedBy.InputsCanonical).Clubs!;
+        var pool = published.Guaranteed.Concat(published.CutoffBand).Where(c => ids.Contains(c.Id)).DistinctBy(c => c.Id).ToList();
+        if (slots > pool.Count)
+        {
+            throw new DomainValidationException("clubs",
+                $"Pool compartilhado tem {pool.Count} clubes e esta paralela tem {slots} inscritos. Ajuste as inscrições.");
+        }
+
+        return slots == pool.Count ? new DrawClubs(pool, [], 0) : new DrawClubs([], pool, slots);
     }
 
     private static DrawSummaryDto Summary(SeasonDraw d, Season season) => new(

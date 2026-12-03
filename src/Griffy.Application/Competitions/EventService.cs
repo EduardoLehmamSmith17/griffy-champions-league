@@ -22,9 +22,11 @@ public sealed record EventDto(
     EventKind Kind,
     bool IsArchived,
     DateTimeOffset CreatedAt,
-    IReadOnlyList<EventCompetitionDto> Competitions);
+    IReadOnlyList<EventCompetitionDto> Competitions,
+    ClubPoolMode ClubPool = ClubPoolMode.Separate);
 
-public sealed record EventInput(string Name, string? Description);
+/// <param name="ClubPool">E3: pool of clubs of the Real Clubs parallels; null keeps the current one.</param>
+public sealed record EventInput(string Name, string? Description, ClubPoolMode? ClubPool = null);
 
 /// <summary>New parallel competition of an event, copying the whole configuration of another championship (no participants).</summary>
 public sealed record ParallelInput(Guid SourceSeasonId, string Name, string Edition);
@@ -55,6 +57,7 @@ public sealed class EventService(IAppDbContext db, TimeProvider clock, SeasonSer
     public async Task<EventDto> CreateAsync(EventInput input, CancellationToken ct)
     {
         var leagueEvent = LeagueEvent.Create(input.Name, input.Description, clock.GetUtcNow());
+        leagueEvent.Update(input.Name, input.Description, input.ClubPool);
         db.Events.Add(leagueEvent);
         await db.SaveChangesAsync(ct);
         return ToDto(leagueEvent, []);
@@ -63,7 +66,14 @@ public sealed class EventService(IAppDbContext db, TimeProvider clock, SeasonSer
     public async Task<EventDto> UpdateAsync(Guid id, EventInput input, CancellationToken ct)
     {
         var leagueEvent = await db.Events.FirstOrDefaultAsync(e => e.Id == id, ct) ?? throw NotFound();
-        leagueEvent.Update(input.Name, input.Description);
+        if (input.ClubPool is { } pool && pool != leagueEvent.ClubPool
+            && await db.SeasonDraws.AnyAsync(d => !d.IsTest && d.Status != Griffy.Domain.Draw.DrawStatus.Cancelled
+                && db.Seasons.Any(s => s.Id == d.SeasonId && s.EventId == id), ct))
+        {
+            throw new DomainValidationException("clubPool", "O pool de clubes não muda depois do primeiro sorteio oficial do evento.");
+        }
+
+        leagueEvent.Update(input.Name, input.Description, input.ClubPool);
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
     }
@@ -200,5 +210,6 @@ public sealed class EventService(IAppDbContext db, TimeProvider clock, SeasonSer
         e.IsArchived,
         e.CreatedAt,
         competitions.Select(s => new EventCompetitionDto(
-            s.Id, s.Name, s.Edition, s.Role, s.Modality, s.Status, s.Divisions.Sum(d => d.Registrations.Count), s.IsArchived)).ToList());
+            s.Id, s.Name, s.Edition, s.Role, s.Modality, s.Status, s.Divisions.Sum(d => d.Registrations.Count), s.IsArchived)).ToList(),
+        e.ClubPool);
 }

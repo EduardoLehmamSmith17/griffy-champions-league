@@ -28,6 +28,25 @@ public enum EventKind
     MixedModality = 4,
 }
 
+/// <summary>E3: how the Real Clubs parallels of an event get their clubs (chosen with the event, published in the regulation).</summary>
+public enum ClubPoolMode
+{
+    /// <summary>Each competition builds its own pool from its configuration (as before MVP 3).</summary>
+    Separate = 0,
+
+    /// <summary>
+    /// Every parallel uses the same clubs: the first official draw (of a parallel with the most players) fixes the
+    /// pool; the others draw their clubs inside it. Never a repeated club inside one competition.
+    /// </summary>
+    Shared = 1,
+
+    /// <summary>
+    /// Each competition has its own star band (maximum stars in its configuration, e.g. A: 5★, B: 4.5★); when the
+    /// band is short of clubs the pool goes down half a star at a time (decided on 03/12/2026).
+    /// </summary>
+    Tiered = 2,
+}
+
 /// <summary>
 /// D20 (ADR-008): groups one or more related championships ("Griffy Cup Dezembro", "Copa do Streamer X").
 /// Every championship belongs to exactly one event; a standalone event shares the id of its only championship.
@@ -52,6 +71,9 @@ public sealed class LeagueEvent
 
     public bool IsArchived => ArchivedAt is not null;
 
+    /// <summary>E3: club pool of the Real Clubs parallels.</summary>
+    public ClubPoolMode ClubPool { get; private set; }
+
     public static LeagueEvent Create(string name, string? description, DateTimeOffset now)
     {
         var e = new LeagueEvent { Id = Guid.CreateVersion7(), CreatedAt = now };
@@ -63,14 +85,16 @@ public sealed class LeagueEvent
     public static LeagueEvent StandaloneFor(Season season) =>
         new() { Id = season.Id, Name = season.Name, CreatedAt = season.CreatedAt, ArchivedAt = season.ArchivedAt };
 
-    public void Update(string name, string? description)
+    public void Update(string name, string? description, ClubPoolMode? clubPool = null)
     {
         var v = new Validator();
+        v.Require(clubPool is null || Enum.IsDefined(clubPool.Value), "clubPool", "Modo de pool de clubes inválido.");
         var cleanName = v.Text(name, "name", "Nome do evento", 2, 80);
         var cleanDescription = v.OptionalText(description, "description", "Descrição", 2000);
         v.ThrowIfInvalid();
         Name = cleanName;
         Description = cleanDescription;
+        ClubPool = clubPool ?? ClubPool;
     }
 
     public void Archive(DateTimeOffset now) => ArchivedAt ??= now;

@@ -18,7 +18,14 @@ import { apiFetch, fieldError, isFeatureOn } from '../api';
 import { ErrorMessage, Loading, Panel } from '../components';
 import type { AdminPage } from '../navigation';
 import { useSeasons } from '../queries';
-import { seasonStatusLabels, type LeagueEvent, type SeasonSummary } from '../types';
+import {
+  clubPoolLabels,
+  seasonStatusLabels,
+  type ClubPoolMode,
+  type LeagueEvent,
+  type SeasonSummary,
+} from '../types';
+import { DistributionSection } from './distribution';
 
 const eventsKey = ['events'] as const;
 
@@ -116,6 +123,9 @@ function EventCard({ event, seasons }: { event: LeagueEvent; seasons: SeasonSumm
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge>{eventKindLabels[event.kind]}</Badge>
+          {event.competitions.some((c) => c.modality === 'RealClubs') && event.competitions.length > 1 ? (
+            <Badge>Pool {clubPoolLabels[event.clubPool].split(' — ')[0]?.toLowerCase()}</Badge>
+          ) : null}
           {event.isArchived ? <Badge>Arquivado</Badge> : null}
           <Button variant="outline" onClick={() => setEditing(true)}>
             <Pencil aria-hidden="true" className="size-4" /> Editar
@@ -169,6 +179,7 @@ function EventCard({ event, seasons }: { event: LeagueEvent; seasons: SeasonSumm
         </ul>
       )}
       <ErrorMessage error={detach.error ?? archive.error} />
+      {!event.isArchived && event.competitions.length > 1 ? <DistributionSection event={event} /> : null}
 
       {!event.isArchived ? (
         <div className="flex flex-wrap gap-2">
@@ -196,10 +207,11 @@ function EventForm({ event, onClose }: { event: LeagueEvent | null; onClose: () 
   const queryClient = useQueryClient();
   const [name, setName] = useState(event?.name ?? '');
   const [description, setDescription] = useState(event?.description ?? '');
+  const [clubPool, setClubPool] = useState<ClubPoolMode>(event?.clubPool ?? 'Separate');
   const save = useMutation({
     meta: { success: 'saved' },
     mutationFn: () => {
-      const json = { name, description: description.trim() || null };
+      const json = { name, description: description.trim() || null, clubPool };
       return event
         ? apiFetch<LeagueEvent>(`/api/events/${event.id}`, { method: 'PUT', json })
         : apiFetch<LeagueEvent>('/api/events', { method: 'POST', json });
@@ -236,6 +248,24 @@ function EventForm({ event, onClose }: { event: LeagueEvent | null; onClose: () 
             rows={3}
           />
         </Field>
+        <Field
+          label="Pool de clubes das chaves (Clubes reais)"
+          htmlFor="ev-pool"
+          error={fieldError(save.error, 'clubPool')}
+        >
+          <Select id="ev-pool" value={clubPool} onChange={(e) => setClubPool(e.target.value as ClubPoolMode)}>
+            {(Object.keys(clubPoolLabels) as ClubPoolMode[]).map((m) => (
+              <option key={m} value={m}>
+                {clubPoolLabels[m]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <p className="text-xs text-charcoal-400">
+          Compartilhado: sorteie primeiro a chave com mais inscritos; ela define os clubes de todas.
+          Escalonado: defina as estrelas máximas de cada chave; se faltar clube, desce meia estrela. Não muda
+          depois do primeiro sorteio oficial.
+        </p>
         <ErrorMessage error={save.error} />
         <div className="flex justify-end">
           <Button type="submit" disabled={save.isPending}>

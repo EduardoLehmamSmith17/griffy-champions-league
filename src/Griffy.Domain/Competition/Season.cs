@@ -62,7 +62,8 @@ public sealed record DivisionConfig(
     int? RoundDeadlineDays,
     int? TitleWeight = null,
     IReadOnlyList<Guid>? ClubPool = null,
-    int? EntryFeeCents = null)
+    int? EntryFeeCents = null,
+    int? MaximumStarsTenths = null)
 {
     /// <summary>Highest accepted entry fee: R$ 10.000,00 per player.</summary>
     public const int MaxEntryFeeCents = 1_000_000;
@@ -106,6 +107,8 @@ public sealed record DivisionConfig(
             "Alocação automática ainda não tem regra definida pelo organizador. Use sorteio ou escolha manual.");
         v.Require(Enum.IsDefined(ClubAllocation), $"{prefix}.clubAllocation", "Modo de alocação inválido.");
         v.Require(MinimumStarsTenths is 0 || ClubEdition_IsValidStars(MinimumStarsTenths), $"{prefix}.minimumStars", "Estrelas mínimas inválidas.");
+        v.Require(MaximumStarsTenths is null || (ClubEdition_IsValidStars(MaximumStarsTenths.Value) && MaximumStarsTenths >= MinimumStarsTenths),
+            $"{prefix}.maximumStars", "Estrelas máximas inválidas (no mínimo as estrelas mínimas).");
         v.Require(RoundDeadlineDays is null or >= 1 and <= 60, $"{prefix}.roundDeadlineDays", "Prazo por rodada deve ser de 1 a 60 dias.");
         v.Require(TitleWeight is null or >= 1 and <= 5, $"{prefix}.titleWeight", "Peso do título deve ser de 1 a 5 estrelas.");
         v.Require(EntryFeeCents is null or >= 0 and <= MaxEntryFeeCents, $"{prefix}.entryFee", "Valor da inscrição deve ser de R$ 0 a R$ 10.000.");
@@ -115,7 +118,19 @@ public sealed record DivisionConfig(
 
     /// <summary>Clubs allowed in the draw: the organizer's selection when there is one, otherwise every club with the minimum stars.</summary>
     public bool AllowsClub(Guid clubEditionId, int starsTenths) =>
-        starsTenths >= MinimumStarsTenths && (ClubPool is null || ClubPool.Contains(clubEditionId));
+        starsTenths >= MinimumStarsTenths && starsTenths <= (MaximumStarsTenths ?? 50) && (ClubPool is null || ClubPool.Contains(clubEditionId));
+
+    /// <summary>
+    /// E3 tiered pool: the band starts at the maximum stars and, when it is short of clubs, goes down half a star at a
+    /// time below the minimum (decided on 03/12/2026). Otherwise the minimum is a hard floor (DP-03).
+    /// </summary>
+    public bool AllowsClubInPool(Guid clubEditionId, int starsTenths, bool tiered) =>
+        tiered
+            ? starsTenths <= (MaximumStarsTenths ?? 50) && (ClubPool is null || ClubPool.Contains(clubEditionId))
+            : AllowsClub(clubEditionId, starsTenths);
+
+    /// <summary>Lowest stars the pool may reach (see <see cref="AllowsClubInPool"/>).</summary>
+    public int PoolFloor(bool tiered) => tiered ? 0 : MinimumStarsTenths;
 
     private static bool ClubEdition_IsValidStars(int tenths) => Catalog.ClubEdition.IsValidStars(tenths);
 }

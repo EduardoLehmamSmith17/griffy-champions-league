@@ -144,6 +144,91 @@ export function groupName(index: number): string {
 
 const ordinal = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+/**
+ * Distribution between the parallel competitions of an event, algorithm "griffy-distribution/1" (MVP 3, E3).
+ * Mirror of Griffy.Domain.Draw.GriffyDistribution (C#), checked against test-vectors/distribution/*.json.
+ * random: the first competition is drawn, each bucket is shuffled and dealt in turn (A, B, C, A…);
+ * zigzag: snake by the published ranking (1st→A, 2nd→B … then back), with no random numbers.
+ */
+export const DISTRIBUTION_ALGORITHM = 'griffy-distribution/1';
+
+export const distributionInputsSchema = z.object({
+  algorithm: z.string(),
+  eventId: z.string(),
+  event: z.string(),
+  mode: z.enum(['random', 'zigzag']),
+  targets: z.array(z.object({ id: z.string(), name: z.string() })),
+  buckets: z.array(z.object({ platforms: z.array(z.string()), entrants: z.array(entrantSchema) })),
+});
+
+export type DistributionInputs = z.infer<typeof distributionInputsSchema>;
+
+/** Position k of the snake over n competitions: 0, 1 … n-1, n-1 … 1, 0, 0, 1 … */
+export const snake = (k: number, n: number) => (Math.floor(k / n) % 2 === 0 ? k % n : n - 1 - (k % n));
+
+export async function runDistribution(canonicalInputs: string, seedHex: string): Promise<DrawResult> {
+  const inputs = distributionInputsSchema.parse(JSON.parse(canonicalInputs));
+  if (inputs.algorithm !== DISTRIBUTION_ALGORITHM)
+    throw new Error(`Algoritmo não suportado: ${inputs.algorithm}`);
+  const n = inputs.targets.length;
+  if (n < 2) throw new Error('A distribuição precisa de pelo menos duas competições.');
+
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(canonicalInputs)));
+  const rng = await DrawRng.create(seedHex, hash);
+  const random = inputs.mode === 'random';
+  const members: string[][] = inputs.targets.map(() => []);
+  const steps: DrawResult['steps'] = [];
+  const start = random ? await rng.uniform(n) : 0;
+  let k = 0;
+  for (const bucket of inputs.buckets) {
+    const ids = bucket.entrants.map((e) => e.id);
+    const order = random ? await rng.shuffle(ids) : ids;
+    for (const id of order) {
+      const target = random ? (start + k) % n : snake(k, n);
+      k++;
+      members[target]?.push(id);
+      steps.push({
+        order: steps.length + 1,
+        kind: 'group',
+        participantId: id,
+        group: inputs.targets[target]?.name ?? '',
+        clubId: null,
+      });
+    }
+  }
+
+  const groups = inputs.targets.map((t, i) => ({
+    name: t.name,
+    platforms: [],
+    participantIds: members[i] ?? [],
+  }));
+  return { groups, clubs: [], steps };
+}
+
+/** Names of everyone in the published inputs of a draw or a distribution (players and clubs). */
+export function inputNames(canonicalInputs: string): Map<string, string> {
+  const map = new Map<string, string>();
+  let raw: unknown;
+  try {
+    raw = JSON.parse(canonicalInputs);
+  } catch {
+    return map;
+  }
+
+  const draw = drawInputsSchema.safeParse(raw);
+  if (draw.success) {
+    for (const pool of draw.data.pools) for (const e of pool.entrants) map.set(e.id, e.name);
+    for (const c of [...(draw.data.clubs?.guaranteed ?? []), ...(draw.data.clubs?.cutoffBand ?? [])])
+      map.set(c.id, c.name);
+    return map;
+  }
+
+  const distribution = distributionInputsSchema.safeParse(raw);
+  if (distribution.success)
+    for (const bucket of distribution.data.buckets) for (const e of bucket.entrants) map.set(e.id, e.name);
+  return map;
+}
+
 /** Recomputes the draw exactly as the API did. */
 export async function runDraw(canonicalInputs: string, seedHex: string): Promise<DrawResult> {
   const inputs = drawInputsSchema.parse(JSON.parse(canonicalInputs));
@@ -212,7 +297,11 @@ export async function verifyDraw(draw: {
   const commitmentMatches = (await commitmentOf(draw.seed)) === draw.commitment;
   let recomputed: DrawResult | null;
   try {
-    recomputed = await runDraw(draw.inputsCanonical, draw.seed);
+    const algorithm = (JSON.parse(draw.inputsCanonical) as { algorithm?: unknown }).algorithm;
+    recomputed =
+      algorithm === DISTRIBUTION_ALGORITHM
+        ? await runDistribution(draw.inputsCanonical, draw.seed)
+        : await runDraw(draw.inputsCanonical, draw.seed);
   } catch {
     recomputed = null;
   }

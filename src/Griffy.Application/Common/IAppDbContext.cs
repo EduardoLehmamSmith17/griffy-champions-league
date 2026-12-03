@@ -55,6 +55,8 @@ public interface IAppDbContext
 
     DbSet<SeasonDraw> SeasonDraws { get; }
 
+    DbSet<EventDistribution> EventDistributions { get; }
+
     DbSet<Match> Matches { get; }
 
     DbSet<MatchEvidence> MatchEvidence { get; }

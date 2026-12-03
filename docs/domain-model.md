@@ -218,6 +218,14 @@ Agrupa campeonatos que acontecem juntos (chaves paralelas, final, divisões, eve
 Tipo (`Standalone`, `ParallelIndependent`, `ParallelWithFinal`, `Divisions`, `MixedModality`) é derivado dos papéis e
 modalidades das competições; nunca gravado. Período e modalidades também são derivados.
 
+`ClubPool` (`Separate`, `Shared` ou `Tiered`; E3): pool de clubes das chaves de Clubes reais. Não muda depois do
+primeiro sorteio oficial do evento. A faixa do escalonado vem de `DivisionConfig.MaximumStarsTenths`.
+
+### EventDistribution (MVP 3, E3)
+Distribuição verificável de jogadores entre as chaves paralelas. Tabela `event_distributions`, mesmo ciclo do
+`SeasonDraw` (compromisso → confirmação ou cancelamento com motivo público). Guarda as entradas canônicas, hash,
+compromisso, semente, resultado e a plataforma escolhida de cada jogador (privada; as entradas publicam só o código).
+
 ### ParticipationClaim (MVP 3, D21, ADR-009)
 Garantia no banco das regras R1–R3 (R9). Tabela `participation_claims`, uma linha por pessoa ativa em cada campeonato.
 

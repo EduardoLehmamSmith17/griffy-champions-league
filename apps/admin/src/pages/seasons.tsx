@@ -1383,6 +1383,28 @@ function DivisionForm({
               ))}
             </Select>
           </Field>
+          <Field
+            label={
+              <Hint label="Estrelas máx.">
+                Teto da faixa desta chave (pool escalonado do evento, ex.: chave B até 4,5★). Clubes acima
+                nunca entram.
+              </Hint>
+            }
+            htmlFor={`d${index}-max-stars`}
+          >
+            <Select
+              id={`d${index}-max-stars`}
+              value={c.maximumStarsTenths ?? 0}
+              onChange={(e) => set({ maximumStarsTenths: Number(e.target.value) || null })}
+            >
+              <option value={0}>Sem teto</option>
+              {starOptions.map((value) => (
+                <option key={value} value={value}>
+                  {formatStars(value)} ★
+                </option>
+              ))}
+            </Select>
+          </Field>
         </>
       ) : null}
       <Field
@@ -1497,12 +1519,15 @@ function ClubPoolPicker({
           club.editions
             .filter(
               (e) =>
-                e.gameVersionId === gameVersionId && e.isActive && e.starsTenths >= config.minimumStarsTenths,
+                e.gameVersionId === gameVersionId &&
+                e.isActive &&
+                e.starsTenths >= config.minimumStarsTenths &&
+                e.starsTenths <= (config.maximumStarsTenths ?? 50),
             )
             .map((e) => ({ id: e.id, name: club.name, stars: e.starsTenths })),
         )
         .sort((a, b) => b.stars - a.stars || a.name.localeCompare(b.name, 'pt-BR')),
-    [clubs.data, gameVersionId, config.minimumStarsTenths],
+    [clubs.data, gameVersionId, config.minimumStarsTenths, config.maximumStarsTenths],
   );
   const selected = new Set(config.clubPool ?? options.map((o) => o.id));
   const count = options.filter((o) => selected.has(o.id)).length;

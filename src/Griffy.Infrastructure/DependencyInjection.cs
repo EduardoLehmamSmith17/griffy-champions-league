@@ -74,6 +74,7 @@ public static class DependencyInjection
         services.AddScoped<Griffy.Application.Inbox.InboxService>();
         services.AddScoped<SeasonService>();
         services.AddScoped<EventService>();
+        services.AddScoped<DistributionService>();
         services.AddScoped<ParticipationGuard>();
         services.AddScoped<DuplicateService>();
         services.AddScoped<DrawService>();

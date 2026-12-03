@@ -36,6 +36,10 @@ Mudanças relevantes para o organizador e para quem joga. Formato inspirado em
 - **Regras de participação** (D21, ADR-009): uma pessoa joga no máximo uma competição ativa por modalidade, uma vez
   por campeonato e por um só time de Pro Clubs. Eliminado fica liberado (ou preso até o fim, se o campeonato
   escolher). Garantido também no banco, mesmo com duas inscrições ao mesmo tempo.
+- **Distribuição entre chaves** (E3): sorteio verificável ou zigue-zague pelo ranking do organizador, opcionalmente
+  plataforma por plataforma. Publicada na Transparência e conferível no navegador; inscreve todas as chaves de uma vez.
+- **Pool de clubes do evento**: separado, compartilhado (os mesmos clubes em todas as chaves) ou escalonado (cada chave
+  na sua faixa de estrelas).
 - **Identidade única** (R6): EA ID, PSN, Xbox e Nintendo pertencem a um só participante; possíveis duplicados
   aparecem em Participantes com o botão "Unificar" (auditado, só para cadastro sem histórico).
 

@@ -31,7 +31,7 @@
 | MVP 2 — M1 e M2 (branch `mvp2`) | Concluídos em 02/12/2026: modalidade e competidor genérico; Ultimate Team (time UT por versão, sorteio sem clubes, restrições de elenco, print do elenco por partida). Ver capítulo "MVP 2" |
 | MVP 2 — M3 e M4 (branch `mvp2`) | Concluídos em 02/12/2026: evento longo ou tiro curto, horário por partida, WO pendente com confirmação em um clique, grade automática do tiro curto, calendários `.ics`, mensagem pronta no WhatsApp; Clubs com times, elencos, capitão e vice, prazo de inscrição e página pública do time. Ver capítulo "MVP 2" |
 | MVP 2 — M5 a M9 (branch `mvp2`) | Concluídos em 03/12/2026: súmula e estatísticas individuais (opcionais); escrita pública segura (Worker, convites assinados, fila de aprovação); links do capitão, de jogadores e do participante; check-in e resultado pelo link; Hall da Fama geral e por modalidade (DP-30); Clubs na carreira de quem jogou (DP-31). Worker sem deploy. Ver capítulo "MVP 2" |
-| MVP 3 — E0 a E2 (na branch `mvp2`) | Concluídos em 03/12/2026: D20–D28, ADR-008/009/010, flags de funcionalidade, Evento (avulso e paralelo independente), migration de eventos avulsos, tela Eventos no admin, `events.json`, regras de participação R1–R3/R5/R6/R8/R9 com garantia no banco e unificação de duplicados. Ver capítulo "MVP 3" |
+| MVP 3 — E0 a E3 (na branch `mvp2`) | Concluídos em 03/12/2026: D20–D28, ADR-008/009/010, flags de funcionalidade, Evento (avulso e paralelo independente), migration de eventos avulsos, tela Eventos no admin, `events.json`, regras de participação R1–R3/R5/R6/R8/R9 com garantia no banco e unificação de duplicados, distribuição verificável entre paralelas e pool de clubes compartilhado/escalonado. Ver capítulo "MVP 3" |
 | MVP 2 — M10 (release) | Preparado em 03/12/2026 (documentação, revisão de segurança, rollback). **Aguardando confirmação do organizador** para backup, PR pronto, merge, migrations em produção e publicação |
 
 ## MVP 2 (branch `mvp2`)
@@ -355,8 +355,8 @@ produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo f
 | E0 | Preparação: D20–D28, ADRs, flags de funcionalidade | Concluído em 03/12/2026 |
 | E1 | Evento e tipos avulso e paralelo independente | Concluído em 03/12/2026 |
 | E2 | Regras de participação R1–R9 e identidade | Concluído em 03/12/2026 (R4 no E4, R7 na Parte B) |
-| E3 | Distribuição entre paralelas e pool de clubes | Próximo |
-| E4 | Finais e regras de classificação | Pendente |
+| E3 | Distribuição entre paralelas e pool de clubes | Concluído em 03/12/2026 (DP-41 a DP-44) |
+| E4 | Finais e regras de classificação | Próximo |
 | E5 | Visibilidade no site público | Pendente |
 | E6 | Estatísticas consolidadas e Griffy Rating | Pendente |
 | E7 | Escala do site público | Pendente |
@@ -412,6 +412,22 @@ produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo f
 - Testes: domínio (eliminação, ativo, duplicado), integração (R1 com arquivar/restaurar, corrida simultânea, R6 e
   unificação, unificação bloqueada com histórico, clone com inscrições).
 
+### E3 — entregue
+
+- **Distribuição entre paralelas** (evento → "Distribuir jogadores entre as chaves"): sorteio verificável
+  (commit-reveal, algoritmo `griffy-distribution/1` espelhado em TypeScript com vetores compartilhados) ou
+  zigue-zague pela ordem da lista (DP-41); opção por plataforma (DP-42). Compromisso e entradas vão para a
+  Transparência antes; ao confirmar, a semente é revelada e as inscrições de todas as chaves são gravadas de uma
+  vez, pela mesma validação da inscrição manual (modalidade, plataforma, R1–R3). Falhou em uma chave, nada é
+  gravado. Distribuição manual = inscrição de cada campeonato.
+- **Pool de clubes do evento** (Clubes reais): separado (padrão, como antes), compartilhado (DP-43) ou escalonado
+  com "Estrelas máx." por chave (DP-44). Não muda depois do primeiro sorteio oficial do evento. A validação ao
+  congelar usa a mesma regra do sorteio.
+- Site público: a Transparência mostra a distribuição (entradas, chaves e verificação no navegador).
+- Testes: domínio (zigue-zague determinístico, equilíbrio por plataforma, sorteio depende só da semente, vetores),
+  TypeScript (vetores e adulteração), integração (segredo até confirmar, publicação verificável, ordem do
+  zigue-zague, tudo ou nada com R1, pool compartilhado sem repetição, escalonado descendo meia estrela).
+
 ## Decisões pendentes
 
 Nenhuma regra competitiva será implementada antes da decisão correspondente. A coluna "Bloqueia" indica a primeira etapa que precisa da resposta.
@@ -460,6 +476,10 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-38 | ~~Substituto de classificado para a final~~ **Resolvida em 03/12/2026** | **Próximo da mesma competição** (ex.: vice da Paralela A), com registro público. | — |
 | DP-39 | ~~Evento misto por modalidade~~ **Resolvida em 03/12/2026** | **Sim, uma competição por modalidade** no mesmo evento (R1). | — |
 | DP-40 | Parte B do MVP 3 (admin na web, moderadores) | Mudança de arquitetura (ADR-011). Só começa com aprovação explícita do organizador. | B0 |
+| DP-41 | ~~Ranking do zigue-zague~~ **Resolvida em 03/12/2026** | **Ordem do organizador** (lista ordenada no admin). O Griffy Rating entra como opção quando existir (E6). | — |
+| DP-42 | ~~Distribuição "por plataforma"~~ **Resolvida em 03/12/2026** | **Espalhar por igual**: cada plataforma é dividida entre as chaves, combinável com sorteio ou zigue-zague. | — |
+| DP-43 | ~~Pool compartilhado com chaves de tamanhos diferentes~~ **Resolvida em 03/12/2026** | **Pool da maior chave**: o primeiro sorteio oficial (da chave com mais inscritos) fixa os clubes; as outras sorteiam dentro dele, sem repetir clube na mesma chave. | — |
+| DP-44 | ~~Pool escalonado com faixa sem clubes suficientes~~ **Resolvida em 03/12/2026** | **Desce meia estrela** abaixo da faixa, com a mesma regra de corte por sorteio do DP-03. | — |
 | DP-29 | ~~Inscrição e premiação~~ **Resolvida em 02/12/2026** | Cada divisão pode ter um **valor de inscrição por jogador**. O total arrecadado (valor × inscritos) é dividido em **50% campeão, 30% vice e 20% administração**; centavos que sobram ficam com a administração. Percentuais fixos no código por enquanto (podem virar configuração depois). Aparece na validação do admin, no regulamento e no site. | — |
 
 ### Técnicas e operacionais

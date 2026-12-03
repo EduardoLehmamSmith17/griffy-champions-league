@@ -7,6 +7,8 @@ public static class EventEndpoints
 {
     public sealed record ArchiveInput(bool Archive);
 
+    public sealed record ReasonInput(string Reason);
+
     /// <summary>D20 events (ADR-008). Behind the "events" flag (ADR-010): switched off, the routes do not exist (404).</summary>
     public static void MapEventEndpoints(this IEndpointRouteBuilder app)
     {
@@ -29,5 +31,14 @@ public static class EventEndpoints
             await Publication.AfterChangeAsync(http, await s.AddParallelAsync(id, input, ct)));
         events.MapPost("/{id:guid}/archive", async (Guid id, ArchiveInput input, EventService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.ArchiveAsync(id, input.Archive, ct)));
+
+        // E3: verifiable distribution between parallels; commitment and result go to the public transparency page.
+        events.MapGet("/{id:guid}/distributions", (Guid id, DistributionService s, CancellationToken ct) => s.ListAsync(id, ct));
+        events.MapPost("/{id:guid}/distributions", async (Guid id, DistributionInput input, DistributionService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.PrepareAsync(id, input, ct)));
+        events.MapPost("/{id:guid}/distributions/{distributionId:guid}/confirm", async (Guid id, Guid distributionId, DistributionService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.ConfirmAsync(id, distributionId, ct)));
+        events.MapPost("/{id:guid}/distributions/{distributionId:guid}/cancel", async (Guid id, Guid distributionId, ReasonInput input, DistributionService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.CancelAsync(id, distributionId, input.Reason, ct)));
     }
 }

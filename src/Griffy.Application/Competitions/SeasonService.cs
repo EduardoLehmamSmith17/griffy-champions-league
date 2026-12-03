@@ -54,9 +54,21 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock, Particip
     public async Task<SeasonDto> SetRegistrationsAsync(Guid id, Guid divisionId, IReadOnlyList<RegistrationDto> registrations, CancellationToken ct)
     {
         var season = await LoadAsync(id, ct);
+        await ApplyRegistrationsAsync(season, divisionId, registrations, ct);
+        await db.SaveChangesAsync(ct);
+        return ToDto(season);
+    }
+
+    /// <summary>
+    /// Validates and applies the registrations of a division (including R1-R3) without saving, so several
+    /// championships can change in one transaction (E3: distribution between parallels).
+    /// </summary>
+    internal async Task ApplyRegistrationsAsync(Season season, Guid divisionId, IReadOnlyList<RegistrationDto> registrations, CancellationToken ct)
+    {
         if (season.Modality == Modality.Clubs)
         {
-            return await SetTeamRegistrationsAsync(season, divisionId, registrations, ct);
+            await ApplyTeamRegistrationsAsync(season, divisionId, registrations, ct);
+            return;
         }
 
         var participantIds = registrations.Select(r => r.ParticipantId).Distinct().ToList();
@@ -111,12 +123,10 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock, Particip
 
         season.SetRegistrations(divisionId, registrations.Select(r => new RegistrationData(r.ParticipantId, r.PlatformId, r.ClubEditionId)).ToList());
         await guard.EnsureAsync(season, ct); // R1-R3 (D21)
-        await db.SaveChangesAsync(ct);
-        return ToDto(season);
     }
 
     /// <summary>D14: in Clubs the competitors are teams; the platform is always the team's platform.</summary>
-    private async Task<SeasonDto> SetTeamRegistrationsAsync(Season season, Guid divisionId, IReadOnlyList<RegistrationDto> registrations, CancellationToken ct)
+    private async Task ApplyTeamRegistrationsAsync(Season season, Guid divisionId, IReadOnlyList<RegistrationDto> registrations, CancellationToken ct)
     {
         var teamIds = registrations.Select(r => r.ParticipantId).Distinct().ToList();
         var teams = await db.Teams.AsNoTracking().Where(t => teamIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, ct);
@@ -138,8 +148,6 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock, Particip
 
         season.SetRegistrations(divisionId, registrations.Select(r => new RegistrationData(r.ParticipantId, teams[r.ParticipantId].PlatformId, null)).ToList());
         await guard.EnsureAsync(season, ct); // squads of teams already there; new teams are checked when their squad is copied
-        await db.SaveChangesAsync(ct);
-        return ToDto(season);
     }
 
     public async Task<SeasonDto> SetPlatformMergesAsync(Guid id, Guid divisionId, IReadOnlyList<PlatformMergeDto> merges, CancellationToken ct)
@@ -322,6 +330,10 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock, Particip
             .Select(e => new ClubCandidate(e.Id, e.StarsTenths)).ToListAsync(ct);
         string Names(IEnumerable<Guid> ids) => string.Join(", ", ids.Select(id => platforms.GetValueOrDefault(id, "?")));
 
+        // E3: a parallel of a tiered event may go below its minimum stars when its band is short of clubs.
+        var tiered = season.Role == CompetitionRole.Parallel
+            && await db.Events.AsNoTracking().AnyAsync(e => e.Id == season.EventId && e.ClubPool == ClubPoolMode.Tiered, ct);
+
         var divisions = new List<DivisionPreviewDto>();
         foreach (var division in season.Divisions.OrderBy(d => d.Order))
         {
@@ -409,8 +421,8 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock, Particip
             var catalogClubs = season.Modality.UsesCatalogClubs();
             if (catalogClubs && config.ClubAllocation == ClubAllocationMode.DrawFromStarPool && entrants.Count > 0)
             {
-                var allowed = catalog.Where(c => config.AllowsClub(c.ClubEditionId, c.StarsTenths)).ToList();
-                var pool = ClubPoolBuilder.Build(allowed, entrants.Count, config.MinimumStarsTenths);
+                var allowed = catalog.Where(c => config.AllowsClubInPool(c.ClubEditionId, c.StarsTenths, tiered)).ToList();
+                var pool = ClubPoolBuilder.Build(allowed, entrants.Count, config.PoolFloor(tiered));
                 if (pool is null)
                 {
                     issues.Add(config.ClubPool is null

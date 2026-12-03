@@ -137,6 +137,29 @@ internal sealed class LeagueEventConfiguration : IEntityTypeConfiguration<League
     }
 }
 
+/// <summary>E3: verifiable distributions between the parallels of an event (same storage rules as the draws).</summary>
+internal sealed class EventDistributionConfiguration : IEntityTypeConfiguration<EventDistribution>
+{
+    public void Configure(EntityTypeBuilder<EventDistribution> builder)
+    {
+        builder.ToTable("event_distributions");
+        builder.HasKey(d => d.Id);
+        builder.Property(d => d.Algorithm).HasMaxLength(40).IsRequired();
+        builder.Property(d => d.InputsCanonical).IsRequired();
+        builder.Property(d => d.InputsHash).HasMaxLength(64).IsFixedLength().IsRequired();
+        builder.Property(d => d.Commitment).HasMaxLength(64).IsFixedLength().IsRequired();
+        builder.Property(d => d.Seed).HasMaxLength(64).IsFixedLength().IsRequired();
+        builder.Property(d => d.ResultJsonText).HasColumnName("ResultJson").HasColumnType("text").IsRequired();
+        builder.Property(d => d.PlatformsJson).HasColumnName("Platforms").HasColumnType("text").IsRequired();
+        builder.Property(d => d.CancelReason).HasMaxLength(500);
+        builder.Ignore(d => d.Result);
+        builder.Ignore(d => d.Inputs);
+        builder.Ignore(d => d.Platforms);
+        builder.HasIndex(d => new { d.EventId, d.Status });
+        builder.HasOne<LeagueEvent>().WithMany().HasForeignKey(d => d.EventId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 /// <summary>R9 (ADR-009): unique per person and championship (R2/R3) and per person and modality (R1).</summary>
 internal sealed class ParticipationClaimConfiguration : IEntityTypeConfiguration<ParticipationClaim>
 {

@@ -43,3 +43,10 @@ O verificador roda no navegador (TypeScript) e o sorteio oficial roda na API (C#
 - Pools sem tamanhos de grupo (formatos sem fase de grupos) só sorteiam clubes.
 - Sem beacon externo (DP-T05). O que mitiga: histórico público de compromissos e cancelamento com motivo público.
 - Sorteio sem potes nem cabeças de chave por enquanto (DP-20).
+
+## Extensão (MVP 3, E3, 03/12/2026)
+
+A distribuição de jogadores entre chaves paralelas usa o mesmo esquema: algoritmo `griffy-distribution/1`
+(`GriffyDistribution` em C#, `runDistribution` em `packages/contracts`), mesmo gerador HMAC-SHA256, vetores em
+`packages/contracts/test-vectors/distribution` e publicação em `transparency.json` com o mesmo formato (o "campeonato"
+é o evento e cada grupo do resultado é uma chave). O zigue-zague não usa números aleatórios: a ordem publicada decide.
