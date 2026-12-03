@@ -10,6 +10,7 @@ import {
   type PublicBracketTie,
 } from '@griffy/contracts';
 import { ClosingForm, ExcludeForm, ReopenForm } from './closing';
+import { MatchSchedule, ShortTournamentGrid } from './schedule';
 import {
   Avatar,
   Badge,
@@ -152,6 +153,12 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
         ]}
       />
       {tab === 'table' ? <Standings season={season.data} matches={matches.data} /> : null}
+      {tab === 'games' &&
+      editable &&
+      season.data.eventType === 'ShortTournament' &&
+      matches.data.some((m) => m.state === 'Scheduled') ? (
+        <ShortTournamentGrid season={season.data} />
+      ) : null}
       {tab === 'games'
         ? season.data.divisions.map((division) => {
             const list = matches.data.filter((m) => m.divisionId === division.id);
@@ -190,7 +197,7 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
                     esses grupos (ou pontos corridos).
                   </p>
                 ) : (
-                  <Rounds matches={list} onEdit={editable ? setEditing : undefined} />
+                  <Rounds season={season.data} matches={list} onEdit={editable ? setEditing : undefined} />
                 )}
               </section>
             );
@@ -219,7 +226,15 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
   );
 }
 
-function Rounds({ matches, onEdit }: { matches: Match[]; onEdit: ((id: string) => void) | undefined }) {
+function Rounds({
+  season,
+  matches,
+  onEdit,
+}: {
+  season: Season;
+  matches: Match[];
+  onEdit: ((id: string) => void) | undefined;
+}) {
   const names = new Map(
     matches.flatMap((m) => [m.home, m.away]).map((side) => [side.participantId, side.name]),
   );
@@ -254,38 +269,41 @@ function Rounds({ matches, onEdit }: { matches: Match[]; onEdit: ((id: string) =
             ) : null}
             <ul className="flex flex-col divide-y divide-charcoal-800">
               {games.map((m) => (
-                <li key={m.id} className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:gap-3">
-                  {m.groupName ? (
-                    <Badge className="self-start md:self-auto">Grupo {m.groupName}</Badge>
-                  ) : null}
-                  {m.legs > 1 ? (
-                    <Badge className="self-start md:self-auto">{m.leg === 1 ? 'Ida' : 'Volta'}</Badge>
-                  ) : null}
-                  <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2">
-                    <Side side={m.home} align="right" />
-                    <span className="min-w-14 text-center font-display text-lg font-bold text-gold-300">
-                      {formatScore({ ...m, homeId: m.home.participantId, state: m.state })}
+                <li key={m.id} className="flex flex-col gap-2 py-3">
+                  <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
+                    {m.groupName ? (
+                      <Badge className="self-start md:self-auto">Grupo {m.groupName}</Badge>
+                    ) : null}
+                    {m.legs > 1 ? (
+                      <Badge className="self-start md:self-auto">{m.leg === 1 ? 'Ida' : 'Volta'}</Badge>
+                    ) : null}
+                    <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2">
+                      <Side side={m.home} align="right" />
+                      <span className="min-w-14 text-center font-display text-lg font-bold text-gold-300">
+                        {formatScore({ ...m, homeId: m.home.participantId, state: m.state })}
+                      </span>
+                      <Side side={m.away} align="left" />
+                    </div>
+                    <span className="flex items-center justify-end gap-2">
+                      <Badge className={m.state === 'Scheduled' ? '' : 'border-gold-600 text-gold-300'}>
+                        {matchStateLabels[m.state]}
+                      </Badge>
+                      {m.evidence.length > 0 ? (
+                        <Camera aria-label="Tem evidência" className="size-4 text-charcoal-400" />
+                      ) : null}
+                      {onEdit ? (
+                        <Button
+                          variant="ghost"
+                          onClick={() => onEdit(m.id)}
+                          aria-label={`Resultado: ${m.home.name} x ${m.away.name}`}
+                        >
+                          <Pencil aria-hidden="true" className="size-4" />{' '}
+                          {m.state === 'Scheduled' ? 'Lançar' : 'Editar'}
+                        </Button>
+                      ) : null}
                     </span>
-                    <Side side={m.away} align="left" />
                   </div>
-                  <span className="flex items-center justify-end gap-2">
-                    <Badge className={m.state === 'Scheduled' ? '' : 'border-gold-600 text-gold-300'}>
-                      {matchStateLabels[m.state]}
-                    </Badge>
-                    {m.evidence.length > 0 ? (
-                      <Camera aria-label="Tem evidência" className="size-4 text-charcoal-400" />
-                    ) : null}
-                    {onEdit ? (
-                      <Button
-                        variant="ghost"
-                        onClick={() => onEdit(m.id)}
-                        aria-label={`Resultado: ${m.home.name} x ${m.away.name}`}
-                      >
-                        <Pencil aria-hidden="true" className="size-4" />{' '}
-                        {m.state === 'Scheduled' ? 'Lançar' : 'Editar'}
-                      </Button>
-                    ) : null}
-                  </span>
+                  <MatchSchedule season={season} match={m} editable={!!onEdit} />
                 </li>
               ))}
             </ul>

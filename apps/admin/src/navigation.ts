@@ -8,6 +8,7 @@ import {
   Image,
   LayoutDashboard,
   Settings,
+  Shield,
   ShieldCheck,
   Shirt,
   Swords,
@@ -35,6 +36,13 @@ export const adminPages = [
     icon: Users,
     description: 'Cadastro, status e identidades de plataforma.',
     emptyTitle: 'Nenhum participante cadastrado',
+  },
+  {
+    to: '/times',
+    label: 'Times',
+    icon: Shield,
+    description: 'Times de Clubs: nome, sigla, escudo, cores e plataforma. Elencos ficam em cada campeonato.',
+    emptyTitle: 'Nenhum time cadastrado',
   },
   {
     to: '/versoes-clubes',

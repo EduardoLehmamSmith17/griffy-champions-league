@@ -2,7 +2,8 @@ import { Link, useParams } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { identityKindLabels, modalityLabels, type PublicPlayerStats } from '@griffy/contracts';
 import { Avatar, Badge, Card, EmptyState, FormStrip, PageHeader, PlayerRecords } from '@griffy/ui';
-import { imageUrl, useCurrentSeason, usePeople, useParticipants, useStats } from './data';
+import { CalendarLink } from './calendar-link';
+import { imageUrl, useCurrentSeason, usePeople, useParticipants, useStats, useTeams } from './data';
 
 /** Player profile: season and career numbers published in stats.json (calculated by the API). */
 export function PlayerPage() {
@@ -11,6 +12,7 @@ export function PlayerPage() {
   const stats = useStats();
   const { current } = useCurrentSeason();
   const personOf = usePeople();
+  const teams = useTeams();
 
   if (participants.isPending || stats.isPending) {
     return (
@@ -34,6 +36,10 @@ export function PlayerPage() {
     .find((s) => s.seasonId === current?.id)
     ?.players.find((p) => p.participantId === player.id);
   const career = stats.data?.career.players.find((p) => p.participantId === player.id);
+  // D14: Clubs teams the player is in (squads published in teams.json).
+  const clubsTeams = (teams.data?.teams ?? []).filter((t) =>
+    t.seasons.some((s) => s.roster.some((r) => r.participantId === player.id)),
+  );
   const versions = (stats.data?.versions ?? [])
     .map((v) => ({ version: v.gameVersion, stats: v.players.find((p) => p.participantId === player.id) }))
     .filter((v) => v.stats);
@@ -71,6 +77,28 @@ export function PlayerPage() {
           </div>
         </div>
       </div>
+      <div className="mb-4">
+        <CalendarLink kind="participant" id={player.id} label="Meus jogos no calendário" />
+      </div>
+      {clubsTeams.length > 0 ? (
+        <ul className="mb-6 flex flex-wrap gap-3" aria-label="Times de Clubs" data-testid="clubs-teams">
+          {clubsTeams.map((team) => (
+            <li key={team.id}>
+              <Link
+                to="/times/$teamId"
+                params={{ teamId: team.id }}
+                className="flex items-center gap-3 rounded-lg border border-charcoal-700 bg-charcoal-900 px-3 py-2 hover:border-gold-600"
+              >
+                <Avatar name={team.name} src={imageUrl(team.crestPath)} className="size-10" />
+                <span className="text-sm">
+                  <span className="block font-semibold">{team.name}</span>
+                  <span className="block text-xs text-charcoal-400">Clubs</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {player.ultimateTeams && player.ultimateTeams.length > 0 ? (
         <ul
           className="mb-6 flex flex-wrap gap-3"

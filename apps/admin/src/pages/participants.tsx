@@ -19,6 +19,7 @@ import {
 import { apiFetch, publicDataUrl, uploadFile, fieldError } from '../api';
 import { ErrorMessage, Loading, Panel } from '../components';
 import type { AdminPage } from '../navigation';
+import { TeamHistoryList } from './teams';
 import { keys, useGameVersions, useParticipants, usePlatforms, useUltimateTeams } from '../queries';
 import {
   participantStatusLabels,
@@ -375,6 +376,7 @@ function ParticipantForm({
         </Button>
       </form>
       {participant ? <UltimateTeams participantId={participant.id} /> : null}
+      {participant ? <TeamHistoryList participantId={participant.id} /> : null}
     </Panel>
   );
 }

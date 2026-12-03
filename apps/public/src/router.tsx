@@ -10,6 +10,7 @@ const HallOfFamePage = lazy(() => import('./honours-page').then((m) => ({ defaul
 const RivalriesPage = lazy(() => import('./honours-page').then((m) => ({ default: m.RivalriesPage })));
 const RegulationPage = lazy(() => import('./regulation-page').then((m) => ({ default: m.RegulationPage })));
 const PlayerPage = lazy(() => import('./player-page').then((m) => ({ default: m.PlayerPage })));
+const TeamPage = lazy(() => import('./team-page').then((m) => ({ default: m.TeamPage })));
 const GamesPage = lazy(() => import('./results-page').then((m) => ({ default: m.GamesPage })));
 const TablesPage = lazy(() => import('./results-page').then((m) => ({ default: m.TablesPage })));
 const CurrentSeasonPage = lazy(() => import('./season-page').then((m) => ({ default: m.CurrentSeasonPage })));
@@ -110,4 +111,10 @@ const playerRoute = createRoute({
   component: PlayerPage,
 });
 
-export const router = createRouter({ routeTree: rootRoute.addChildren([...routes, playerRoute]) });
+const teamRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/times/$teamId',
+  component: TeamPage,
+});
+
+export const router = createRouter({ routeTree: rootRoute.addChildren([...routes, playerRoute, teamRoute]) });

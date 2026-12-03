@@ -133,6 +133,110 @@ export type ClubAllocationMode = 'DrawFromStarPool' | 'AutomaticByStars' | 'Manu
 /** D12. Clubs (Pro Clubs) arrives with teams in a later stage. */
 export type Modality = 'RealClubs' | 'UltimateTeam' | 'Clubs';
 
+/** D16: long event (days) or short tournament (one day). */
+export type EventType = 'MultiDay' | 'ShortTournament';
+
+export const eventTypeLabels: Record<EventType, string> = {
+  MultiDay: 'Evento longo',
+  ShortTournament: 'Tiro curto',
+};
+
+/** D16: schedule parameters (defaults: 5 min tolerance, 10 min max interval, 20 min match, 2 h roster deadline). */
+export interface ScheduleSettings {
+  toleranceMinutes: number;
+  maxIntervalMinutes: number;
+  matchMinutes: number;
+  rosterDeadlineHours: number;
+}
+
+export const defaultSchedule: ScheduleSettings = {
+  toleranceMinutes: 5,
+  maxIntervalMinutes: 10,
+  matchMinutes: 20,
+  rosterDeadlineHours: 2,
+};
+
+/** D14: squad parameters of a Clubs championship (null means no limit). */
+export interface ClubsRules {
+  minOnField: number | null;
+  minRoster: number | null;
+  maxRoster: number | null;
+  goalkeeperRequired: boolean;
+  transferWindowStart: string | null;
+  transferWindowEnd: string | null;
+}
+
+export const defaultClubsRules: ClubsRules = {
+  minOnField: null,
+  minRoster: null,
+  maxRoster: null,
+  goalkeeperRequired: false,
+  transferWindowStart: null,
+  transferWindowEnd: null,
+};
+
+/** D14: a Clubs team (registered by the organizer). */
+export interface Team {
+  id: string;
+  name: string;
+  shortName: string;
+  primaryColor: string;
+  secondaryColor: string | null;
+  platformId: string;
+  crestPath: string | null;
+  isDemo: boolean;
+  isArchived: boolean;
+}
+
+export type PlayerPosition = 'Goalkeeper' | 'Defender' | 'Midfielder' | 'Forward';
+export type RosterRole = 'Player' | 'Captain' | 'ViceCaptain';
+
+export interface RosterEntry {
+  id: string;
+  teamId: string;
+  participantId: string;
+  name: string;
+  photoPath: string | null;
+  position: PlayerPosition;
+  role: RosterRole;
+  joinedAt: string;
+  leftAt: string | null;
+}
+
+export interface MatchEligibility {
+  matchId: string;
+  teamId: string;
+  eligible: string[];
+  notEligible: string[];
+}
+
+export interface TeamHistory {
+  seasonId: string;
+  season: string;
+  teamId: string;
+  team: string;
+  role: RosterRole;
+  joinedAt: string;
+  leftAt: string | null;
+}
+
+export interface GridMatch {
+  id: string;
+  home: string;
+  away: string;
+  round: number;
+  groupName: string | null;
+}
+
+export interface GridPlan {
+  slots: { number: number; start: string; end: string; matches: GridMatch[] }[];
+  end: string;
+  fits: boolean;
+  issues: string[];
+  matchMinutes: number;
+  applied: boolean;
+}
+
 /** D13: optional squad restrictions of an Ultimate Team championship. */
 export interface SquadRules {
   maxSquadOverall?: number | null;
@@ -217,6 +321,9 @@ export interface Season {
   finishedAt: string | null;
   modality: Modality;
   squadRules: SquadRules | null;
+  eventType: EventType;
+  schedule: ScheduleSettings;
+  clubsRules: ClubsRules | null;
 }
 
 export interface SeasonSummary {
@@ -231,6 +338,7 @@ export interface SeasonSummary {
   frozenAt: string | null;
   isArchived: boolean;
   modality: Modality;
+  eventType: EventType;
 }
 
 export interface Prize {
@@ -389,6 +497,10 @@ export interface Match {
   tieId: string | null;
   roundName: string | null;
   legs: number;
+  /** D16: kick-off (UTC instant); null when the match has no set time. */
+  scheduledAt: string | null;
+  /** D16: past kick-off + tolerance without a result; the organizer confirms the walkover. */
+  walkoverPending: boolean;
 }
 
 export interface ClosingCandidate {

@@ -53,6 +53,15 @@ function Empty({ page, failed }: { page: PublicPage; failed: boolean }) {
   );
 }
 
+/** D16: kick-off in São Paulo time. */
+const kickOff = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo',
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 export function GamesPage({ page }: { page: PublicPage }) {
   const { manifest, seasons, season } = useShownSeason();
   const matches = useMatches();
@@ -134,7 +143,11 @@ function GameRow({ match, personOf }: { match: PublicMatch; personOf: PersonOf }
           <Badge className={match.state === 'Scheduled' ? '' : 'border-gold-600 text-gold-300'}>
             {matchStateLabels[match.state]}
           </Badge>
-          {match.deadline && match.state === 'Scheduled' ? (
+          {match.scheduledAt && match.state === 'Scheduled' ? (
+            <span className="text-xs text-charcoal-300" data-testid="kick-off">
+              {kickOff.format(new Date(match.scheduledAt))}
+            </span>
+          ) : match.deadline && match.state === 'Scheduled' ? (
             <span className="text-xs text-charcoal-400">até {dateOnly(match.deadline)}</span>
           ) : null}
         </span>

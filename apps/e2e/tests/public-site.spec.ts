@@ -558,3 +558,70 @@ test('long names never overflow the screen and the prize is shown', async ({ pag
   await expect(page.getByTestId('prize')).toContainText('R$ 40,00');
   await expect(page.getByTestId('entrant-name').first().getByTitle(long)).toBeVisible();
 });
+
+const teamsFixture = JSON.parse(
+  readFileSync(new URL('../../../packages/contracts/fixtures/teams.example.json', import.meta.url), 'utf8'),
+) as { teams: { id: string; name: string }[] };
+
+test('clubs season shows schedule, squad rules, calendar link and the team page (M3, M4)', async ({
+  page,
+}) => {
+  const data = structuredClone(seasonsFixture);
+  const season = data.seasons[0] as unknown as Record<string, unknown> & {
+    id: string;
+    divisions: { entrants: { participantId: string; club: string | null }[] }[];
+  };
+  const team = teamsFixture.teams[0];
+  if (!team) throw new Error('teams fixture changed');
+  Object.assign(season, {
+    modality: 'Clubs',
+    schedule: {
+      eventType: 'ShortTournament',
+      toleranceMinutes: 10,
+      maxIntervalMinutes: 10,
+      matchMinutes: 20,
+      rosterDeadlineHours: 2,
+    },
+    clubsRules: {
+      minOnField: 5,
+      minRoster: 6,
+      maxRoster: 11,
+      goalkeeperRequired: true,
+      transferWindowStart: null,
+      transferWindowEnd: null,
+    },
+  });
+  const entrant = season.divisions[0]?.entrants[0];
+  if (!entrant) throw new Error('seasons fixture changed');
+  entrant.participantId = team.id;
+  entrant.club = null;
+  await serveManifest(page, {
+    ...manifest('Griffy Champions League'),
+    currentSeason: season.id,
+    files: {
+      seasons: { path: 'seasons.json', sha256: 'b'.repeat(64) },
+      teams: { path: 'teams.json', sha256: 'c'.repeat(64) },
+      [`calendar:season:${season.id}`]: { path: `calendar/season-${season.id}.ics`, sha256: 'd'.repeat(64) },
+    },
+  });
+  await page.route('**/data/seasons.json*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) }),
+  );
+  await page.route('**/data/teams.json*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(teamsFixture) }),
+  );
+
+  await page.goto('/campeonato');
+  await expect(page.getByTestId('event-type')).toContainText('Tiro curto');
+  await expect(page.getByTestId('clubs-rules')).toContainText('Elenco de 6 a 11 jogadores.');
+  await expect(page.getByTestId('clubs-rules')).toContainText('Inscrição no elenco até o início do evento.');
+  await expect(page.getByTestId('calendar-season')).toHaveAttribute(
+    'href',
+    new RegExp(`/calendar/season-${season.id}\\.ics\\?v=d{16}$`),
+  );
+
+  await page.getByTestId('entrant-name').getByText(team.name).click();
+  await expect(page.getByTestId('team-name')).toHaveText(team.name);
+  await expect(page.getByTestId('team-roster')).toContainText('Capitão');
+  await expect(page.getByTestId('team-roster')).toContainText('Goleiro');
+});

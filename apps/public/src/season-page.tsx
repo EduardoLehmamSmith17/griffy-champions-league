@@ -1,4 +1,7 @@
 import {
+  clubsRuleLines,
+  eventTypeLabels,
+  seasonSchedule,
   clubAllocationLabels,
   formatLabels,
   modalityLabels,
@@ -9,7 +12,9 @@ import {
   tieBreakerLabels,
   type PublicSeason,
 } from '@griffy/contracts';
+import { Link } from '@tanstack/react-router';
 import { Badge, Card, EmptyState, PageHeader, PlayerChip } from '@griffy/ui';
+import { CalendarLink } from './calendar-link';
 import { useCurrentSeason, usePeople, useStandings } from './data';
 import { SeasonProgress } from './results-page';
 import type { PublicPage } from './navigation';
@@ -61,6 +66,8 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
 
   const modality = seasonModality(current);
   const ultimateTeam = modality === 'UltimateTeam';
+  const clubs = modality === 'Clubs';
+  const schedule = seasonSchedule(current);
 
   return (
     <>
@@ -73,6 +80,9 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
         title={`${current.name} · ${current.edition}`}
         description={seasonStatusLabels[current.status]}
       />
+      <div className="mb-4">
+        <CalendarLink kind="season" id={current.id} label="Adicionar jogos ao calendário" />
+      </div>
       <div className="mb-6">
         <SeasonProgress season={current} standings={standings.data} personOf={personOf} />
       </div>
@@ -115,11 +125,13 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
                   </div>
                 ) : null}
                 <div>
-                  <dt className="text-charcoal-400">{ultimateTeam ? 'Times' : 'Clubes'}</dt>
+                  <dt className="text-charcoal-400">{ultimateTeam || clubs ? 'Times' : 'Clubes'}</dt>
                   <dd>
                     {ultimateTeam
                       ? 'Ultimate Team de cada jogador'
-                      : clubAllocationLabels[division.clubAllocation]}
+                      : clubs
+                        ? 'Times de Clubs com elenco'
+                        : clubAllocationLabels[division.clubAllocation]}
                   </dd>
                 </div>
               </dl>
@@ -157,7 +169,17 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
                       className="flex min-w-0 items-center gap-3 rounded-lg bg-charcoal-900 px-3 py-2 text-sm"
                     >
                       <span className="flex min-w-0 flex-1" data-testid="entrant-name">
-                        <PlayerChip person={personOf(entrant.participantId)} size="sm" />
+                        {clubs ? (
+                          <Link
+                            to="/times/$teamId"
+                            params={{ teamId: entrant.participantId }}
+                            className="min-w-0 hover:text-gold-300"
+                          >
+                            <PlayerChip person={personOf(entrant.participantId)} size="sm" />
+                          </Link>
+                        ) : (
+                          <PlayerChip person={personOf(entrant.participantId)} size="sm" />
+                        )}
                       </span>
                       <span
                         className="min-w-0 max-w-[55%] truncate text-right text-xs text-charcoal-400"
@@ -187,7 +209,36 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
                 {current.rules.walkoverWinnerGoals}×{current.rules.walkoverLoserGoals}
               </dd>
             </div>
+            <div className="flex justify-between gap-4" data-testid="event-type">
+              <dt className="text-charcoal-400">Evento</dt>
+              <dd>{eventTypeLabels[schedule.eventType]}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-charcoal-400">Tolerância de atraso</dt>
+              <dd>{schedule.toleranceMinutes} min</dd>
+            </div>
+            {schedule.eventType === 'ShortTournament' ? (
+              <div className="flex justify-between gap-4">
+                <dt className="text-charcoal-400">Intervalo máximo</dt>
+                <dd>{schedule.maxIntervalMinutes} min</dd>
+              </div>
+            ) : null}
           </dl>
+          {clubs ? (
+            <div data-testid="clubs-rules">
+              <h3 className="mt-4 text-sm font-semibold text-charcoal-300">Elencos (Clubs)</h3>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+                {clubsRuleLines(current.clubsRules).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+                <li>
+                  {schedule.eventType === 'ShortTournament'
+                    ? 'Inscrição no elenco até o início do evento.'
+                    : `Inscrição no elenco até ${String(schedule.rosterDeadlineHours)} h antes de cada partida.`}
+                </li>
+              </ul>
+            </div>
+          ) : null}
           {ultimateTeam ? (
             <div data-testid="squad-rules">
               <h3 className="mt-4 text-sm font-semibold text-charcoal-300">Elenco (Ultimate Team)</h3>

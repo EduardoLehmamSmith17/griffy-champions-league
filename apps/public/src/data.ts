@@ -11,6 +11,7 @@ import {
   parseSeasons,
   parseStandings,
   parseStats,
+  parseTeams,
   parseTransparency,
   type PublicDashboard,
   type PublicHallOfFame,
@@ -22,6 +23,7 @@ import {
   type PublicSeasons,
   type PublicStandings,
   type PublicStats,
+  type PublicTeams,
   type PublicTransparency,
 } from '@griffy/contracts';
 
@@ -184,10 +186,32 @@ export const useRivalries = () =>
     rivalries: [],
   }));
 
-/** Public display names (participants.json); unknown ids show a neutral label. */
+/** D14: Clubs teams (teams.json, only published when a Clubs championship exists). */
+export const useTeams = () =>
+  usePublishedFile<PublicTeams>('teams', parseTeams, (generatedAt) => ({
+    schemaVersion: 1,
+    generatedAt,
+    teams: [],
+  }));
+
+/**
+ * D18: address of a published calendar (.ics), when the manifest lists it ("calendar:season:{id}",
+ * "calendar:team:{id}" or "calendar:participant:{id}"); null when there is no match with a set time.
+ */
+export function useCalendarUrl(kind: 'season' | 'team' | 'participant', id: string | null | undefined) {
+  const manifest = useManifest();
+  const file = id ? manifest.data?.files[`calendar:${kind}:${id}`] : undefined;
+  return file ? `${dataUrl}/${file.path}?v=${file.sha256.slice(0, 16)}` : null;
+}
+
+/** Public display names (participants.json and Clubs teams); unknown ids show a neutral label. */
 export function useNames() {
   const participants = useParticipants();
-  const names = new Map((participants.data?.participants ?? []).map((p) => [p.id, p.displayName]));
+  const teams = useTeams();
+  const names = new Map([
+    ...(participants.data?.participants ?? []).map((p) => [p.id, p.displayName] as const),
+    ...(teams.data?.teams ?? []).map((t) => [t.id, t.name] as const),
+  ]);
   return (id: string) => names.get(id) ?? 'Jogador';
 }
 
@@ -206,13 +230,20 @@ export function useCurrentSeason() {
 export function usePeople(seasonId?: string | null): PersonOf {
   const participants = useParticipants();
   const seasons = useSeasons();
+  const teams = useTeams();
   const byId = new Map((participants.data?.participants ?? []).map((p) => [p.id, p]));
+  const teamsById = new Map((teams.data?.teams ?? []).map((t) => [t.id, t]));
   const entrants = new Map(
     (seasons.data?.seasons.find((s) => s.id === seasonId)?.divisions ?? [])
       .flatMap((d) => d.entrants)
       .map((e) => [e.participantId, e]),
   );
   return (id: string): Person => {
+    // D14: a Clubs team competes like a player: its crest is the picture and its short name the detail.
+    const team = teamsById.get(id);
+    if (team) {
+      return { name: team.name, photoUrl: imageUrl(team.crestPath), club: team.shortName, crestUrl: null };
+    }
     const p = byId.get(id);
     const e = entrants.get(id);
     return {

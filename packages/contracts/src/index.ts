@@ -8,4 +8,5 @@ export * from './participants';
 export * from './regulations';
 export * from './seasons';
 export * from './stats';
+export * from './teams';
 export * from './transparency';

@@ -59,6 +59,8 @@ export const publicMatchSchema = z.strictObject({
   tieId: z.string().min(1).max(12).nullable(),
   roundName: z.string().min(1).max(40).nullable(),
   history: z.array(publicResultEventSchema),
+  /** D16: kick-off time. Absent while the organizer has not set it (MVP 1 data never has it). */
+  scheduledAt: datetime.optional(),
 });
 
 export const publicMatchesSchema = z.strictObject({

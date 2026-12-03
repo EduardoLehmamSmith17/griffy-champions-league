@@ -7,6 +7,7 @@ import type {
   Participant,
   Platform,
   SeasonSummary,
+  Team,
   UltimateTeam,
 } from './types';
 
@@ -16,7 +17,12 @@ export const keys = {
   clubs: ['clubs'] as const,
   participants: ['participants'] as const,
   ultimateTeams: ['ultimate-teams'] as const,
+  teams: ['teams'] as const,
 };
+
+/** D14: Clubs teams. */
+export const useTeams = () =>
+  useQuery({ queryKey: keys.teams, queryFn: () => apiFetch<Team[]>('/api/teams') });
 
 export const usePlatforms = () =>
   useQuery({ queryKey: keys.platforms, queryFn: () => apiFetch<Platform[]>('/api/platforms') });
