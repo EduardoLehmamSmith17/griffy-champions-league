@@ -1,4 +1,10 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import type {
+  InputHTMLAttributes,
+  KeyboardEvent,
+  ReactNode,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from 'react';
 import { cn } from './cn';
 
 const control =
@@ -64,18 +70,50 @@ export interface TabsProps<T extends string> {
 }
 
 export function Tabs<T extends string>({ tabs, active, onChange, label }: TabsProps<T>) {
+  // ARIA tabs pattern: only the active tab is in the Tab order; arrows, Home and End move and select.
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const index = tabs.findIndex((tab) => tab.id === active);
+    const last = tabs.length - 1;
+    const next =
+      event.key === 'ArrowRight'
+        ? index >= last
+          ? 0
+          : index + 1
+        : event.key === 'ArrowLeft'
+          ? index <= 0
+            ? last
+            : index - 1
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? last
+              : null;
+    if (next === null) return;
+    const target = tabs[next];
+    if (!target) return;
+    event.preventDefault();
+    onChange(target.id);
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+  };
+  // With no matching active tab the first one stays reachable by Tab.
+  const focusable = Math.max(
+    0,
+    tabs.findIndex((tab) => tab.id === active),
+  );
   return (
     <div
       role="tablist"
       aria-label={label}
+      onKeyDown={onKeyDown}
       className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-charcoal-700 [scrollbar-width:none]"
     >
-      {tabs.map((tab) => (
+      {tabs.map((tab, i) => (
         <button
           key={tab.id}
           type="button"
           role="tab"
           aria-selected={active === tab.id}
+          tabIndex={i === focusable ? 0 : -1}
           className={cn(
             '-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors sm:px-4',
             active === tab.id
