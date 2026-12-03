@@ -27,6 +27,8 @@ public sealed class GriffyDbContext(DbContextOptions<GriffyDbContext> options) :
 
     public DbSet<Participant> Participants => Set<Participant>();
 
+    public DbSet<UltimateTeam> UltimateTeams => Set<UltimateTeam>();
+
     public DbSet<Asset> Assets => Set<Asset>();
 
     public DbSet<Season> Seasons => Set<Season>();

@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<CatalogService>();
         services.AddScoped<ClubImportService>();
         services.AddScoped<ParticipantService>();
+        services.AddScoped<UltimateTeamService>();
         services.AddScoped<SeasonService>();
         services.AddScoped<DrawService>();
         services.AddScoped<KnockoutService>();

@@ -23,12 +23,27 @@ public static class PeopleIndex
             .Where(s => (includeDemo || !s.IsDemo) && s.ArchivedAt == null && s.Status != SeasonStatus.Draft)
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync(ct);
+        // Ultimate Team championships (D13) show the player's UT team instead of a catalog club.
+        var ultimateTeams = await UltimateTeamIndex.BuildAsync(db, ct);
         var current = new Dictionary<Guid, Guid>();
-        foreach (var registration in seasons.SelectMany(s => s.Divisions).SelectMany(d => d.Registrations))
+        var currentTeam = new Dictionary<Guid, TeamIdentity>();
+        foreach (var season in seasons)
         {
-            if (registration.ClubEditionId is { } edition)
+            foreach (var registration in season.Divisions.SelectMany(d => d.Registrations))
             {
-                current.TryAdd(registration.ParticipantId, edition);
+                if (current.ContainsKey(registration.ParticipantId) || currentTeam.ContainsKey(registration.ParticipantId))
+                {
+                    continue;
+                }
+
+                if (ultimateTeams.Of(season, registration.ParticipantId) is { } team)
+                {
+                    currentTeam[registration.ParticipantId] = team;
+                }
+                else if (registration.ClubEditionId is { } edition)
+                {
+                    current[registration.ParticipantId] = edition;
+                }
             }
         }
 
@@ -42,6 +57,14 @@ public static class PeopleIndex
 
         return people.ToDictionary(p => p.Id, p =>
         {
+            if (currentTeam.TryGetValue(p.Id, out var team))
+            {
+                return new PersonView(
+                    p.DisplayName,
+                    p.PhotoAssetId is { } teamPhoto ? assets.GetValueOrDefault(teamPhoto) : null,
+                    new PublicClubBadge(team.Name, team.CrestPath, team.PrimaryColor));
+            }
+
             var club = current.TryGetValue(p.Id, out var edition) ? clubs.GetValueOrDefault(edition) : null;
             return new PersonView(
                 p.DisplayName,

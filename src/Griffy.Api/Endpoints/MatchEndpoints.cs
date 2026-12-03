@@ -49,6 +49,11 @@ public static class MatchEndpoints
             await using var stream = CatalogEndpoints.RequireFile(file).OpenReadStream();
             return await s.AddPhotoAsync(id, stream, ct);
         }).DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(CatalogEndpoints.UploadLimit));
+        matches.MapPost("/{id:guid}/evidence/squad/{participantId:guid}", async (Guid id, Guid participantId, IFormFile? file, MatchService s, CancellationToken ct) =>
+        {
+            await using var stream = CatalogEndpoints.RequireFile(file).OpenReadStream();
+            return await s.AddSquadPhotoAsync(id, participantId, stream, ct);
+        }).DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(CatalogEndpoints.UploadLimit));
         matches.MapPost("/{id:guid}/evidence/link", (Guid id, EvidenceLinkInput input, MatchService s, CancellationToken ct) => s.AddLinkAsync(id, input, ct));
         app.MapGet("/api/evidence/{evidenceId:guid}/image", async (Guid evidenceId, MatchService s, CancellationToken ct) =>
             Results.File(await s.EvidenceImageAsync(evidenceId, ct), "image/webp"));

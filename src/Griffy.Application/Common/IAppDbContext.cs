@@ -25,6 +25,8 @@ public interface IAppDbContext
 
     DbSet<Participant> Participants { get; }
 
+    DbSet<UltimateTeam> UltimateTeams { get; }
+
     DbSet<Asset> Assets { get; }
 
     DbSet<Season> Seasons { get; }

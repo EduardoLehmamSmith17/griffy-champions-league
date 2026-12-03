@@ -24,7 +24,24 @@ public sealed record PublicSeason(
     DateTimeOffset? FrozenAt,
     string? RulesHash,
     PublicRules Rules,
-    IReadOnlyList<PublicDivision> Divisions);
+    IReadOnlyList<PublicDivision> Divisions,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Modality = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    PublicSquadRules? SquadRules = null);
+
+/// <summary>
+/// D13 squad restrictions of an Ultimate Team championship. <see cref="PublicSeason.Modality"/> and this block are left
+/// out of the JSON for real clubs, so data of MVP 1 championships keeps exactly the same shape.
+/// </summary>
+public sealed record PublicSquadRules(
+    int? MaxSquadOverall,
+    int? MaxPlayersAboveOverall,
+    int? AboveOverall,
+    string? Rarity,
+    string? League,
+    string? Nationality,
+    string? FreeText);
 
 public sealed record PublicRules(int PointsWin, int PointsDraw, int PointsLoss, IReadOnlyList<string> TieBreakers, int WalkoverWinnerGoals, int WalkoverLoserGoals);
 
@@ -98,6 +115,7 @@ public static class PublicSeasonsBuilder
         var crestIds = clubRows.Where(c => c.CrestAssetId != null).Select(c => c.CrestAssetId!.Value).ToList();
         var crestKeys = await db.Assets.AsNoTracking().Where(x => crestIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.StorageKey, ct);
         var crests = clubRows.Where(c => c.CrestAssetId != null && crestKeys.ContainsKey(c.CrestAssetId.Value)).ToDictionary(c => c.Id, c => crestKeys[c.CrestAssetId!.Value]);
+        var ultimateTeams = await UltimateTeamIndex.BuildAsync(db, ct);
         var seasonIds = seasons.Select(s => s.Id).ToList();
         var knockoutMatches = await db.Matches.AsNoTracking()
             .Where(m => seasonIds.Contains(m.SeasonId) && m.Stage == Griffy.Domain.Matches.MatchStage.Knockout)
@@ -130,18 +148,24 @@ public static class PublicSeasonsBuilder
                 d.PlatformMerges.Select(m => new PublicPlatformMerge(m.PlatformIds.Select(id => platforms.GetValueOrDefault(id, "?")).ToList(), m.PublicReason)).ToList(),
                 d.Registrations
                     .Where(r => participants.ContainsKey(r.ParticipantId))
-                    .Select(r => new PublicEntrant(
-                        r.ParticipantId,
-                        participants[r.ParticipantId],
-                        platforms.GetValueOrDefault(r.PlatformId, "?"),
-                        r.ClubEditionId is { } club ? clubNames.GetValueOrDefault(club) : null,
-                        r.ClubSource == ClubSource.Organizer,
-                        r.ClubEditionId is { } crestOf ? crests.GetValueOrDefault(crestOf) : null))
+                    .Select(r => ultimateTeams.Of(s, r.ParticipantId) is { } team
+                        ? new PublicEntrant(r.ParticipantId, participants[r.ParticipantId], platforms.GetValueOrDefault(r.PlatformId, "?"), team.Name, false, team.CrestPath)
+                        : new PublicEntrant(
+                            r.ParticipantId,
+                            participants[r.ParticipantId],
+                            platforms.GetValueOrDefault(r.PlatformId, "?"),
+                            r.ClubEditionId is { } club ? clubNames.GetValueOrDefault(club) : null,
+                            r.ClubSource == ClubSource.Organizer,
+                            r.ClubEditionId is { } crestOf ? crests.GetValueOrDefault(crestOf) : null))
                     .OrderBy(e => e.DisplayName, StringComparer.Ordinal)
                     .ToList(),
                 d.Groups.Select(g => new PublicGroup(g.Name, g.Platforms, g.ParticipantIds)).ToList(),
                 Bracket(d, knockoutMatches.Where(m => m.DivisionId == d.Id).ToList()),
-                Prize(d))).ToList())).ToList();
+                Prize(d))).ToList(),
+            s.Modality == Modality.RealClubs ? null : s.Modality.ToString(),
+            s.SquadRules is { IsEmpty: false } q
+                ? new PublicSquadRules(q.MaxSquadOverall, q.MaxPlayersAboveOverall, q.AboveOverall, q.Rarity, q.League, q.Nationality, q.FreeText)
+                : null)).ToList();
 
         var current = seasons.FirstOrDefault(s => s.Status is not SeasonStatus.Archived and not SeasonStatus.Finished)?.Id;
         return (new PublicSeasons(PublicSeasons.CurrentSchemaVersion, now, list), current);

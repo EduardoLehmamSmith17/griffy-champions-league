@@ -258,6 +258,16 @@ public sealed class ResultEvent
     public DateTimeOffset RecordedAt { get; private set; }
 }
 
+/// <summary>What a piece of evidence proves.</summary>
+public enum EvidenceKind
+{
+    /// <summary>The score (DP-09).</summary>
+    Result = 0,
+
+    /// <summary>D13: the Ultimate Team squad of one player, checked against the squad restrictions.</summary>
+    Squad = 1,
+}
+
 /// <summary>Private evidence of a result (DP-09): score photo stored privately, or a link to the recording.</summary>
 public sealed class MatchEvidence
 {
@@ -273,6 +283,11 @@ public sealed class MatchEvidence
 
     public byte[]? Image { get; private set; }
 
+    public EvidenceKind Kind { get; private set; }
+
+    /// <summary>Whose squad the evidence shows (squad evidence only).</summary>
+    public Guid? ParticipantId { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     /// <summary>DP-09: photos are kept for one year.</summary>
@@ -280,6 +295,19 @@ public sealed class MatchEvidence
 
     public static MatchEvidence Photo(Guid matchId, byte[] webp, DateTimeOffset now) =>
         new() { Id = Guid.CreateVersion7(), MatchId = matchId, Image = webp, CreatedAt = now, ExpiresAt = now.AddYears(1) };
+
+    /// <summary>D13: private screenshot of one player's Ultimate Team squad for this match.</summary>
+    public static MatchEvidence SquadPhoto(Guid matchId, Guid participantId, byte[] webp, DateTimeOffset now) =>
+        new()
+        {
+            Id = Guid.CreateVersion7(),
+            MatchId = matchId,
+            Image = webp,
+            Kind = EvidenceKind.Squad,
+            ParticipantId = participantId,
+            CreatedAt = now,
+            ExpiresAt = now.AddYears(1),
+        };
 
     public static MatchEvidence Link(Guid matchId, string url, DateTimeOffset now)
     {

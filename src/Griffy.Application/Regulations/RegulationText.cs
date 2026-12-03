@@ -51,7 +51,16 @@ public static class RegulationText
     {
         var r = season.Rules;
         var b = new StringBuilder();
-        b.AppendLine(CultureInfo.InvariantCulture, $"- Versão do jogo: **{gameVersion}**. Categoria: **{Category(season.Category)}**.");
+        b.AppendLine(CultureInfo.InvariantCulture, $"- Versão do jogo: **{gameVersion}**. Categoria: **{Category(season.Category)}**.{(season.Modality == Modality.RealClubs ? string.Empty : $" Modalidade: **{ModalityName(season.Modality)}**.")}");
+        if (season.Modality == Modality.UltimateTeam)
+        {
+            b.AppendLine("- Cada jogador usa o próprio time do Ultimate Team; não há sorteio de clubes. O sorteio define grupos e confrontos.");
+            foreach (var line in SquadLines(season.SquadRules))
+            {
+                b.AppendLine(CultureInfo.InvariantCulture, $"- {line}");
+            }
+        }
+
         b.AppendLine(CultureInfo.InvariantCulture, $"- Pontuação: vitória **{r.PointsWin}**, empate **{r.PointsDraw}**, derrota **{r.PointsLoss}**.");
         b.AppendLine(CultureInfo.InvariantCulture, $"- Desempate, nesta ordem: {string.Join(", ", r.TieBreakers.Select(t => TieBreakers[t]))}.");
         b.AppendLine(CultureInfo.InvariantCulture, $"- WO: **{r.WalkoverWinnerGoals} x {r.WalkoverLoserGoals}** para quem compareceu; conta na tabela, nas estatísticas e na carreira.");
@@ -75,13 +84,17 @@ public static class RegulationText
                 b.AppendLine(CultureInfo.InvariantCulture, $"- Mata-mata {(c.Knockout.TwoLeggedRounds ? "em ida e volta (o mais bem colocado decide em casa)" : "em jogo único")}{(c.Knockout.SingleLegFinal ? ", final em jogo único" : string.Empty)}{(c.Knockout.ThirdPlaceMatch ? ", com disputa de 3º lugar" : string.Empty)}; {crossing}; fases seguintes {Policy(c.KnockoutPolicy)}.");
             }
 
-            b.AppendLine(CultureInfo.InvariantCulture, $"- Clubes: {Clubs(c.ClubAllocation)}{(c.MinimumStarsTenths > 0 ? $", mínimo de {(c.MinimumStarsTenths / 10m).ToString("0.#", PtBr)} estrelas" : string.Empty)}{(c.UniqueClubPerDivision ? "; um clube não se repete na divisão" : string.Empty)}. Cada jogador fica com o clube durante toda a competição.");
+            if (season.Modality.UsesCatalogClubs())
+            {
+                b.AppendLine(CultureInfo.InvariantCulture, $"- Clubes: {Clubs(c.ClubAllocation)}{(c.MinimumStarsTenths > 0 ? $", mínimo de {(c.MinimumStarsTenths / 10m).ToString("0.#", PtBr)} estrelas" : string.Empty)}{(c.UniqueClubPerDivision ? "; um clube não se repete na divisão" : string.Empty)}. Cada jogador fica com o clube durante toda a competição.");
+            }
+
             if (c.RoundDeadlineDays is { } days)
             {
                 b.AppendLine(CultureInfo.InvariantCulture, $"- Prazo de {days} dias por rodada.");
             }
 
-            if (c.ClubPool is { Count: > 0 } chosen)
+            if (season.Modality.UsesCatalogClubs() && c.ClubPool is { Count: > 0 } chosen)
             {
                 b.AppendLine(CultureInfo.InvariantCulture, $"- Sorteio entre {chosen.Count} clubes escolhidos pela organização.");
             }
@@ -93,6 +106,56 @@ public static class RegulationText
         }
 
         return b.ToString().TrimEnd();
+    }
+
+    private static string ModalityName(Modality m) => m switch
+    {
+        Modality.UltimateTeam => "Ultimate Team",
+        Modality.Clubs => "Clubs (Pro Clubs)",
+        _ => "clubes reais",
+    };
+
+    /// <summary>D13 squad restrictions, checked by evidence (squad screenshot).</summary>
+    public static IReadOnlyList<string> SquadLines(SquadRules? rules)
+    {
+        if (rules is null || rules.IsEmpty)
+        {
+            return ["Elenco livre: sem restrições de overall, raridade, liga ou nacionalidade."];
+        }
+
+        var lines = new List<string>();
+        if (rules.MaxSquadOverall is { } max)
+        {
+            lines.Add($"Overall máximo do elenco: **{max}**.");
+        }
+
+        if (rules.MaxPlayersAboveOverall is { } count && rules.AboveOverall is { } above)
+        {
+            lines.Add($"No máximo **{count}** jogador(es) com overall acima de **{above}**.");
+        }
+
+        if (rules.Rarity is { } rarity)
+        {
+            lines.Add($"Raridade: {rarity}.");
+        }
+
+        if (rules.League is { } league)
+        {
+            lines.Add($"Liga: {league}.");
+        }
+
+        if (rules.Nationality is { } nationality)
+        {
+            lines.Add($"Nacionalidade: {nationality}.");
+        }
+
+        if (rules.FreeText is { } text)
+        {
+            lines.Add(text);
+        }
+
+        lines.Add("As restrições são conferidas pelo print do elenco, que a organização pode pedir em qualquer partida.");
+        return lines;
     }
 
     private static string Money(int cents) => (cents / 100m).ToString("C", PtBr);

@@ -47,6 +47,7 @@ internal sealed class MatchEvidenceConfiguration : IEntityTypeConfiguration<Matc
         builder.ToTable("match_evidence");
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Url).HasMaxLength(500);
+        builder.Property(e => e.Kind).HasDefaultValue(EvidenceKind.Result).HasSentinel((EvidenceKind)(-1));
         builder.HasIndex(e => e.MatchId);
         builder.HasOne<Match>().WithMany().HasForeignKey(e => e.MatchId).OnDelete(DeleteBehavior.Cascade);
     }

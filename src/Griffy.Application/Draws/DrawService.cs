@@ -301,12 +301,15 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutSe
         }
         else
         {
-            var order = config.Format == CompetitionFormat.Knockout ? new[] { entrants.Count } : [];
+            // Knockout: the draw gives the bracket order. Ultimate Team league (D13): the draw gives the order of the
+            // fixtures ("confrontos"), since there is no club stage to draw.
+            var drawsOrder = config.Format == CompetitionFormat.Knockout || season.Modality == Modality.UltimateTeam;
+            var order = drawsOrder ? new[] { entrants.Count } : [];
             pools = [new DrawPool([.. entrants.Values.Select(e => e.Platform).Distinct().Order(StringComparer.Ordinal)], [.. entrants.Values], order)];
         }
 
         DrawClubs? clubs = null;
-        if (config.ClubAllocation == ClubAllocationMode.DrawFromStarPool)
+        if (season.Modality.UsesCatalogClubs() && config.ClubAllocation == ClubAllocationMode.DrawFromStarPool)
         {
             var catalog = await db.ClubEditions.AsNoTracking()
                 .Where(e => e.GameVersionId == season.GameVersionId && e.IsActive && e.StarsTenths >= config.MinimumStarsTenths)
@@ -320,7 +323,7 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutSe
             clubs = new DrawClubs([.. pool.Guaranteed.Select(Club)], [.. pool.CutoffBand.Select(Club)], pool.CutoffSlots);
         }
 
-        if (!config.HasGroups && config.Format != CompetitionFormat.Knockout && clubs is null)
+        if (!config.HasGroups && config.Format != CompetitionFormat.Knockout && season.Modality != Modality.UltimateTeam && clubs is null)
         {
             throw new DomainValidationException("draw", "Nada a sortear nesta divisão: o formato não tem grupos e os clubes são definidos pela organização.");
         }

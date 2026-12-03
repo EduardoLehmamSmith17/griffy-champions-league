@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201015509_BrandLogoInstagram";
+    public override string LastMigrationId => "20261203010045_ModalityAndUltimateTeam";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -416,6 +416,11 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsDemo")
                     .HasColumnType("boolean");
 
+                b.Property<int>("Modality")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0);
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(80)
@@ -423,6 +428,9 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Rules")
                     .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("SquadRules")
                     .HasColumnType("jsonb");
 
                 b.Property<DateOnly?>("StartDate")
@@ -689,7 +697,15 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.Property<byte[]>("Image")
                     .HasColumnType("bytea");
 
+                b.Property<int>("Kind")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0);
+
                 b.Property<Guid>("MatchId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("ParticipantId")
                     .HasColumnType("uuid");
 
                 b.Property<string>("Url")
@@ -788,6 +804,37 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("PhotoAssetId");
 
                 b.ToTable("participants", "griffy");
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Participants.UltimateTeam", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("CrestAssetId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("GameVersionId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)");
+
+                b.Property<Guid>("ParticipantId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CrestAssetId");
+
+                b.HasIndex("GameVersionId");
+
+                b.HasIndex("ParticipantId", "GameVersionId")
+                    .IsUnique();
+
+                b.ToTable("ultimate_teams", "griffy");
             });
 
         modelBuilder.Entity("Griffy.Domain.Regulations.RegulationVersion", b =>
@@ -1108,6 +1155,26 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     });
 
                 b.Navigation("Identities");
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Participants.UltimateTeam", b =>
+            {
+                b.HasOne("Griffy.Domain.Assets.Asset", null)
+                    .WithMany()
+                    .HasForeignKey("CrestAssetId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Griffy.Domain.Catalog.GameVersion", null)
+                    .WithMany()
+                    .HasForeignKey("GameVersionId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Griffy.Domain.Participants.Participant", null)
+                    .WithMany()
+                    .HasForeignKey("ParticipantId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 #pragma warning restore 612, 618
     }

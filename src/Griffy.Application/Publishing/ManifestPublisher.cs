@@ -127,6 +127,13 @@ public sealed class ManifestPublisher(
         var platforms = await db.Platforms.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
         var participants = await db.Participants.AsNoTracking().Where(p => !p.IsDemo).OrderBy(p => p.DisplayName).ToListAsync(ct);
         var people = await PeopleIndex.BuildAsync(db, includeDemo: false, ct);
+        var versions = await db.GameVersions.AsNoTracking().ToDictionaryAsync(v => v.Id, v => v.Name, ct);
+        var teams = (await UltimateTeamIndex.BuildAsync(db, ct)).All
+            .GroupBy(t => t.ParticipantId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<PublicUltimateTeam>)g
+                .Select(t => new PublicUltimateTeam(versions.GetValueOrDefault(t.GameVersionId, "?"), t.Team.Name, t.Team.CrestPath))
+                .OrderBy(t => t.GameVersion, StringComparer.Ordinal)
+                .ToList());
 
         var list = participants.Select(p => new PublicParticipant(
             p.Id,
@@ -139,7 +146,8 @@ public sealed class ManifestPublisher(
             p.Identities.Where(i => i.PublicConsent)
                 .Select(i => new PublicIdentity(i.Kind.ToString(), i.Value)).ToList(),
             people.GetValueOrDefault(p.Id)?.Club,
-            p.ArchivedAt is not null)).ToList();
+            p.ArchivedAt is not null,
+            teams.GetValueOrDefault(p.Id))).ToList();
 
         return new PublicParticipants(PublicParticipants.CurrentSchemaVersion, now, list);
     }

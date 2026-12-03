@@ -16,7 +16,9 @@ public sealed record PublicStats(
     DateTimeOffset GeneratedAt,
     IReadOnlyList<PublicSeasonStats> Seasons,
     PublicStatsBlock Career,
-    IReadOnlyList<PublicVersionStats> Versions)
+    IReadOnlyList<PublicVersionStats> Versions,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<PublicModalityStats>? Modalities = null)
 {
     public const int CurrentSchemaVersion = 1;
     public const string Key = "stats.json";
@@ -25,6 +27,12 @@ public sealed record PublicStats(
 public sealed record PublicStatsBlock(IReadOnlyList<PublicPlayerStats> Players, PublicHighlights Highlights);
 
 public sealed record PublicSeasonStats(Guid SeasonId, IReadOnlyList<PublicPlayerStats> Players, PublicHighlights Highlights);
+
+/// <summary>
+/// D12: totals per modality, so rankings can be separated (Ultimate Team never mixes into real clubs without asking).
+/// Left out of the JSON while every championship is real clubs.
+/// </summary>
+public sealed record PublicModalityStats(string Modality, IReadOnlyList<PublicPlayerStats> Players, PublicHighlights Highlights);
 
 public sealed record PublicVersionStats(string GameVersion, IReadOnlyList<PublicPlayerStats> Players, PublicHighlights Highlights);
 
@@ -92,7 +100,12 @@ public static class PublicStatsBuilder
             real.GroupBy(s => s.GameVersionId)
                 .Select(g => Block(g.SelectMany(s => bySeason[s.Id]), (players, highlights) => new PublicVersionStats(versions.GetValueOrDefault(g.Key, "?"), players, highlights)))
                 .OrderBy(v => v.GameVersion, StringComparer.Ordinal)
-                .ToList());
+                .ToList(),
+            real.All(x => x.Modality == Modality.RealClubs)
+                ? null
+                : real.GroupBy(x => x.Modality).OrderBy(g => g.Key)
+                    .Select(g => Block(g.SelectMany(x => bySeason[x.Id]), (players, highlights) => new PublicModalityStats(g.Key.ToString(), players, highlights)))
+                    .ToList());
     }
 
     /// <summary>Official results only (confirmed, corrected or walkover); voided and scheduled matches are ignored.</summary>

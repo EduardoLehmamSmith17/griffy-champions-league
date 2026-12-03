@@ -22,7 +22,7 @@ public sealed record ResultEventDto(
     string? PrivateNote,
     DateTimeOffset RecordedAt);
 
-public sealed record EvidenceDto(Guid Id, bool IsPhoto, string? Url, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt);
+public sealed record EvidenceDto(Guid Id, bool IsPhoto, string? Url, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt, EvidenceKind Kind = EvidenceKind.Result, Guid? ParticipantId = null);
 
 public sealed record MatchDto(
     Guid Id,
@@ -187,6 +187,27 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
         return await GetAsync(match.SeasonId, matchId, ct);
     }
 
+    /// <summary>D13: private screenshot of one player's Ultimate Team squad (only in Ultimate Team championships).</summary>
+    public async Task<MatchDto> AddSquadPhotoAsync(Guid matchId, Guid participantId, Stream content, CancellationToken ct)
+    {
+        var match = await db.Matches.AsNoTracking().FirstOrDefaultAsync(m => m.Id == matchId, ct) ?? throw new NotFoundException("Partida não encontrada.");
+        var modality = await db.Seasons.AsNoTracking().Where(s => s.Id == match.SeasonId).Select(s => s.Modality).FirstAsync(ct);
+        if (modality != Modality.UltimateTeam)
+        {
+            throw new DomainValidationException("kind", "Print do elenco só existe em campeonatos de Ultimate Team.");
+        }
+
+        if (participantId != match.HomeId && participantId != match.AwayId)
+        {
+            throw new DomainValidationException("participantId", "O print do elenco deve ser de um dos jogadores da partida.");
+        }
+
+        var processed = await images.ProcessAsync(content, AssetKind.ParticipantPhoto, ct);
+        db.MatchEvidence.Add(MatchEvidence.SquadPhoto(matchId, participantId, processed.Content, clock.GetUtcNow()));
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(match.SeasonId, matchId, ct);
+    }
+
     public async Task<MatchDto> AddLinkAsync(Guid matchId, EvidenceLinkInput input, CancellationToken ct)
     {
         var match = await db.Matches.AsNoTracking().FirstOrDefaultAsync(m => m.Id == matchId, ct) ?? throw new NotFoundException("Partida não encontrada.");
@@ -309,22 +330,24 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
         var assetIds = photoIds.Concat(clubs.Values.Where(c => c.CrestAssetId != null).Select(c => c.CrestAssetId!.Value)).ToList();
         var assets = await db.Assets.AsNoTracking().Where(a => assetIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.StorageKey, ct);
         var platforms = await db.Platforms.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Code, ct);
+        var ultimateTeams = await Publishing.UltimateTeamIndex.BuildAsync(db, ct);
         var matchIds = matches.Select(m => m.Id).ToList();
         var evidence = await db.MatchEvidence.AsNoTracking().Where(e => matchIds.Contains(e.MatchId))
-            .Select(e => new { e.Id, e.MatchId, IsPhoto = e.Image != null, e.Url, e.CreatedAt, e.ExpiresAt }).ToListAsync(ct);
+            .Select(e => new { e.Id, e.MatchId, IsPhoto = e.Image != null, e.Url, e.CreatedAt, e.ExpiresAt, e.Kind, e.ParticipantId }).ToListAsync(ct);
 
         MatchSideDto Side(Guid id)
         {
             var person = people.GetValueOrDefault(id);
             var registration = registrations.GetValueOrDefault(id);
             var club = registration?.ClubEditionId is { } edition ? clubs.GetValueOrDefault(edition) : null;
+            var team = ultimateTeams.Of(season, id);
             return new MatchSideDto(
                 id,
                 person?.DisplayName ?? "?",
                 registration is null ? "?" : platforms.GetValueOrDefault(registration.PlatformId, "?"),
                 person?.PhotoAssetId is { } photo ? assets.GetValueOrDefault(photo) : null,
-                club?.Name,
-                club?.CrestAssetId is { } crest ? assets.GetValueOrDefault(crest) : null);
+                team?.Name ?? club?.Name,
+                team is not null ? team.CrestPath : club?.CrestAssetId is { } crest ? assets.GetValueOrDefault(crest) : null);
         }
 
         // Tie ids ("R1-1") repeat across divisions, so the key includes the division.
@@ -336,7 +359,7 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
                 m.Id, m.DivisionId, m.Stage, m.GroupName, m.Round, m.Leg, m.Deadline, m.State, Side(m.HomeId), Side(m.AwayId),
                 current?.HomeGoals, current?.AwayGoals, current?.ShootoutWinnerId,
                 m.Events.Select(e => new ResultEventDto(e.Sequence, e.Type, e.HomeGoals, e.AwayGoals, e.ShootoutWinnerId, e.WalkoverWinnerId, e.PublicReason, e.PrivateNote, e.RecordedAt)).ToList(),
-                evidence.Where(e => e.MatchId == m.Id).Select(e => new EvidenceDto(e.Id, e.IsPhoto, e.Url, e.CreatedAt, e.ExpiresAt)).ToList(),
+                evidence.Where(e => e.MatchId == m.Id).Select(e => new EvidenceDto(e.Id, e.IsPhoto, e.Url, e.CreatedAt, e.ExpiresAt, e.Kind, e.ParticipantId)).ToList(),
                 m.TieId,
                 ties.GetValueOrDefault((m.DivisionId, m.TieId ?? string.Empty))?.RoundName,
                 ties.GetValueOrDefault((m.DivisionId, m.TieId ?? string.Empty))?.Legs ?? 1);

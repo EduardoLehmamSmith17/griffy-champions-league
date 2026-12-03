@@ -17,7 +17,7 @@ internal static class JsonValue
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     public static PropertyBuilder<T> AsJson<T>(this PropertyBuilder<T> property)
-        where T : class
+        where T : class?
     {
         var converter = new ValueConverter<T, string>(
             v => JsonSerializer.Serialize(v, Options),
@@ -41,6 +41,8 @@ internal sealed class SeasonConfiguration : IEntityTypeConfiguration<Season>
         builder.Property(s => s.Description).HasMaxLength(2000);
         builder.Property(s => s.TimeZone).HasMaxLength(60).IsRequired();
         builder.Property(s => s.Rules).AsJson().IsRequired();
+        builder.Property(s => s.Modality).HasDefaultValue(Modality.RealClubs).HasSentinel((Modality)(-1));
+        builder.Property(s => s.SquadRules).AsJson();
         builder.Property(s => s.FrozenConfig).HasColumnType("jsonb");
         builder.Property(s => s.FrozenConfigHash).HasMaxLength(64).IsFixedLength();
         builder.HasIndex(s => new { s.Name, s.Edition }).IsUnique();

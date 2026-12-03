@@ -156,6 +156,15 @@ public sealed class Season
 
     public CompetitionCategory Category { get; private set; }
 
+    /// <summary>D12: real clubs (default and value of every championship created before MVP 2), Ultimate Team or Clubs.</summary>
+    public Modality Modality { get; private set; }
+
+    /// <summary>What the engine ids of this championship are (ADR-006).</summary>
+    public CompetitorKind CompetitorKind => Modality.CompetitorKind();
+
+    /// <summary>D13: optional squad restrictions (Ultimate Team only; null otherwise).</summary>
+    public SquadRules? SquadRules { get; private set; }
+
     /// <summary>When the organizer confirmed the final standings (PRD §11). Finished seasons only change through audited actions.</summary>
     public DateTimeOffset? FinishedAt { get; private set; }
 
@@ -203,6 +212,10 @@ public sealed class Season
         v.Require(data.StartDate is null || data.EndDate is null || data.EndDate >= data.StartDate, "endDate", "Fim deve ser depois do início.");
         v.Require(data.GameVersionId != Guid.Empty, "gameVersionId", "Escolha a versão do jogo.");
         v.Require(Enum.IsDefined(data.Category), "category", "Categoria inválida.");
+        Modalities.Validate(v, data.Modality);
+        v.Require(data.SquadRules is null || data.SquadRules.IsEmpty || data.Modality == Modality.UltimateTeam, "squadRules",
+            "Restrições de elenco só existem no Ultimate Team.");
+        var squadRules = data.Modality == Modality.UltimateTeam ? data.SquadRules?.Normalize(v) : null;
         data.Rules.Validate();
 
         var divisions = data.Divisions;
@@ -229,6 +242,8 @@ public sealed class Season
         IsDemo = data.IsDemo;
         Category = data.Category;
         Rules = data.Rules;
+        Modality = data.Modality;
+        SquadRules = squadRules;
 
         if (divisions is not null)
         {
@@ -252,6 +267,15 @@ public sealed class Season
             _divisions.Clear();
             _divisions.AddRange(keep);
         }
+
+        if (!Modality.UsesCatalogClubs())
+        {
+            // Ultimate Team and Clubs never receive a catalog club.
+            foreach (var registration in _divisions.SelectMany(d => d.Registrations))
+            {
+                registration.ClearClub();
+            }
+        }
     }
 
     public Division Division(Guid divisionId) =>
@@ -265,6 +289,8 @@ public sealed class Season
         for (var i = 0; i < registrations.Count; i++)
         {
             v.Require(!others.Contains(registrations[i].ParticipantId), $"registrations[{i}].participantId", "Participante já inscrito em outra divisão.");
+            v.Require(registrations[i].ClubEditionId is null || Modality.UsesCatalogClubs(), $"registrations[{i}].clubEditionId",
+                "Nesta modalidade ninguém recebe clube do catálogo.");
         }
 
         v.ThrowIfInvalid();
@@ -335,26 +361,21 @@ public sealed class Season
             throw new DomainValidationException("registrations", "Cada divisão precisa de pelo menos 2 inscritos.");
         }
 
-        var snapshot = JsonSerializer.Serialize(
-            new
-            {
-                Id,
-                Name,
-                Edition,
-                GameVersionId,
-                Rules,
-                Divisions = _divisions.OrderBy(d => d.Order).Select(d => new
-                {
-                    d.Id,
-                    d.Name,
-                    d.Order,
-                    d.Config,
-                    Registrations = d.Registrations.OrderBy(r => r.ParticipantId).Select(r => new { r.ParticipantId, r.PlatformId, r.ClubEditionId }),
-                    PlatformMerges = d.PlatformMerges,
-                }),
-            },
-            ConfigJson);
+        var divisions = _divisions.OrderBy(d => d.Order).Select(d => new
+        {
+            d.Id,
+            d.Name,
+            d.Order,
+            d.Config,
+            Registrations = d.Registrations.OrderBy(r => r.ParticipantId).Select(r => new { r.ParticipantId, r.PlatformId, r.ClubEditionId }),
+            PlatformMerges = d.PlatformMerges,
+        }).ToList();
 
+        // Real clubs keep the exact MVP 1 snapshot (same shape, same hash rules); other modalities add their parameters.
+        object frozen = Modality == Modality.RealClubs
+            ? new { Id, Name, Edition, GameVersionId, Rules, Divisions = divisions }
+            : new { Id, Name, Edition, GameVersionId, Modality, SquadRules, Rules, Divisions = divisions };
+        var snapshot = JsonSerializer.Serialize(frozen, ConfigJson);
         FrozenConfig = snapshot;
         FrozenConfigHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot)));
         FrozenAt = now;
@@ -439,7 +460,9 @@ public sealed record SeasonData(
     bool IsDemo,
     ScoringRules Rules,
     IReadOnlyList<DivisionData>? Divisions,
-    CompetitionCategory Category = CompetitionCategory.Main);
+    CompetitionCategory Category = CompetitionCategory.Main,
+    Modality Modality = Modality.RealClubs,
+    SquadRules? SquadRules = null);
 
 public sealed class Division
 {

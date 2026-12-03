@@ -38,6 +38,9 @@ public sealed class ApiWithDatabase : IAsyncLifetime
     /// <summary>The real Postgres container (backup and restore tests run pg_dump/pg_restore inside it).</summary>
     public PostgreSqlContainer Postgres => _postgres;
 
+    /// <summary>Services of the API (to read stored values that are never exposed, such as the rules snapshot).</summary>
+    public IServiceProvider Services => _factory!.Services;
+
     public HttpClient Client()
     {
         var client = _factory!.CreateClient();

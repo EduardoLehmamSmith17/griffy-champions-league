@@ -28,3 +28,19 @@ internal sealed class ParticipantConfiguration : IEntityTypeConfiguration<Partic
         builder.Navigation(p => p.Identities).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
+
+/// <summary>D13: one optional Ultimate Team per player and game version.</summary>
+internal sealed class UltimateTeamConfiguration : IEntityTypeConfiguration<UltimateTeam>
+{
+    public void Configure(EntityTypeBuilder<UltimateTeam> builder)
+    {
+        builder.ToTable("ultimate_teams");
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.Id).ValueGeneratedNever();
+        builder.Property(t => t.Name).HasMaxLength(UltimateTeam.MaxNameLength).IsRequired();
+        builder.HasIndex(t => new { t.ParticipantId, t.GameVersionId }).IsUnique();
+        builder.HasOne<Participant>().WithMany().HasForeignKey(t => t.ParticipantId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Griffy.Domain.Catalog.GameVersion>().WithMany().HasForeignKey(t => t.GameVersionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Asset>().WithMany().HasForeignKey(t => t.CrestAssetId).OnDelete(DeleteBehavior.SetNull);
+    }
+}

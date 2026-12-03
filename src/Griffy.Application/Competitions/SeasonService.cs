@@ -19,7 +19,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         var seasons = await db.Seasons.AsNoTracking().OrderByDescending(s => s.CreatedAt).ToListAsync(ct);
         return seasons.Select(s => new SeasonSummaryDto(
             s.Id, s.Name, s.Edition, s.GameVersionId, versions.GetValueOrDefault(s.GameVersionId, "?"), s.Status, s.IsDemo,
-            s.Divisions.Sum(d => d.Registrations.Count), s.FrozenAt, s.IsArchived)).ToList();
+            s.Divisions.Sum(d => d.Registrations.Count), s.FrozenAt, s.IsArchived, s.Modality)).ToList();
     }
 
     public async Task<SeasonDto> GetAsync(Guid id, CancellationToken ct) => ToDto(await LoadAsync(id, ct, tracking: false));
@@ -174,7 +174,8 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         var versionId = input.GameVersionId ?? source.GameVersionId;
         await EnsureGameVersionAsync(versionId, ct);
         var data = new SeasonData(input.Name, input.Edition, versionId, source.Description, null, null, source.IsDemo, source.Rules,
-            source.Divisions.OrderBy(d => d.Order).Select(d => new DivisionData(null, d.Name, d.Config)).ToList(), source.Category);
+            source.Divisions.OrderBy(d => d.Order).Select(d => new DivisionData(null, d.Name, d.Config)).ToList(), source.Category,
+            source.Modality, source.SquadRules);
         var clone = Season.Create(data, clock.GetUtcNow(), clonedFrom: source.Id);
         await EnsureUniqueNameAsync(clone, ct);
 
@@ -314,7 +315,8 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
             }
 
             ClubPoolPreviewDto? clubPool = null;
-            if (config.ClubAllocation == ClubAllocationMode.DrawFromStarPool && entrants.Count > 0)
+            var catalogClubs = season.Modality.UsesCatalogClubs();
+            if (catalogClubs && config.ClubAllocation == ClubAllocationMode.DrawFromStarPool && entrants.Count > 0)
             {
                 var allowed = catalog.Where(c => config.AllowsClub(c.ClubEditionId, c.StarsTenths)).ToList();
                 var pool = ClubPoolBuilder.Build(allowed, entrants.Count, config.MinimumStarsTenths);
@@ -329,7 +331,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
                     clubPool = new ClubPoolPreviewDto(pool.Guaranteed.Count, pool.CutoffStarsTenths, pool.CutoffBand.Count, pool.CutoffSlots);
                 }
             }
-            else if (config.ClubAllocation == ClubAllocationMode.Manual && division.Registrations.Any(r => r.ClubEditionId is null))
+            else if (catalogClubs && config.ClubAllocation == ClubAllocationMode.Manual && division.Registrations.Any(r => r.ClubEditionId is null))
             {
                 issues.Add("Modo manual: escolha o clube de todos os inscritos.");
             }
@@ -380,7 +382,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
             d.Id, d.Name, d.Order, d.Config,
             d.Registrations.Select(r => new RegistrationDto(r.ParticipantId, r.PlatformId, r.ClubEditionId)).ToList(),
             d.PlatformMerges.Select(m => new PlatformMergeDto(m.PlatformIds, m.PublicReason)).ToList())).ToList(),
-        s.FrozenAt, s.FrozenConfigHash, s.ClonedFromSeasonId, s.Category, s.FinishedAt);
+        s.FrozenAt, s.FrozenConfigHash, s.ClonedFromSeasonId, s.Category, s.FinishedAt, s.Modality, s.SquadRules);
 
     private static TemplateDto ToDto(CompetitionTemplate t) => new(t.Id, t.Name, t.Rules, t.Divisions, t.CreatedAt, t.ArchivedAt is not null);
 }
