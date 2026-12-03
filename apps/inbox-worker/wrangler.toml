@@ -1,0 +1,31 @@
+# ADR-007 inbox Worker. No secret lives here: set them with `wrangler secret put` (see docs/deploy.md, section 12
+# "Escrita pública"). Deploy is manual by the organizer and only after the MVP 2 release decision.
+name = "griffy-inbox"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "griffy-inbox"
+database_id = "PREENCHER_COM_O_ID_DO_D1"
+migrations_dir = "migrations"
+
+# Private quarantine bucket: never bound to a public domain.
+[[r2_buckets]]
+binding = "QUARANTINE"
+bucket_name = "griffy-inbox-quarantine"
+
+# 10 requests per minute per IP (first line of defence, before any D1 access).
+[[ratelimits]]
+name = "IP_LIMITER"
+namespace_id = "7001"
+simple = { limit = 10, period = 60 }
+
+# Retention: unpulled submissions after 30 days, usage log after 90 days.
+[triggers]
+crons = ["17 3 * * *"]
+
+[vars]
+ALLOWED_ORIGIN = "https://PREENCHER.pages.dev"
+TURNSTILE_HOSTNAME = "PREENCHER.pages.dev"

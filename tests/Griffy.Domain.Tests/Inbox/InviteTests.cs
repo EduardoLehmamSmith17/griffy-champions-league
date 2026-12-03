@@ -1,0 +1,46 @@
+using Griffy.Domain.Common;
+using Griffy.Domain.Inbox;
+using Shouldly;
+
+namespace Griffy.Domain.Tests.Inbox;
+
+/// <summary>M6 (ADR-007): invite limits and the approval lifecycle of a pulled submission.</summary>
+public sealed class InviteTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 3, 12, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData(0, 20)]
+    [InlineData(24 * 31, 20)]
+    [InlineData(72, 0)]
+    [InlineData(72, 101)]
+    public void Invite_validity_and_uses_are_bounded(int hours, int uses) =>
+        Should.Throw<DomainValidationException>(() => Invite.Create(InviteKind.Player, Guid.CreateVersion7(), Guid.CreateVersion7(), hours, uses, Now));
+
+    [Fact]
+    public void Player_invite_only_registers_and_revocation_is_final()
+    {
+        var invite = Invite.Create(InviteKind.Player, Guid.CreateVersion7(), Guid.CreateVersion7(), 72, 20, Now);
+        invite.Allows(SubmissionKind.PlayerRegistration).ShouldBeTrue();
+        invite.Allows(SubmissionKind.TeamCrest).ShouldBeFalse();
+        invite.IsActive(Now).ShouldBeTrue();
+        invite.IsActive(Now.AddHours(72)).ShouldBeFalse();
+
+        invite.Revoke(Now.AddMinutes(1));
+        invite.IsActive(Now.AddMinutes(2)).ShouldBeFalse();
+        Should.Throw<DomainValidationException>(() => invite.Revoke(Now.AddMinutes(3)));
+    }
+
+    [Fact]
+    public void Submission_is_decided_once_and_rejection_needs_a_reason()
+    {
+        var item = InboxItem.Received(Guid.CreateVersion7(), Guid.CreateVersion7(), SubmissionKind.TeamCrest, "{}", [1, 2, 3], Now, Now);
+        item.Status.ShouldBe(InboxStatus.Pending);
+        Should.Throw<DomainValidationException>(() => item.Reject("x", Now));
+
+        item.Reject("Escudo com marca de terceiro.", Now);
+        item.Status.ShouldBe(InboxStatus.Rejected);
+        item.Image.ShouldBeNull(); // the private image is dropped once decided
+        Should.Throw<DomainValidationException>(() => item.Approve(Now));
+    }
+}

@@ -109,3 +109,32 @@ internal sealed class AllStarSelectionConfiguration : IEntityTypeConfiguration<G
         builder.HasOne<Griffy.Domain.Competition.Season>().WithMany().HasForeignKey(s => s.SeasonId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+/// <summary>ADR-007: invite registry (the signed token itself is never stored).</summary>
+internal sealed class InviteConfiguration : IEntityTypeConfiguration<Griffy.Domain.Inbox.Invite>
+{
+    public void Configure(EntityTypeBuilder<Griffy.Domain.Inbox.Invite> builder)
+    {
+        builder.ToTable("invites");
+        builder.HasKey(i => i.Id);
+        builder.Property(i => i.Id).ValueGeneratedNever();
+        builder.HasIndex(i => new { i.SeasonId, i.TeamId });
+        builder.HasOne<Griffy.Domain.Competition.Season>().WithMany().HasForeignKey(i => i.SeasonId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Griffy.Domain.Teams.Team>().WithMany().HasForeignKey(i => i.TeamId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>ADR-007: pulled submissions (private; never part of a public read model).</summary>
+internal sealed class InboxItemConfiguration : IEntityTypeConfiguration<Griffy.Domain.Inbox.InboxItem>
+{
+    public void Configure(EntityTypeBuilder<Griffy.Domain.Inbox.InboxItem> builder)
+    {
+        builder.ToTable("inbox_items");
+        builder.HasKey(i => i.Id);
+        builder.Property(i => i.Id).ValueGeneratedNever();
+        builder.Property(i => i.Payload).HasColumnType("jsonb").IsRequired();
+        builder.Property(i => i.Reason).HasMaxLength(400);
+        builder.HasIndex(i => new { i.Status, i.SubmittedAt });
+        builder.HasIndex(i => i.InviteId); // no foreign key: a refused item may name an invite this machine never made
+    }
+}

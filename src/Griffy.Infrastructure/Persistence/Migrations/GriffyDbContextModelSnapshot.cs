@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203025128_MatchSheetsAndAllStars";
+    public override string LastMigrationId => "20261203032030_InvitesAndInbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -648,6 +648,84 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("title_records", "griffy");
             });
 
+        modelBuilder.Entity("Griffy.Domain.Inbox.InboxItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("DecidedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<byte[]>("Image")
+                    .HasColumnType("bytea");
+
+                b.Property<Guid>("InviteId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTimeOffset>("PulledAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(400)
+                    .HasColumnType("character varying(400)");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset>("SubmittedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("InviteId");
+
+                b.HasIndex("Status", "SubmittedAt");
+
+                b.ToTable("inbox_items", "griffy");
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Inbox.Invite", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer");
+
+                b.Property<int>("MaxUses")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("SeasonId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("TeamId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TeamId");
+
+                b.HasIndex("SeasonId", "TeamId");
+
+                b.ToTable("invites", "griffy");
+            });
+
         modelBuilder.Entity("Griffy.Domain.Matches.Match", b =>
             {
                 b.Property<Guid>("Id")
@@ -1208,6 +1286,21 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Griffy.Domain.Competition.Season", null)
                     .WithMany()
                     .HasForeignKey("SeasonId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Inbox.Invite", b =>
+            {
+                b.HasOne("Griffy.Domain.Competition.Season", null)
+                    .WithMany()
+                    .HasForeignKey("SeasonId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Griffy.Domain.Teams.Team", null)
+                    .WithMany()
+                    .HasForeignKey("TeamId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
             });

@@ -71,6 +71,7 @@ app.MapSystemEndpoints();
 app.MapCatalogEndpoints();
 app.MapParticipantEndpoints();
 app.MapTeamEndpoints();
+app.MapInboxEndpoints();
 app.MapSeasonEndpoints();
 app.MapDrawEndpoints();
 app.MapMatchEndpoints();

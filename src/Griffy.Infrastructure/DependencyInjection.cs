@@ -55,6 +55,15 @@ public static class DependencyInjection
         services.AddScoped<UltimateTeamService>();
         services.AddScoped<Griffy.Application.Teams.TeamService>();
         services.AddScoped<Griffy.Application.Teams.IndividualStatsService>();
+
+        // ADR-007 public write: keys and pull token only from user-secrets/environment.
+        var invites = configuration.GetSection(Griffy.Application.Inbox.InviteOptions.SectionName).Get<Griffy.Application.Inbox.InviteOptions>()
+            ?? new Griffy.Application.Inbox.InviteOptions();
+        var inbox = configuration.GetSection(Griffy.Application.Inbox.InboxOptions.SectionName).Get<Griffy.Application.Inbox.InboxOptions>()
+            ?? new Griffy.Application.Inbox.InboxOptions();
+        services.AddSingleton(new Griffy.Application.Inbox.InviteSigner(invites));
+        services.AddSingleton<Griffy.Application.Inbox.IInboxClient>(_ => new Griffy.Infrastructure.Inbox.HttpInboxClient(inbox));
+        services.AddScoped<Griffy.Application.Inbox.InboxService>();
         services.AddScoped<SeasonService>();
         services.AddScoped<DrawService>();
         services.AddScoped<KnockoutService>();
