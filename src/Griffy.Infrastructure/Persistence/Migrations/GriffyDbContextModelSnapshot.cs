@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203010045_ModalityAndUltimateTeam";
+    public override string LastMigrationId => "20261203015841_EventScheduleAndTeams";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -381,6 +381,9 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("ClonedFromSeasonId")
                     .HasColumnType("uuid");
 
+                b.Property<string>("ClubsRules")
+                    .HasColumnType("jsonb");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -395,6 +398,11 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateOnly?>("EndDate")
                     .HasColumnType("date");
+
+                b.Property<int>("EventType")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0);
 
                 b.Property<DateTimeOffset?>("FinishedAt")
                     .HasColumnType("timestamp with time zone");
@@ -428,6 +436,9 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Rules")
                     .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("ScheduleOverrides")
                     .HasColumnType("jsonb");
 
                 b.Property<string>("SquadRules")
@@ -665,6 +676,9 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Round")
                     .HasColumnType("integer");
 
+                b.Property<DateTimeOffset?>("ScheduledAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<Guid>("SeasonId")
                     .HasColumnType("uuid");
 
@@ -676,6 +690,8 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(12)");
 
                 b.HasKey("Id");
+
+                b.HasIndex("ScheduledAt");
 
                 b.HasIndex("SeasonId", "DivisionId", "Round");
 
@@ -870,6 +886,98 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("regulation_versions", "griffy");
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Teams.RosterEntry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("JoinedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset?>("LeftAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("ParticipantId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Role")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("SeasonId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("TeamId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ParticipantId");
+
+                b.HasIndex("TeamId");
+
+                b.HasIndex("SeasonId", "ParticipantId")
+                    .IsUnique()
+                    .HasFilter("\"LeftAt\" IS NULL");
+
+                b.HasIndex("SeasonId", "TeamId");
+
+                b.ToTable("roster_entries", "griffy");
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Teams.Team", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("ArchivedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("CrestAssetId")
+                    .HasColumnType("uuid");
+
+                b.Property<bool>("IsDemo")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)");
+
+                b.Property<Guid>("PlatformId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("PrimaryColor")
+                    .IsRequired()
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)");
+
+                b.Property<string>("SecondaryColor")
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)");
+
+                b.Property<string>("ShortName")
+                    .IsRequired()
+                    .HasMaxLength(5)
+                    .HasColumnType("character varying(5)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CrestAssetId");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.HasIndex("PlatformId");
+
+                b.ToTable("teams", "griffy");
             });
 
         modelBuilder.Entity("Griffy.Domain.Catalog.Club", b =>
@@ -1174,6 +1282,41 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("ParticipantId")
                     .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Teams.RosterEntry", b =>
+            {
+                b.HasOne("Griffy.Domain.Participants.Participant", null)
+                    .WithMany()
+                    .HasForeignKey("ParticipantId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Griffy.Domain.Competition.Season", null)
+                    .WithMany()
+                    .HasForeignKey("SeasonId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Griffy.Domain.Teams.Team", null)
+                    .WithMany()
+                    .HasForeignKey("TeamId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Teams.Team", b =>
+            {
+                b.HasOne("Griffy.Domain.Assets.Asset", null)
+                    .WithMany()
+                    .HasForeignKey("CrestAssetId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Griffy.Domain.Catalog.Platform", null)
+                    .WithMany()
+                    .HasForeignKey("PlatformId")
+                    .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
             });
 #pragma warning restore 612, 618

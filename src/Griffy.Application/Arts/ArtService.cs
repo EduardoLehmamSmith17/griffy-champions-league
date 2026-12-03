@@ -388,7 +388,7 @@ public sealed class ArtService(IAppDbContext db, IObjectStorage storage, IArtRen
     private async Task<Dictionary<Guid, string>> NamesAsync(Season season, CancellationToken ct)
     {
         var ids = season.Divisions.SelectMany(d => d.Registrations).Select(r => r.ParticipantId).ToList();
-        return await db.Participants.AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.DisplayName, ct);
+        return await Competitors.NamesAsync(db, ids, ct);
     }
 
     /// <summary>Name, photo and club (of that championship, or the current one) with the image bytes for the renderer.</summary>

@@ -61,6 +61,13 @@ public sealed class ManifestPublisher(
             var participants = await BuildParticipantsAsync(db, now, cancellationToken);
             files["participants"] = Json(uploads, PublicParticipants.Key, participants);
 
+            // D14: teams.json only exists once a Clubs championship is published (MVP 1 data keeps the same files).
+            var teams = await PublicTeamsBuilder.BuildAsync(db, now, cancellationToken);
+            if (teams.Teams.Count > 0)
+            {
+                files["teams"] = Json(uploads, PublicTeams.Key, teams);
+            }
+
             var (seasons, current) = await PublicSeasonsBuilder.BuildAsync(db, now, cancellationToken);
             files["seasons"] = Json(uploads, PublicSeasons.Key, seasons);
             currentSeason = current;
@@ -79,6 +86,12 @@ public sealed class ManifestPublisher(
             files["hallOfFame"] = Json(uploads, PublicHallOfFame.Key, await PublicHonoursBuilder.BuildHallOfFameAsync(db, now, cancellationToken));
             files["rivalries"] = Json(uploads, PublicRivalries.Key, await PublicHonoursBuilder.BuildRivalriesAsync(db, now, cancellationToken));
             files["regulations"] = Json(uploads, PublicRegulations.Key, await PublicRegulationsBuilder.BuildAsync(db, now, cancellationToken));
+
+            // D18: .ics calendars (championship, team and player) of the matches with a set time.
+            foreach (var calendar in await PublicCalendarsBuilder.BuildAsync(db, now, cancellationToken))
+            {
+                files[calendar.Name] = Text(uploads, calendar.Key, calendar.Content, IcsCalendar.StableContent(calendar.Content), IcsCalendar.ContentType);
+            }
 
             // Link previews of the public pages (fixed keys, never cached for long): rendered only when they change.
             if (renderer is not null)
@@ -169,6 +182,22 @@ public sealed class ManifestPublisher(
 
         var sha = Hex(bytes);
         uploads.Add(new Upload(key, bytes, PublicJson.ContentType, PublicJson.CacheControl, sha, () => _state.MarkPublished(key, contentHash, sha)));
+        return new PublicFileRef(key, sha);
+    }
+
+    /// <summary>Text file (calendars): "changed" compares <paramref name="stable"/>, the content without volatile lines.</summary>
+    private PublicFileRef Text(List<Upload> uploads, string key, string content, string stable, string contentType)
+    {
+        ObjectKey.EnsureValid(key);
+        var contentHash = Hex(Encoding.UTF8.GetBytes(stable));
+        if (_state.PublishedSha(key, contentHash) is { } published)
+        {
+            return new PublicFileRef(key, published);
+        }
+
+        var bytes = Encoding.UTF8.GetBytes(content);
+        var sha = Hex(bytes);
+        uploads.Add(new Upload(key, bytes, contentType, PublicJson.CacheControl, sha, () => _state.MarkPublished(key, contentHash, sha)));
         return new PublicFileRef(key, sha);
     }
 

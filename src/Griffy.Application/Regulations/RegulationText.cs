@@ -61,6 +61,20 @@ public static class RegulationText
             }
         }
 
+        if (season.Modality == Modality.Clubs)
+        {
+            b.AppendLine("- Cada time joga com o próprio elenco (capitão, vice e jogadores inscritos neste campeonato); não há sorteio de clubes.");
+            foreach (var line in ClubsLines(season))
+            {
+                b.AppendLine(CultureInfo.InvariantCulture, $"- {line}");
+            }
+        }
+
+        foreach (var line in ScheduleLines(season))
+        {
+            b.AppendLine(CultureInfo.InvariantCulture, $"- {line}");
+        }
+
         b.AppendLine(CultureInfo.InvariantCulture, $"- Pontuação: vitória **{r.PointsWin}**, empate **{r.PointsDraw}**, derrota **{r.PointsLoss}**.");
         b.AppendLine(CultureInfo.InvariantCulture, $"- Desempate, nesta ordem: {string.Join(", ", r.TieBreakers.Select(t => TieBreakers[t]))}.");
         b.AppendLine(CultureInfo.InvariantCulture, $"- WO: **{r.WalkoverWinnerGoals} x {r.WalkoverLoserGoals}** para quem compareceu; conta na tabela, nas estatísticas e na carreira.");
@@ -114,6 +128,66 @@ public static class RegulationText
         Modality.Clubs => "Clubs (Pro Clubs)",
         _ => "clubes reais",
     };
+
+    /// <summary>D16 event type and schedule. Nothing is added for MVP 1 championships (multi-day, default schedule).</summary>
+    public static IReadOnlyList<string> ScheduleLines(Season season)
+    {
+        if (season.EventType == EventType.MultiDay && season.ScheduleOverrides is null && season.Modality == Modality.RealClubs)
+        {
+            return [];
+        }
+
+        var s = season.Schedule;
+        var lines = new List<string>
+        {
+            season.EventType == EventType.ShortTournament
+                ? $"Tipo de evento: **tiro curto** (começa e termina no mesmo dia, até {s.MaxIntervalMinutes} min entre as partidas)."
+                : "Tipo de evento: **longo** (partidas em dias diferentes).",
+            $"Toda partida com horário marcado tem tolerância de **{s.ToleranceMinutes} min**. Depois disso ela fica como WO pendente e a organização confirma o WO para quem compareceu.",
+        };
+        if (season.Modality == Modality.Clubs)
+        {
+            lines.Add(season.EventType == EventType.ShortTournament
+                ? "Jogadores podem ser inscritos no elenco até o início do evento."
+                : $"Jogadores podem ser inscritos no elenco até **{s.RosterDeadlineHours} h** antes de cada jogo do time; quem entra depois só joga as partidas seguintes.");
+        }
+
+        return lines;
+    }
+
+    /// <summary>D14 squad parameters (only the limits the organizer set).</summary>
+    public static IReadOnlyList<string> ClubsLines(Season season)
+    {
+        var c = season.ClubsRules ?? Griffy.Domain.Teams.ClubsRules.Default;
+        var lines = new List<string>();
+        if (c.MinOnField is { } field)
+        {
+            lines.Add($"Mínimo de **{field}** jogadores em campo.");
+        }
+
+        if (c.MinRoster is not null || c.MaxRoster is not null)
+        {
+            lines.Add(c switch
+            {
+                { MinRoster: { } min, MaxRoster: { } max } => $"Elenco de **{min} a {max}** jogadores.",
+                { MinRoster: { } min } => $"Elenco com pelo menos **{min}** jogadores.",
+                _ => $"Elenco com no máximo **{c.MaxRoster}** jogadores.",
+            });
+        }
+
+        if (c.GoalkeeperRequired)
+        {
+            lines.Add("Goleiro obrigatório no elenco.");
+        }
+
+        if (c is { TransferWindowStart: { } start, TransferWindowEnd: { } end })
+        {
+            lines.Add(string.Create(CultureInfo.InvariantCulture, $"Janela de transferências: de {start:dd/MM/yyyy} a {end:dd/MM/yyyy}; fora dela o elenco não muda depois do congelamento."));
+        }
+
+        lines.Add("Um jogador só pode estar em um time por campeonato.");
+        return lines;
+    }
 
     /// <summary>D13 squad restrictions, checked by evidence (squad screenshot).</summary>
     public static IReadOnlyList<string> SquadLines(SquadRules? rules)

@@ -70,6 +70,7 @@ app.UseLocalSecurity(localApi);
 app.MapSystemEndpoints();
 app.MapCatalogEndpoints();
 app.MapParticipantEndpoints();
+app.MapTeamEndpoints();
 app.MapSeasonEndpoints();
 app.MapDrawEndpoints();
 app.MapMatchEndpoints();

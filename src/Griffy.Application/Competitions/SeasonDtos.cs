@@ -1,5 +1,6 @@
 using Griffy.Domain.Competition;
 using Griffy.Domain.Competition.Engine;
+using Griffy.Domain.Teams;
 
 namespace Griffy.Application.Competitions;
 
@@ -14,7 +15,8 @@ public sealed record SeasonSummaryDto(
     int Registrations,
     DateTimeOffset? FrozenAt,
     bool IsArchived,
-    Modality Modality = Modality.RealClubs);
+    Modality Modality = Modality.RealClubs,
+    EventType EventType = EventType.MultiDay);
 
 public sealed record RegistrationDto(Guid ParticipantId, Guid PlatformId, Guid? ClubEditionId);
 
@@ -46,7 +48,10 @@ public sealed record SeasonDto(
     CompetitionCategory Category,
     DateTimeOffset? FinishedAt,
     Modality Modality = Modality.RealClubs,
-    SquadRules? SquadRules = null);
+    SquadRules? SquadRules = null,
+    EventType EventType = EventType.MultiDay,
+    ScheduleSettings? Schedule = null,
+    ClubsRules? ClubsRules = null);
 
 public sealed record DivisionInput(Guid? Id, string Name, DivisionConfig Config);
 
@@ -62,11 +67,14 @@ public sealed record SeasonInput(
     IReadOnlyList<DivisionInput>? Divisions,
     CompetitionCategory Category = CompetitionCategory.Main,
     Modality Modality = Modality.RealClubs,
-    SquadRules? SquadRules = null)
+    SquadRules? SquadRules = null,
+    EventType EventType = EventType.MultiDay,
+    ScheduleSettings? Schedule = null,
+    ClubsRules? ClubsRules = null)
 {
     public SeasonData ToData(ScoringRules fallbackRules) => new(
         Name, Edition, GameVersionId, Description, StartDate, EndDate, IsDemo, Rules ?? fallbackRules,
-        Divisions?.Select(d => new DivisionData(d.Id, d.Name, d.Config)).ToList(), Category, Modality, SquadRules);
+        Divisions?.Select(d => new DivisionData(d.Id, d.Name, d.Config)).ToList(), Category, Modality, SquadRules, EventType, Schedule, ClubsRules);
 }
 
 public sealed record CloneInput(string Name, string Edition, Guid? GameVersionId, bool IncludeRegistrations);

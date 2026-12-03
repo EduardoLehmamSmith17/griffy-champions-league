@@ -55,7 +55,10 @@ public static class PeopleIndex
         var assetIds = photoIds.Concat(crestIds).ToList();
         var assets = await db.Assets.AsNoTracking().Where(a => assetIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.StorageKey, ct);
 
-        return people.ToDictionary(p => p.Id, p =>
+        // D14: Clubs teams are competitors too (name and crest), so every list resolves them like players.
+        var teams = await db.Teams.AsNoTracking().Where(t => includeDemo || !t.IsDemo).Select(t => new { t.Id, t.Name }).ToListAsync(ct);
+        var teamCrests = await Competitors.ImagesAsync(db, teams.Select(t => t.Id), ct);
+        var index = people.ToDictionary(p => p.Id, p =>
         {
             if (currentTeam.TryGetValue(p.Id, out var team))
             {
@@ -71,5 +74,11 @@ public static class PeopleIndex
                 p.PhotoAssetId is { } photo ? assets.GetValueOrDefault(photo) : null,
                 club is null ? null : new PublicClubBadge(club.Name, club.CrestAssetId is { } crest ? assets.GetValueOrDefault(crest) : null, club.PrimaryColor));
         });
+        foreach (var team in teams)
+        {
+            index[team.Id] = new PersonView(team.Name, teamCrests.GetValueOrDefault(team.Id), null);
+        }
+
+        return index;
     }
 }

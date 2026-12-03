@@ -27,6 +27,10 @@ public interface IAppDbContext
 
     DbSet<UltimateTeam> UltimateTeams { get; }
 
+    DbSet<Griffy.Domain.Teams.Team> Teams { get; }
+
+    DbSet<Griffy.Domain.Teams.RosterEntry> RosterEntries { get; }
+
     DbSet<Asset> Assets { get; }
 
     DbSet<Season> Seasons { get; }

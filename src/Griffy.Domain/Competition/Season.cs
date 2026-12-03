@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using Griffy.Domain.Common;
 using Griffy.Domain.Competition.Engine;
 using Griffy.Domain.Draw;
+using Griffy.Domain.Teams;
 
 namespace Griffy.Domain.Competition;
 
@@ -168,6 +169,17 @@ public sealed class Season
     /// <summary>When the organizer confirmed the final standings (PRD §11). Finished seasons only change through audited actions.</summary>
     public DateTimeOffset? FinishedAt { get; private set; }
 
+    /// <summary>D16: long (different days) or short tournament (same day). Default of every existing championship: long.</summary>
+    public EventType EventType { get; private set; }
+
+    /// <summary>D16 parameters; null means the defaults (stored only when the organizer changes them).</summary>
+    public ScheduleSettings? ScheduleOverrides { get; private set; }
+
+    public ScheduleSettings Schedule => ScheduleOverrides ?? ScheduleSettings.Default;
+
+    /// <summary>D14 squad parameters, only in Clubs championships.</summary>
+    public ClubsRules? ClubsRules { get; private set; }
+
     /// <summary>Soft delete: archived championships leave every list and the public site, but nothing is erased.</summary>
     public DateTimeOffset? ArchivedAt { get; private set; }
 
@@ -216,6 +228,11 @@ public sealed class Season
         v.Require(data.SquadRules is null || data.SquadRules.IsEmpty || data.Modality == Modality.UltimateTeam, "squadRules",
             "Restrições de elenco só existem no Ultimate Team.");
         var squadRules = data.Modality == Modality.UltimateTeam ? data.SquadRules?.Normalize(v) : null;
+        v.Require(Enum.IsDefined(data.EventType), "eventType", "Tipo de evento inválido.");
+        var schedule = data.Schedule?.Normalize(v);
+        v.Require(data.ClubsRules is null || data.ClubsRules == ClubsRules.Default || data.Modality == Modality.Clubs, "clubsRules",
+            "Parâmetros de elenco só existem em Clubs.");
+        var clubsRules = data.Modality == Modality.Clubs ? (data.ClubsRules ?? ClubsRules.Default).Normalize(v) : null;
         data.Rules.Validate();
 
         var divisions = data.Divisions;
@@ -244,6 +261,9 @@ public sealed class Season
         Rules = data.Rules;
         Modality = data.Modality;
         SquadRules = squadRules;
+        EventType = data.EventType;
+        ClubsRules = clubsRules;
+        ScheduleOverrides = schedule is null || schedule.IsDefault ? null : schedule;
 
         if (divisions is not null)
         {
@@ -371,10 +391,11 @@ public sealed class Season
             PlatformMerges = d.PlatformMerges,
         }).ToList();
 
-        // Real clubs keep the exact MVP 1 snapshot (same shape, same hash rules); other modalities add their parameters.
-        object frozen = Modality == Modality.RealClubs
+        // A long real clubs championship with default schedule keeps the exact MVP 1 snapshot (same shape, same hash
+        // rules); anything else adds the MVP 2 parameters.
+        object frozen = Modality == Modality.RealClubs && EventType == EventType.MultiDay && ScheduleOverrides is null
             ? new { Id, Name, Edition, GameVersionId, Rules, Divisions = divisions }
-            : new { Id, Name, Edition, GameVersionId, Modality, SquadRules, Rules, Divisions = divisions };
+            : new { Id, Name, Edition, GameVersionId, Modality, SquadRules, ClubsRules, EventType, Schedule, Rules, Divisions = divisions };
         var snapshot = JsonSerializer.Serialize(frozen, ConfigJson);
         FrozenConfig = snapshot;
         FrozenConfigHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot)));
@@ -462,7 +483,10 @@ public sealed record SeasonData(
     IReadOnlyList<DivisionData>? Divisions,
     CompetitionCategory Category = CompetitionCategory.Main,
     Modality Modality = Modality.RealClubs,
-    SquadRules? SquadRules = null);
+    SquadRules? SquadRules = null,
+    EventType EventType = EventType.MultiDay,
+    ScheduleSettings? Schedule = null,
+    ClubsRules? ClubsRules = null);
 
 public sealed class Division
 {

@@ -76,10 +76,13 @@ public sealed record PublicRivalry(
 
 public static class PublicHonoursBuilder
 {
-    /// <summary>Official championships that count for history: real, not archived, not drafts, not friendlies (DP-12).</summary>
+    /// <summary>
+    /// Official championships that count for history: real, not archived, not drafts, not friendlies (DP-12). Clubs
+    /// championships (team competitors) stay out of the individual history until DP-31 is decided.
+    /// </summary>
     private static async Task<List<Season>> CareerSeasonsAsync(IAppDbContext db, bool includeDemo, CancellationToken ct) =>
         await db.Seasons.AsNoTracking()
-            .Where(s => (includeDemo || !s.IsDemo) && s.ArchivedAt == null && s.Category != CompetitionCategory.Friendly
+            .Where(s => (includeDemo || !s.IsDemo) && s.ArchivedAt == null && s.Category != CompetitionCategory.Friendly && s.Modality != Modality.Clubs
                 && (s.Status == SeasonStatus.InProgress || s.Status == SeasonStatus.Finished))
             .ToListAsync(ct);
 
@@ -87,7 +90,9 @@ public static class PublicHonoursBuilder
     {
         var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == LeagueSettings.SingletonId, ct) ?? LeagueSettings.Default();
         var seasons = await CareerSeasonsAsync(db, includeDemo, ct);
-        var demoSeasons = includeDemo ? [] : await db.Seasons.AsNoTracking().Where(s => s.IsDemo || s.ArchivedAt != null).Select(s => s.Id).ToHashSetAsync(ct);
+        var demoSeasons = await db.Seasons.AsNoTracking()
+            .Where(s => (!includeDemo && (s.IsDemo || s.ArchivedAt != null)) || s.Modality == Modality.Clubs) // DP-31: team titles stay out
+            .Select(s => s.Id).ToHashSetAsync(ct);
         var demoPeople = includeDemo ? [] : await db.Participants.AsNoTracking().Where(p => p.IsDemo).Select(p => p.Id).ToHashSetAsync(ct);
 
         var titles = (await db.TitleRecords.AsNoTracking().OrderBy(t => t.RecordedAt).ToListAsync(ct))

@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<ClubImportService>();
         services.AddScoped<ParticipantService>();
         services.AddScoped<UltimateTeamService>();
+        services.AddScoped<Griffy.Application.Teams.TeamService>();
         services.AddScoped<SeasonService>();
         services.AddScoped<DrawService>();
         services.AddScoped<KnockoutService>();

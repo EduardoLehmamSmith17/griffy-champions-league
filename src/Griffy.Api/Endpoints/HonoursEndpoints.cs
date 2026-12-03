@@ -38,5 +38,5 @@ public static class HonoursEndpoints
     }
 
     private static async Task<Dictionary<Guid, string>> NamesAsync(IAppDbContext db, CancellationToken ct) =>
-        await db.Participants.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.DisplayName, ct);
+        await Competitors.AllNamesAsync(db, includeDemo: true, ct);
 }

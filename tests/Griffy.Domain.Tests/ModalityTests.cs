@@ -24,9 +24,9 @@ public sealed class ModalityTests
     }
 
     [Fact]
-    public void Clubs_and_unknown_modalities_are_not_accepted_yet()
+    public void Unknown_modalities_are_rejected_and_clubs_is_accepted_since_m4()
     {
-        Should.Throw<DomainValidationException>(() => Season.Create(Data(Modality.Clubs), Now));
+        Season.Create(Data(Modality.Clubs), Now).ClubsRules.ShouldBe(Griffy.Domain.Teams.ClubsRules.Default);
         Should.Throw<DomainValidationException>(() => Season.Create(Data((Modality)7), Now));
     }
 

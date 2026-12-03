@@ -43,6 +43,10 @@ internal sealed class SeasonConfiguration : IEntityTypeConfiguration<Season>
         builder.Property(s => s.Rules).AsJson().IsRequired();
         builder.Property(s => s.Modality).HasDefaultValue(Modality.RealClubs).HasSentinel((Modality)(-1));
         builder.Property(s => s.SquadRules).AsJson();
+        builder.Property(s => s.EventType).HasDefaultValue(EventType.MultiDay).HasSentinel((EventType)(-1));
+        builder.Property(s => s.ScheduleOverrides).AsJson();
+        builder.Property(s => s.ClubsRules).AsJson();
+        builder.Ignore(s => s.Schedule);
         builder.Property(s => s.FrozenConfig).HasColumnType("jsonb");
         builder.Property(s => s.FrozenConfigHash).HasMaxLength(64).IsFixedLength();
         builder.HasIndex(s => new { s.Name, s.Edition }).IsUnique();

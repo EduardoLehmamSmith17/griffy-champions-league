@@ -101,9 +101,7 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutSe
         var result = draw.Result;
 
         var participantIds = inputs.Pools.SelectMany(p => p.Entrants).Select(e => e.Id).ToList();
-        var photos = await db.Participants.AsNoTracking().Where(p => participantIds.Contains(p.Id) && p.PhotoAssetId != null)
-            .Join(db.Assets.AsNoTracking(), p => p.PhotoAssetId, a => a.Id, (p, a) => new { p.Id, a.StorageKey })
-            .ToDictionaryAsync(x => x.Id, x => x.StorageKey, ct);
+        var photos = await Competitors.ImagesAsync(db, participantIds, ct);
         var entrants = inputs.Pools.SelectMany(p => p.Entrants)
             .Select(e => new PresentationEntrant(e.Id, e.Name, e.Platform, photos.GetValueOrDefault(e.Id))).ToList();
 
@@ -231,7 +229,7 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutSe
         }
 
         var platformCodes = await db.Platforms.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Code, ct);
-        var names = await db.Participants.AsNoTracking().Where(p => players.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.DisplayName, ct);
+        var names = await Competitors.NamesAsync(db, players, ct);
         var registrations = division.Registrations.ToDictionary(r => r.ParticipantId);
         var entrants = players.Select(id => new DrawEntrant(id, names.GetValueOrDefault(id, "?"), platformCodes.GetValueOrDefault(registrations[id].PlatformId, "?"))).ToList();
         var stage = KnockoutService.LastStage(division) + 1;
@@ -266,7 +264,7 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutSe
         var config = division.Config;
         var platformCodes = await db.Platforms.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Code, ct);
         var ids = division.Registrations.Select(r => r.ParticipantId).ToList();
-        var names = await db.Participants.AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.DisplayName, ct);
+        var names = await Competitors.NamesAsync(db, ids, ct);
         var entrants = division.Registrations
             .Select(r => new DrawEntrant(r.ParticipantId, names.GetValueOrDefault(r.ParticipantId, "?"), platformCodes.GetValueOrDefault(r.PlatformId, "?")))
             .ToDictionary(e => e.Id);
@@ -301,9 +299,9 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutSe
         }
         else
         {
-            // Knockout: the draw gives the bracket order. Ultimate Team league (D13): the draw gives the order of the
+            // Knockout: the draw gives the bracket order. Ultimate Team and Clubs leagues (D13, D14): the draw gives the order of the
             // fixtures ("confrontos"), since there is no club stage to draw.
-            var drawsOrder = config.Format == CompetitionFormat.Knockout || season.Modality == Modality.UltimateTeam;
+            var drawsOrder = config.Format == CompetitionFormat.Knockout || !season.Modality.UsesCatalogClubs();
             var order = drawsOrder ? new[] { entrants.Count } : [];
             pools = [new DrawPool([.. entrants.Values.Select(e => e.Platform).Distinct().Order(StringComparer.Ordinal)], [.. entrants.Values], order)];
         }
@@ -323,7 +321,7 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutSe
             clubs = new DrawClubs([.. pool.Guaranteed.Select(Club)], [.. pool.CutoffBand.Select(Club)], pool.CutoffSlots);
         }
 
-        if (!config.HasGroups && config.Format != CompetitionFormat.Knockout && season.Modality != Modality.UltimateTeam && clubs is null)
+        if (!config.HasGroups && config.Format != CompetitionFormat.Knockout && season.Modality.UsesCatalogClubs() && clubs is null)
         {
             throw new DomainValidationException("draw", "Nada a sortear nesta divisão: o formato não tem grupos e os clubes são definidos pela organização.");
         }

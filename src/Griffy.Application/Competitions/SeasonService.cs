@@ -19,7 +19,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         var seasons = await db.Seasons.AsNoTracking().OrderByDescending(s => s.CreatedAt).ToListAsync(ct);
         return seasons.Select(s => new SeasonSummaryDto(
             s.Id, s.Name, s.Edition, s.GameVersionId, versions.GetValueOrDefault(s.GameVersionId, "?"), s.Status, s.IsDemo,
-            s.Divisions.Sum(d => d.Registrations.Count), s.FrozenAt, s.IsArchived, s.Modality)).ToList();
+            s.Divisions.Sum(d => d.Registrations.Count), s.FrozenAt, s.IsArchived, s.Modality, s.EventType)).ToList();
     }
 
     public async Task<SeasonDto> GetAsync(Guid id, CancellationToken ct) => ToDto(await LoadAsync(id, ct, tracking: false));
@@ -52,6 +52,11 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
     public async Task<SeasonDto> SetRegistrationsAsync(Guid id, Guid divisionId, IReadOnlyList<RegistrationDto> registrations, CancellationToken ct)
     {
         var season = await LoadAsync(id, ct);
+        if (season.Modality == Modality.Clubs)
+        {
+            return await SetTeamRegistrationsAsync(season, divisionId, registrations, ct);
+        }
+
         var participantIds = registrations.Select(r => r.ParticipantId).Distinct().ToList();
         var participants = await db.Participants.AsNoTracking().Where(p => participantIds.Contains(p.Id)).ToListAsync(ct);
         if (participants.Count != participantIds.Count)
@@ -92,6 +97,32 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         }
 
         season.SetRegistrations(divisionId, registrations.Select(r => new RegistrationData(r.ParticipantId, r.PlatformId, r.ClubEditionId)).ToList());
+        await db.SaveChangesAsync(ct);
+        return ToDto(season);
+    }
+
+    /// <summary>D14: in Clubs the competitors are teams; the platform is always the team's platform.</summary>
+    private async Task<SeasonDto> SetTeamRegistrationsAsync(Season season, Guid divisionId, IReadOnlyList<RegistrationDto> registrations, CancellationToken ct)
+    {
+        var teamIds = registrations.Select(r => r.ParticipantId).Distinct().ToList();
+        var teams = await db.Teams.AsNoTracking().Where(t => teamIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, ct);
+        if (teams.Count != teamIds.Count)
+        {
+            throw new DomainValidationException("registrations", "Há times inexistentes.");
+        }
+
+        if (!season.IsDemo && teams.Values.Any(t => t.IsDemo))
+        {
+            throw new DomainValidationException("registrations", "Times de demonstração só podem jogar campeonatos de demonstração.");
+        }
+
+        var alreadyRegistered = season.Division(divisionId).Registrations.Select(r => r.ParticipantId).ToHashSet();
+        if (teams.Values.Any(t => t.ArchivedAt != null && !alreadyRegistered.Contains(t.Id)))
+        {
+            throw new DomainValidationException("registrations", "Há times arquivados na lista. Restaure-os antes de inscrever.");
+        }
+
+        season.SetRegistrations(divisionId, registrations.Select(r => new RegistrationData(r.ParticipantId, teams[r.ParticipantId].PlatformId, null)).ToList());
         await db.SaveChangesAsync(ct);
         return ToDto(season);
     }
@@ -175,7 +206,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         await EnsureGameVersionAsync(versionId, ct);
         var data = new SeasonData(input.Name, input.Edition, versionId, source.Description, null, null, source.IsDemo, source.Rules,
             source.Divisions.OrderBy(d => d.Order).Select(d => new DivisionData(null, d.Name, d.Config)).ToList(), source.Category,
-            source.Modality, source.SquadRules);
+            source.Modality, source.SquadRules, source.EventType, source.ScheduleOverrides, source.ClubsRules);
         var clone = Season.Create(data, clock.GetUtcNow(), clonedFrom: source.Id);
         await EnsureUniqueNameAsync(clone, ct);
 
@@ -268,7 +299,20 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
 
             if (entrants.Count < 2)
             {
-                issues.Add("Inscreva pelo menos 2 participantes.");
+                issues.Add(season.Modality == Modality.Clubs ? "Inscreva pelo menos 2 times." : "Inscreva pelo menos 2 participantes.");
+            }
+
+            if (season.Modality == Modality.Clubs && entrants.Count > 0)
+            {
+                // D14: every team needs a valid squad (limits, goalkeeper, captain) before the freeze.
+                var teamIds = entrants.Select(e => e.ParticipantId).ToList();
+                var teamNames = await Competitors.NamesAsync(db, teamIds, ct);
+                var entries = await db.RosterEntries.AsNoTracking().Where(e => e.SeasonId == season.Id && e.LeftAt == null).ToListAsync(ct);
+                foreach (var team in teamIds)
+                {
+                    issues.AddRange(Griffy.Domain.Teams.RosterRules.Issues(teamNames.GetValueOrDefault(team, "?"), season.ClubsRules ?? Griffy.Domain.Teams.ClubsRules.Default,
+                        entries.Where(e => e.TeamId == team).ToList()));
+                }
             }
 
             if (!config.HasGroups && plan.Pools.Count > 1)
@@ -382,7 +426,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
             d.Id, d.Name, d.Order, d.Config,
             d.Registrations.Select(r => new RegistrationDto(r.ParticipantId, r.PlatformId, r.ClubEditionId)).ToList(),
             d.PlatformMerges.Select(m => new PlatformMergeDto(m.PlatformIds, m.PublicReason)).ToList())).ToList(),
-        s.FrozenAt, s.FrozenConfigHash, s.ClonedFromSeasonId, s.Category, s.FinishedAt, s.Modality, s.SquadRules);
+        s.FrozenAt, s.FrozenConfigHash, s.ClonedFromSeasonId, s.Category, s.FinishedAt, s.Modality, s.SquadRules, s.EventType, s.Schedule, s.ClubsRules);
 
     private static TemplateDto ToDto(CompetitionTemplate t) => new(t.Id, t.Name, t.Rules, t.Divisions, t.CreatedAt, t.ArchivedAt is not null);
 }

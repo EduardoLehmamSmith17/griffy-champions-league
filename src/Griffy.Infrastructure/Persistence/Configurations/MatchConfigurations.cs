@@ -18,6 +18,7 @@ internal sealed class MatchConfiguration : IEntityTypeConfiguration<Match>
         builder.Property(m => m.GroupName).HasMaxLength(4);
         builder.Property(m => m.TieId).HasMaxLength(12);
         builder.HasIndex(m => new { m.SeasonId, m.DivisionId, m.Round });
+        builder.HasIndex(m => m.ScheduledAt);
         builder.HasOne<Season>().WithMany().HasForeignKey(m => m.SeasonId).OnDelete(DeleteBehavior.Restrict);
         builder.Ignore(m => m.Current);
         builder.Ignore(m => m.State);

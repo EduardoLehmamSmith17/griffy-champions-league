@@ -34,8 +34,8 @@ public readonly record struct Competitor(Guid Id, CompetitorKind Kind);
 
 public static class Modalities
 {
-    /// <summary>Clubs (Pro Clubs) arrives with teams and squads in prompt M4.</summary>
-    public static bool IsAvailable(Modality modality) => modality is Modality.RealClubs or Modality.UltimateTeam;
+    /// <summary>Every defined modality is available since prompt M4 (Clubs with teams and squads).</summary>
+    public static bool IsAvailable(Modality modality) => Enum.IsDefined(modality);
 
     public static CompetitorKind CompetitorKind(this Modality modality) =>
         modality == Modality.Clubs ? Competition.CompetitorKind.Team : Competition.CompetitorKind.Participant;
@@ -46,7 +46,6 @@ public static class Modalities
     public static void Validate(Validator v, Modality modality)
     {
         v.Require(Enum.IsDefined(modality), "modality", "Modalidade inválida.");
-        v.Require(!Enum.IsDefined(modality) || IsAvailable(modality), "modality", "A modalidade Clubs (Pro Clubs) chega numa próxima etapa.");
     }
 }
 

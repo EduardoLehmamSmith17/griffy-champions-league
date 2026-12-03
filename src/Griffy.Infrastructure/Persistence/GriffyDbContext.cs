@@ -29,6 +29,10 @@ public sealed class GriffyDbContext(DbContextOptions<GriffyDbContext> options) :
 
     public DbSet<UltimateTeam> UltimateTeams => Set<UltimateTeam>();
 
+    public DbSet<Griffy.Domain.Teams.Team> Teams => Set<Griffy.Domain.Teams.Team>();
+
+    public DbSet<Griffy.Domain.Teams.RosterEntry> RosterEntries => Set<Griffy.Domain.Teams.RosterEntry>();
+
     public DbSet<Asset> Assets => Set<Asset>();
 
     public DbSet<Season> Seasons => Set<Season>();

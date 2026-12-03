@@ -152,7 +152,7 @@ public sealed class UltimateTeamTests(ApiWithDatabase api) : IClassFixture<ApiWi
         (await CreateAsync("Val UT 1", Modality.UltimateTeam, new SquadRules(MaxSquadOverall: 120))).ShouldBe(HttpStatusCode.BadRequest);
         (await CreateAsync("Val UT 2", Modality.UltimateTeam, new SquadRules(MaxPlayersAboveOverall: 2))).ShouldBe(HttpStatusCode.BadRequest); // needs the overall too
         (await CreateAsync("Val UT 3", Modality.RealClubs, Squad)).ShouldBe(HttpStatusCode.BadRequest); // squad rules only exist in UT
-        (await CreateAsync("Val Clubs", Modality.Clubs, null)).ShouldBe(HttpStatusCode.BadRequest); // arrives in M4
+        (await CreateAsync("Val Clubs", Modality.Clubs, new SquadRules(MaxSquadOverall: 80))).ShouldBe(HttpStatusCode.BadRequest); // squad rules are Ultimate Team only
         (await CreateAsync("Val UT 4", Modality.UltimateTeam, new SquadRules(FreeText: "  "))).ShouldBe(HttpStatusCode.Created); // empty = no restriction
     }
 

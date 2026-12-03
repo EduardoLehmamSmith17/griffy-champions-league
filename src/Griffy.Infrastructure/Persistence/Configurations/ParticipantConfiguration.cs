@@ -44,3 +44,39 @@ internal sealed class UltimateTeamConfiguration : IEntityTypeConfiguration<Ultim
         builder.HasOne<Asset>().WithMany().HasForeignKey(t => t.CrestAssetId).OnDelete(DeleteBehavior.SetNull);
     }
 }
+
+internal sealed class TeamConfiguration : IEntityTypeConfiguration<Griffy.Domain.Teams.Team>
+{
+    public void Configure(EntityTypeBuilder<Griffy.Domain.Teams.Team> builder)
+    {
+        builder.ToTable("teams");
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.Id).ValueGeneratedNever();
+        builder.Property(t => t.Name).HasMaxLength(40).IsRequired();
+        builder.Property(t => t.ShortName).HasMaxLength(5).IsRequired();
+        builder.Property(t => t.PrimaryColor).HasMaxLength(7).IsRequired();
+        builder.Property(t => t.SecondaryColor).HasMaxLength(7);
+        builder.HasIndex(t => t.Name).IsUnique();
+        builder.HasOne<Griffy.Domain.Catalog.Platform>().WithMany().HasForeignKey(t => t.PlatformId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Asset>().WithMany().HasForeignKey(t => t.CrestAssetId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+internal sealed class RosterEntryConfiguration : IEntityTypeConfiguration<Griffy.Domain.Teams.RosterEntry>
+{
+    public void Configure(EntityTypeBuilder<Griffy.Domain.Teams.RosterEntry> builder)
+    {
+        builder.ToTable("roster_entries");
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).ValueGeneratedNever();
+        builder.Ignore(e => e.IsActive);
+        builder.HasIndex(e => new { e.SeasonId, e.TeamId });
+        builder.HasIndex(e => e.ParticipantId);
+
+        // D14: one team per player in a championship, guaranteed by the database too.
+        builder.HasIndex(e => new { e.SeasonId, e.ParticipantId }).IsUnique().HasFilter("\"LeftAt\" IS NULL");
+        builder.HasOne<Griffy.Domain.Competition.Season>().WithMany().HasForeignKey(e => e.SeasonId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Griffy.Domain.Teams.Team>().WithMany().HasForeignKey(e => e.TeamId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Participant>().WithMany().HasForeignKey(e => e.ParticipantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

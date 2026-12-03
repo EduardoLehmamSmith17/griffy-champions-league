@@ -28,7 +28,17 @@ public sealed record PublicSeason(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string? Modality = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    PublicSquadRules? SquadRules = null);
+    PublicSquadRules? SquadRules = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    PublicSchedule? Schedule = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    PublicClubsRules? ClubsRules = null);
+
+/// <summary>D16 event type and schedule rules. Left out for MVP 1 championships (multi-day real clubs with defaults).</summary>
+public sealed record PublicSchedule(string EventType, int ToleranceMinutes, int MaxIntervalMinutes, int MatchMinutes, int RosterDeadlineHours);
+
+/// <summary>D14 squad parameters of a Clubs championship (null limits mean "no limit").</summary>
+public sealed record PublicClubsRules(int? MinOnField, int? MinRoster, int? MaxRoster, bool GoalkeeperRequired, DateOnly? TransferWindowStart, DateOnly? TransferWindowEnd);
 
 /// <summary>
 /// D13 squad restrictions of an Ultimate Team championship. <see cref="PublicSeason.Modality"/> and this block are left
@@ -105,7 +115,7 @@ public static class PublicSeasonsBuilder
             .ToListAsync(ct);
         var versions = await db.GameVersions.AsNoTracking().ToDictionaryAsync(v => v.Id, v => v.Name, ct);
         var platforms = await db.Platforms.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Code, ct);
-        var participants = await db.Participants.AsNoTracking().Where(p => !p.IsDemo).ToDictionaryAsync(p => p.Id, p => p.DisplayName, ct);
+        var participants = await Competitors.AllNamesAsync(db, includeDemo: false, ct);
         var clubEditionIds = seasons.SelectMany(s => s.Divisions).SelectMany(d => d.Registrations)
             .Where(r => r.ClubEditionId != null).Select(r => r.ClubEditionId!.Value).Distinct().ToList();
         var clubRows = await db.ClubEditions.AsNoTracking().Where(e => clubEditionIds.Contains(e.Id))
@@ -116,6 +126,8 @@ public static class PublicSeasonsBuilder
         var crestKeys = await db.Assets.AsNoTracking().Where(x => crestIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.StorageKey, ct);
         var crests = clubRows.Where(c => c.CrestAssetId != null && crestKeys.ContainsKey(c.CrestAssetId.Value)).ToDictionary(c => c.Id, c => crestKeys[c.CrestAssetId!.Value]);
         var ultimateTeams = await UltimateTeamIndex.BuildAsync(db, ct);
+        var teamCrests = await Competitors.ImagesAsync(db,
+            seasons.Where(s => s.Modality == Modality.Clubs).SelectMany(s => s.Divisions).SelectMany(d => d.Registrations).Select(r => r.ParticipantId), ct);
         var seasonIds = seasons.Select(s => s.Id).ToList();
         var knockoutMatches = await db.Matches.AsNoTracking()
             .Where(m => seasonIds.Contains(m.SeasonId) && m.Stage == Griffy.Domain.Matches.MatchStage.Knockout)
@@ -148,7 +160,9 @@ public static class PublicSeasonsBuilder
                 d.PlatformMerges.Select(m => new PublicPlatformMerge(m.PlatformIds.Select(id => platforms.GetValueOrDefault(id, "?")).ToList(), m.PublicReason)).ToList(),
                 d.Registrations
                     .Where(r => participants.ContainsKey(r.ParticipantId))
-                    .Select(r => ultimateTeams.Of(s, r.ParticipantId) is { } team
+                    .Select(r => s.Modality == Modality.Clubs
+                        ? new PublicEntrant(r.ParticipantId, participants[r.ParticipantId], platforms.GetValueOrDefault(r.PlatformId, "?"), null, false, teamCrests.GetValueOrDefault(r.ParticipantId))
+                        : ultimateTeams.Of(s, r.ParticipantId) is { } team
                         ? new PublicEntrant(r.ParticipantId, participants[r.ParticipantId], platforms.GetValueOrDefault(r.PlatformId, "?"), team.Name, false, team.CrestPath)
                         : new PublicEntrant(
                             r.ParticipantId,
@@ -165,11 +179,20 @@ public static class PublicSeasonsBuilder
             s.Modality == Modality.RealClubs ? null : s.Modality.ToString(),
             s.SquadRules is { IsEmpty: false } q
                 ? new PublicSquadRules(q.MaxSquadOverall, q.MaxPlayersAboveOverall, q.AboveOverall, q.Rarity, q.League, q.Nationality, q.FreeText)
+                : null,
+            Schedule(s),
+            s.ClubsRules is { } c
+                ? new PublicClubsRules(c.MinOnField, c.MinRoster, c.MaxRoster, c.GoalkeeperRequired, c.TransferWindowStart, c.TransferWindowEnd)
                 : null)).ToList();
 
         var current = seasons.FirstOrDefault(s => s.Status is not SeasonStatus.Archived and not SeasonStatus.Finished)?.Id;
         return (new PublicSeasons(PublicSeasons.CurrentSchemaVersion, now, list), current);
     }
+
+    private static PublicSchedule? Schedule(Season s) =>
+        s.Modality == Modality.RealClubs && s.EventType == EventType.MultiDay && s.ScheduleOverrides is null
+            ? null
+            : new PublicSchedule(s.EventType.ToString(), s.Schedule.ToleranceMinutes, s.Schedule.MaxIntervalMinutes, s.Schedule.MatchMinutes, s.Schedule.RosterDeadlineHours);
 
     private static PublicPrize? Prize(Division division) =>
         Griffy.Domain.Competition.Engine.PrizeSplit.Calculate(division.Config.EntryFeeCents, division.Registrations.Count) is { } p

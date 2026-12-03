@@ -42,7 +42,9 @@ public sealed record MatchDto(
     IReadOnlyList<EvidenceDto> Evidence,
     string? TieId,
     string? RoundName,
-    int Legs);
+    int Legs,
+    DateTimeOffset? ScheduledAt = null,
+    bool WalkoverPending = false);
 
 public sealed record StandingTableDto(Guid DivisionId, string Division, string? Group, IReadOnlyList<StandingRowDto> Rows);
 
@@ -69,6 +71,21 @@ public sealed record WalkoverInput(Guid WinnerId, string PublicReason);
 public sealed record VoidInput(string PublicReason);
 
 public sealed record EvidenceLinkInput(string Url);
+
+/// <summary>D16: kick-off typed as São Paulo wall-clock time ("2026-12-05T20:00"); null clears it.</summary>
+public sealed record ScheduleInput(DateTime? LocalTime);
+
+/// <summary>D16: who showed up when the pending walkover is confirmed.</summary>
+public sealed record PendingWalkoverInput(Guid WinnerId);
+
+/// <summary>D16 short tournament grid. Times are São Paulo wall-clock times.</summary>
+public sealed record GridInput(DateTime Start, int IntervalMinutes, int Simultaneous, DateTime? PeriodEnd, bool Apply);
+
+public sealed record GridMatchDto(Guid Id, string Home, string Away, int Round, string? GroupName);
+
+public sealed record GridSlotDto(int Number, DateTimeOffset Start, DateTimeOffset End, IReadOnlyList<GridMatchDto> Matches);
+
+public sealed record GridPlanDto(IReadOnlyList<GridSlotDto> Slots, DateTimeOffset End, bool Fits, IReadOnlyList<string> Issues, int MatchMinutes, bool Applied);
 
 /// <summary>Fixed result (decided on 30/11/2026): double defeat 0 x 3 and 3 points lost by each player.</summary>
 public sealed record CollusionInput(string PublicReason);
@@ -129,6 +146,76 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
 
     public async Task<MatchDto> WalkoverAsync(Guid matchId, WalkoverInput input, CancellationToken ct) =>
         await MutateAsync(matchId, (m, season, _) => m.Walkover(input.WinnerId, season.Rules, input.PublicReason, clock.GetUtcNow()), ct);
+
+    /// <summary>D16: sets (or clears) the kick-off of a match without result.</summary>
+    public async Task<MatchDto> ScheduleAsync(Guid matchId, ScheduleInput input, CancellationToken ct)
+    {
+        var match = await db.Matches.FirstOrDefaultAsync(m => m.Id == matchId, ct) ?? throw new NotFoundException("Partida não encontrada.");
+        var season = await LoadSeasonAsync(match.SeasonId, ct);
+        if (season.Status != SeasonStatus.InProgress)
+        {
+            throw new DomainValidationException("status", "Horários só mudam com o campeonato em andamento.");
+        }
+
+        match.ScheduleAt(input.LocalTime is { } local ? LeagueTime.FromLocal(local) : null);
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(season.Id, matchId, ct);
+    }
+
+    /// <summary>D16: one click turns a pending walkover into an official walkover (audited like every write).</summary>
+    public async Task<MatchDto> ConfirmPendingWalkoverAsync(Guid matchId, PendingWalkoverInput input, CancellationToken ct) =>
+        await MutateAsync(matchId, (m, season, _) => m.ConfirmPendingWalkover(input.WinnerId, season.Rules, season.Schedule.ToleranceMinutes, clock.GetUtcNow()), ct);
+
+    /// <summary>
+    /// D16 short tournament: places every match without result in a grid (preview), and sets the kick-offs when
+    /// <see cref="GridInput.Apply"/> is true and the event fits.
+    /// </summary>
+    public async Task<GridPlanDto> GridAsync(Guid seasonId, GridInput input, CancellationToken ct)
+    {
+        var season = await LoadSeasonAsync(seasonId, ct);
+        if (season.EventType != EventType.ShortTournament)
+        {
+            throw new DomainValidationException("eventType", "A grade automática é do tiro curto. Em eventos longos, marque o horário de cada partida.");
+        }
+
+        if (season.Status != SeasonStatus.InProgress)
+        {
+            throw new DomainValidationException("status", "A grade é montada depois do calendário gerado.");
+        }
+
+        var matches = await db.Matches.Where(m => m.SeasonId == seasonId).ToListAsync(ct);
+        var open = matches.Where(m => m.State == MatchState.Scheduled).ToList();
+        var order = open.Select((m, i) => new GridMatch(m.Id, m.HomeId, m.AwayId, m.Round + (m.Stage == MatchStage.Knockout ? 1000 : 0), i)).ToList();
+        var schedule = season.Schedule;
+        var plan = ShortEventGrid.Build(order,
+            new GridSettings(LeagueTime.FromLocal(input.Start), schedule.MatchMinutes, input.IntervalMinutes, input.Simultaneous,
+                input.PeriodEnd is { } end ? LeagueTime.FromLocal(end) : null),
+            schedule.MaxIntervalMinutes);
+
+        var applied = false;
+        if (input.Apply)
+        {
+            if (!plan.Fits)
+            {
+                throw new DomainValidationException("grid", string.Join(' ', plan.Issues));
+            }
+
+            foreach (var (id, at) in plan.Times)
+            {
+                open.Single(m => m.Id == id).ScheduleAt(at);
+            }
+
+            await db.SaveChangesAsync(ct);
+            applied = true;
+        }
+
+        var names = await NamesAsync(season, ct);
+        var byId = open.ToDictionary(m => m.Id);
+        return new GridPlanDto(
+            [.. plan.Slots.Select(s => new GridSlotDto(s.Number, s.Start, s.End, [.. s.MatchIds.Select(id => byId[id]).Select(m =>
+                new GridMatchDto(m.Id, names.GetValueOrDefault(m.HomeId, "?"), names.GetValueOrDefault(m.AwayId, "?"), m.Round, m.GroupName))]))],
+            plan.End, plan.Fits, plan.Issues, schedule.MatchMinutes, applied);
+    }
 
     public async Task<MatchDto> VoidAsync(Guid matchId, VoidInput input, CancellationToken ct) =>
         await MutateAsync(matchId, (m, _, _) => m.Void(input.PublicReason, clock.GetUtcNow()), ct);
@@ -314,7 +401,7 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
     private async Task<Dictionary<Guid, string>> NamesAsync(Season season, CancellationToken ct)
     {
         var ids = season.Divisions.SelectMany(d => d.Registrations).Select(r => r.ParticipantId).ToList();
-        return await db.Participants.AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.DisplayName, ct);
+        return await Competitors.NamesAsync(db, ids, ct);
     }
 
     private async Task<IReadOnlyList<MatchDto>> ToDtosAsync(Season season, IReadOnlyList<Match> matches, CancellationToken ct)
@@ -322,12 +409,16 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
         var registrations = season.Divisions.SelectMany(d => d.Registrations).ToDictionary(r => r.ParticipantId);
         var ids = registrations.Keys.ToList();
         var people = await db.Participants.AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+        var teams = season.Modality == Modality.Clubs
+            ? await db.Teams.AsNoTracking().Where(t => ids.Contains(t.Id)).ToDictionaryAsync(t => t.Id, ct)
+            : [];
         var photoIds = people.Values.Where(p => p.PhotoAssetId != null).Select(p => p.PhotoAssetId!.Value).ToList();
         var editionIds = registrations.Values.Where(r => r.ClubEditionId != null).Select(r => r.ClubEditionId!.Value).ToList();
         var clubs = await db.ClubEditions.AsNoTracking().Where(e => editionIds.Contains(e.Id))
             .Join(db.Clubs.AsNoTracking(), e => e.ClubId, c => c.Id, (e, c) => new { e.Id, c.Name, c.CrestAssetId })
             .ToDictionaryAsync(x => x.Id, ct);
-        var assetIds = photoIds.Concat(clubs.Values.Where(c => c.CrestAssetId != null).Select(c => c.CrestAssetId!.Value)).ToList();
+        var assetIds = photoIds.Concat(clubs.Values.Where(c => c.CrestAssetId != null).Select(c => c.CrestAssetId!.Value))
+            .Concat(teams.Values.Where(t => t.CrestAssetId != null).Select(t => t.CrestAssetId!.Value)).ToList();
         var assets = await db.Assets.AsNoTracking().Where(a => assetIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.StorageKey, ct);
         var platforms = await db.Platforms.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Code, ct);
         var ultimateTeams = await Publishing.UltimateTeamIndex.BuildAsync(db, ct);
@@ -340,6 +431,14 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
             var person = people.GetValueOrDefault(id);
             var registration = registrations.GetValueOrDefault(id);
             var club = registration?.ClubEditionId is { } edition ? clubs.GetValueOrDefault(edition) : null;
+            if (teams.GetValueOrDefault(id) is { } clubsTeam)
+            {
+                // D14: a Clubs team shows its crest as the picture and its abbreviation as the "club".
+                var crestPath = clubsTeam.CrestAssetId is { } teamCrest ? assets.GetValueOrDefault(teamCrest) : null;
+                return new MatchSideDto(id, clubsTeam.Name, registration is null ? "?" : platforms.GetValueOrDefault(registration.PlatformId, "?"),
+                    crestPath, clubsTeam.ShortName, crestPath);
+            }
+
             var team = ultimateTeams.Of(season, id);
             return new MatchSideDto(
                 id,
@@ -352,6 +451,7 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
 
         // Tie ids ("R1-1") repeat across divisions, so the key includes the division.
         var ties = season.Divisions.SelectMany(d => d.Bracket.Select(t => (Key: (d.Id, t.Id), Tie: t))).ToDictionary(x => x.Key, x => x.Tie);
+        var now = clock.GetUtcNow();
         return matches.Select(m =>
         {
             var current = m.HasOfficialResult ? m.Current : null;
@@ -362,7 +462,9 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
                 evidence.Where(e => e.MatchId == m.Id).Select(e => new EvidenceDto(e.Id, e.IsPhoto, e.Url, e.CreatedAt, e.ExpiresAt, e.Kind, e.ParticipantId)).ToList(),
                 m.TieId,
                 ties.GetValueOrDefault((m.DivisionId, m.TieId ?? string.Empty))?.RoundName,
-                ties.GetValueOrDefault((m.DivisionId, m.TieId ?? string.Empty))?.Legs ?? 1);
+                ties.GetValueOrDefault((m.DivisionId, m.TieId ?? string.Empty))?.Legs ?? 1,
+                m.ScheduledAt,
+                m.IsWalkoverPending(now, season.Schedule.ToleranceMinutes));
         }).ToList();
     }
 }

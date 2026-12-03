@@ -40,6 +40,16 @@ public static class MatchEndpoints
             await Publication.AfterChangeAsync(http, await s.AntiGameAsync(id, input, ct)));
         app.MapPost("/api/seasons/{seasonId:guid}/exclude", async (Guid seasonId, ExcludeInput input, MatchService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.ExcludeAsync(seasonId, input, ct)));
+        // D16 schedule: kick-off time, one-click pending walkover and the short tournament grid.
+        matches.MapPut("/{id:guid}/schedule", async (Guid id, ScheduleInput input, MatchService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.ScheduleAsync(id, input, ct)));
+        matches.MapPost("/{id:guid}/pending-walkover", async (Guid id, PendingWalkoverInput input, MatchService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.ConfirmPendingWalkoverAsync(id, input, ct)));
+        app.MapPost("/api/seasons/{seasonId:guid}/schedule/grid", async (Guid seasonId, GridInput input, MatchService s, HttpContext http, CancellationToken ct) =>
+        {
+            var plan = await s.GridAsync(seasonId, input, ct);
+            return plan.Applied ? await Publication.AfterChangeAsync(http, plan) : Results.Ok(plan);
+        });
         matches.MapPost("/{id:guid}/void", async (Guid id, VoidInput input, MatchService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.VoidAsync(id, input, ct)));
 
