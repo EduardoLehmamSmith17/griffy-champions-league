@@ -59,7 +59,12 @@ export function sign(claims: Record<string, unknown>, secret = material): string
   return `v1.${payload}.${mac}`;
 }
 
-export function setup(options: { ipLimit?: number } = {}) {
+export function setup(
+  options: {
+    ipLimit?: number;
+    env?: Partial<Pick<Env, 'TURNSTILE_SECRET' | 'ALLOWED_ORIGIN' | 'TURNSTILE_HOSTNAME'>>;
+  } = {},
+) {
   const db = memoryD1();
   const r2 = memoryR2();
   const ipCalls = new Map<string, number>();
@@ -79,6 +84,7 @@ export function setup(options: { ipLimit?: number } = {}) {
     LOG_SALT: 'test-salt',
     ALLOWED_ORIGIN: ORIGIN,
     TURNSTILE_HOSTNAME: 'griffy.example.pages.dev',
+    ...options.env,
   };
   let clock = NOW;
   let ids = 0;
@@ -97,7 +103,7 @@ export function setup(options: { ipLimit?: number } = {}) {
   const call = (path: string, init: RequestInit & { ip?: string } = {}) => {
     const headers = new Headers(init.headers);
     headers.set('CF-Connecting-IP', init.ip ?? '203.0.113.7');
-    if (!headers.has('Origin')) headers.set('Origin', ORIGIN);
+    if (!headers.has('Origin')) headers.set('Origin', env.ALLOWED_ORIGIN);
     if (typeof init.body === 'string') headers.set('Content-Length', String(Buffer.byteLength(init.body)));
     return handle(new Request(`https://inbox.example${path}`, { ...init, headers }), env, deps);
   };

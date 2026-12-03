@@ -314,7 +314,7 @@ Quando chegar a hora (cerca de 20 minutos, tudo no plano gratuito):
    | `LOG_SALT` | texto aleatório de 32+ caracteres (só no Worker) |
 
    `pnpm dlx wrangler@4.170.0 secret put INVITE_KEYS` (e assim por diante). Para gerar valores aleatórios no
-   PowerShell: `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`.
+   PowerShell: `$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)`.
 7. **Segredos da API local** (user-secrets, na pasta `src/Griffy.Api`):
 
    ```powershell

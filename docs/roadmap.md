@@ -315,6 +315,17 @@ decisão de release.
   artes de campeão e artilharia do Clubs, regulamento) e e2e `modalities.spec.ts` (abas por modalidade, perfil
   separado e somado, evento longo) somados aos e2e já existentes de Ultimate Team, Clubs e tiro curto.
 
+**Correções antes da bateria de testes (03/12/2026):**
+
+- **Bug**: o link do participante (1x1 e Ultimate Team) era sempre recusado pelo Worker. O token levava o tipo
+  `player`, mas o Worker registrava `competitor`. Os testes não pegavam porque usavam o Worker simulado. Achado com o
+  modo local; agora o tipo vem de uma única função (`InviteSigner.KindClaim`), com teste de regressão
+  (`Competitor_link_signs_the_same_kind_the_worker_registers`).
+- **Modo local da escrita pública** (`tools/inbox-local.ps1` + `pnpm inbox:local`): Worker no Wrangler local e chaves
+  de teste do Turnstile, sem Cloudflare. O Worker só aceita chave de teste com o site em `http://localhost`; a API e o
+  site só aceitam Worker em `http` no loopback. Guia em `docs/setup-local.md`, seção 10.
+- **Acessibilidade**: abas (`Tabs`) seguem o padrão ARIA (só a aba ativa no Tab; setas, Home e End trocam), com teste.
+
 **Para o organizador (M7–M9):** a migration `PublicFlows` é aditiva (só remove uma chave estrangeira). Aplique na
 branch `mvp2` do Neon com `.\tools\migrate-production.ps1 -Target Mvp2`. O Worker continua sem deploy; o passo a passo
 (incluindo as novas variáveis `PUBLIC_INBOX_ORIGIN`, `Publishing:InboxUrl` e `Publishing:TurnstileSiteKey`) está em
@@ -328,7 +339,7 @@ branch `mvp2` do Neon com `.\tools\migrate-production.ps1 -Target Mvp2`. O Worke
 | `dotnet format --verify-no-changes` | limpo |
 | `dotnet test` (domínio, API, integração com Testcontainers) | 299 aprovados |
 | `pnpm lint` / `format:check` / `typecheck` | 0 problemas |
-| `pnpm test` | aprovados (contracts 68, inbox-worker 19, public 14, ui 5, admin 5) |
+| `pnpm test` | aprovados (contracts 68, inbox-worker 20, public 14, ui 7, admin 5) |
 | `pnpm build` | ok |
 | `pnpm test:e2e` (desktop + mobile) | 90 aprovados |
 

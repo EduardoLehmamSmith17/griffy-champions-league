@@ -36,7 +36,14 @@ export const publicManifestSchema = z.strictObject({
    */
   publicWrite: z
     .strictObject({
-      inboxUrl: z.url({ protocol: /^https$/ }).max(200),
+      // https, or http on loopback only for the local test mode (docs/setup-local.md, section 10).
+      inboxUrl: z
+        .url({ protocol: /^https?$/ })
+        .max(200)
+        .refine(
+          (url) => url.startsWith('https://') || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(url),
+          'inboxUrl must be https (http only on loopback)',
+        ),
       turnstileSiteKey: z.string().regex(/^[0-9A-Za-z_-]{10,100}$/),
     })
     .optional(),

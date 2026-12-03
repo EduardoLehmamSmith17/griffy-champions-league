@@ -206,13 +206,31 @@ function inScope(claims: InviteClaims, kind: SubmissionKind, scope: { seasonId: 
   return allowed.includes(kind) && scope.seasonId === claims.season && scope.teamId === claims.team;
 }
 
+/** Cloudflare's documented Turnstile test secrets (always pass, always fail, token spent). */
+const TURNSTILE_TEST_SECRET = /^[123]x0{31}AA$/;
+
+/** True for the local test mode: a test secret and a site on http loopback (never a deployed Worker). */
+export function localTestMode(env: Pick<Env, 'TURNSTILE_SECRET' | 'ALLOWED_ORIGIN'>): boolean {
+  return (
+    TURNSTILE_TEST_SECRET.test(env.TURNSTILE_SECRET) &&
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(env.ALLOWED_ORIGIN)
+  );
+}
+
 async function turnstile(env: Env, deps: Deps, gate: Gate, token: string | null): Promise<Response | null> {
+  if (TURNSTILE_TEST_SECRET.test(env.TURNSTILE_SECRET) && !localTestMode(env)) {
+    // A test secret on a public site would let any bot through: refuse everything instead.
+    await gate.log('turnstile');
+    return refuse(env, 403, 'turnstile');
+  }
   if (!token) {
     await gate.log('turnstile');
     return refuse(env, 403, 'turnstile');
   }
   const human = await deps.verifyTurnstile(token, gate.ip, env);
-  if (!human.success || human.hostname !== env.TURNSTILE_HOSTNAME || human.action !== 'submit') {
+  // Cloudflare test secrets never report the action; they are accepted only by a Worker serving a loopback site.
+  const actionOk = human.action === 'submit' || (localTestMode(env) && human.action === undefined);
+  if (!human.success || human.hostname !== env.TURNSTILE_HOSTNAME || !actionOk) {
     await gate.log('turnstile');
     return refuse(env, 403, 'turnstile');
   }

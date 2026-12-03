@@ -22,15 +22,15 @@ Marque cada item com `[x]`. Anote falhas no modelo da seção 12.
 | M4 Clubs: times e elencos | Entregue | — |
 | M5 Súmula e estatísticas | Entregue | — |
 | M6 Escrita pública | Entregue sem deploy | Worker testado só em testes automáticos |
-| M7 Links e fila | Entregue sem deploy | O fluxo público completo só roda com o Worker no ar (seção 9) |
+| M7 Links e fila | Entregue sem deploy | Teste completo na sua máquina pelo modo local (seção 9.2) |
 | M8 Check-in e resultado | Entregue sem deploy | **Diferença do roteiro original, decidida por você:** placares iguais dos dois lados valem sem aprovação (DP-32) |
-| M9 Polimento | Entregue | Acessibilidade sem auditoria automática (axe): a revisão é manual (seção 10) |
+| M9 Polimento | Entregue | Acessibilidade sem auditoria automática (axe): a revisão é manual (seção 10). Abas corrigidas para o teclado |
 | M10 Release | Preparado | Parado antes do backup, PR pronto, merge, migrations em produção e publicação |
 
-Limitação importante: o manifesto só liga os envios pelo site quando `Publishing:InboxUrl` é **https**. Por isso a
-página `/convite` não funciona de ponta a ponta na sua máquina sem um Worker publicado. Esses fluxos estão cobertos
-pelos testes automáticos (Worker, integração e e2e com o Worker simulado). Para testá-los à mão, há dois caminhos:
-um modo local do Worker (ainda não existe; pode ser feito antes da bateria) ou o Worker de staging (seção 9.2).
+Validação feita também com o **modo local da escrita pública** (Worker e Turnstile de teste na sua máquina, sem
+Cloudflare): ele achou e corrigiu um bug real. O link do participante (1x1 e Ultimate Team) era sempre recusado
+("Este link não vale mais"), porque o token dizia `player` e o Worker esperava `competitor`. Agora há teste de
+regressão. O ciclo site → Worker → fila → revalidação → recibo foi conferido de ponta a ponta.
 
 ---
 
@@ -142,13 +142,10 @@ O MVP 2 não pode mudar nada do que já existe.
 
 ## 9. Links, fila, check-in e resultado (M6 a M8)
 
-### 9.1 Na sua máquina (sem Worker)
+### 9.1 Sem o modo local ligado
 
 - [ ] **Inscrições → Links** sem os user-secrets `Invites:*` e `Inbox:*`: aviso claro de canal não configurado, sem erro técnico.
 - [ ] Site local `/convite`: "Envios pelo site desativados".
-- [ ] **Campeonatos → Agenda**: "Check-in (min)" e "Resultado pelo link" aparecem e congelam com o campeonato.
-- [ ] **Calendário**: partida com check-in mostra "Check-in: nome" e, no WO pendente, a sugestão do lado que compareceu
-      (coberto pelos testes; à mão só com o Worker).
 - [ ] Testes automáticos dedicados verdes:
 
 ```powershell
@@ -163,28 +160,53 @@ pnpm --filter @griffy/inbox-worker test
 pnpm --filter @griffy/e2e exec playwright test invite.spec.ts
 ```
 
-### 9.2 Com o Worker de staging (opcional, depois das seções 4 a 8)
+### 9.2 Com o modo local (recomendado, cerca de 30 minutos)
 
-Exige criar na Cloudflare o Worker, o D1, o bucket privado e o Turnstile ([deploy.md, seção 12](../deploy.md)) e
-usar o perfil Staging com o bucket `griffy-staging` e a prévia `https://mvp2.griffy.pages.dev`. Não toca o R2 de
-produção. Use um campeonato Clubs e um 1x1 de teste.
+Ligue o modo local ([setup-local.md, seção 10](../setup-local.md#10-escrita-pública-local-mvp-2-sem-cloudflare)):
+`tools\inbox-local.ps1`, reinicie a API, `pnpm inbox:local` em outro terminal e **Publicar agora**. Use uma janela
+normal e uma anônima do navegador como se fossem duas pessoas. Marque os campeonatos de teste como
+**demonstração** e arquive no fim.
 
-1. Gere o link do capitão e abra no celular (rede móvel, fora do Wi-Fi).
-2. Capitão: complete dados do time e escudo, cadastre 1 jogador e gere o link de jogadores.
-3. Jogador (outro aparelho): inscreva-se aceitando os termos.
-4. Admin: **Inscrições → Fila → Buscar envios**, aprove um e recuse outro com motivo.
-5. Capitão abre o link de novo.
-6. Revogue o link do capitão.
-7. Num campeonato com check-in e resultado pelo link: os dois lados fazem check-in e mandam placar com print; repita com placares diferentes.
+**Clubs (capitão e jogadores)**
+
+1. Campeonato Clubs de demonstração, 2 times, congelado e sorteado, com janela de transferências aberta.
+2. **Inscrições → Links**: gere o link do capitão do time A e abra.
+3. Capitão: altere dados do time e envie um escudo; cadastre 1 jogador; gere o link de jogadores.
+4. Na janela anônima, abra o link de jogadores e inscreva um jogador aceitando os termos. Inscreva outro com o mesmo
+   ID no jogo de alguém do time B.
+5. Admin: **Inscrições → Fila → Buscar envios**. Aprove um e recuse outro com motivo.
+6. Capitão abre o link de novo. Depois, revogue o link do capitão.
 
 - [ ] Envios aparecem na fila; nada vai para o site antes da aprovação.
-- [ ] Inscrição com o mesmo ID no jogo em outro time mostra aviso de duplicidade.
+- [ ] O ID repetido mostra aviso de duplicidade.
 - [ ] Capitão vê "Apto", "Pendente" e "Recusado" com o motivo.
-- [ ] Inscrição depois do prazo é bloqueada na página.
-- [ ] Link revogado (capitão e jogadores criados por ele): "Este link não vale mais".
-- [ ] Check-in fora da janela é recusado; dentro vale na hora.
-- [ ] Placares iguais entram na tabela sozinhos; diferentes ficam na fila com "Divergem".
-- [ ] Turnstile aparece só na página do convite.
+- [ ] Depois do prazo de inscrição, o formulário do jogador fica bloqueado.
+- [ ] Link revogado (capitão e o de jogadores criado por ele): "Este link não vale mais".
+- [ ] O widget anti-robô aparece só na página do convite.
+
+**1x1 ou Ultimate Team (check-in e resultado)**
+
+1. Campeonato de demonstração com 2 jogadores, pontos corridos, **Check-in (min)** 60 e **Resultado pelo link**
+   ligados; congele, sorteie e gere os jogos.
+2. **Calendário → Marcar horário** de uma partida para daqui a 30 minutos.
+3. Gere o link de participante dos dois jogadores e abra cada um numa janela.
+4. Um faz check-in. Depois de passar o horário, os dois mandam o mesmo placar com print.
+5. Em outra partida, marque o horário para daqui a 2 minutos, espere e mandem placares **diferentes**.
+6. Admin: **Buscar envios** depois de cada passo.
+
+- [ ] Check-in antes de abrir a janela é recusado; dentro da janela vale na hora e aparece no Calendário.
+- [ ] Na partida sem resultado depois da tolerância, o WO pendente sugere quem fez check-in.
+- [ ] Placares iguais entram na tabela sozinhos (na fila, em "Aprovados", com a marca "Automático").
+- [ ] Placares diferentes ficam na fila com o selo "Divergem"; aprovar um deles atualiza a tabela.
+- [ ] Os prints ficam privados (não aparecem no site).
+
+No fim: `tools\inbox-local.ps1 -Remove` e **Publicar agora**.
+
+### 9.3 Com o Worker de staging (opcional)
+
+Repete a 9.2 com o Worker real na Cloudflare ([deploy.md, seção 12](../deploy.md)), o perfil Staging, o bucket
+`griffy-staging` e a prévia `https://mvp2.griffy.pages.dev`, agora pelo celular em rede móvel. Não toca o R2 de
+produção. Só depois desta etapa o Turnstile real (com a checagem de ação) é exercitado.
 
 ## 10. Segurança, responsividade e acessibilidade (cerca de 15 minutos)
 
@@ -209,8 +231,8 @@ Select-String -Path .data\public\*.json -Pattern '@gmail|@hotmail|evidence|Inscr
 **Acessibilidade** (manual)
 
 - [ ] Navegar só com o teclado (Tab, Shift+Tab, Enter, Esc) nas telas novas: foco visível e modais fecham com Esc.
-- [ ] Abas do Hall da Fama alcançáveis com Tab e trocam com Enter. (Achado da validação: as abas ainda não trocam
-      com as setas, como o padrão ARIA de abas recomenda; correção pequena no componente `Tabs`.)
+- [ ] Abas (Hall da Fama, Inscrições e demais): Tab entra só na aba ativa; setas esquerda e direita trocam de aba;
+      Home e End vão para a primeira e a última.
 - [ ] Zoom do navegador em 200%: nada some ou se sobrepõe.
 - [ ] Imagens de escudo têm texto alternativo (nome do time); campos de formulário têm rótulo.
 
@@ -240,7 +262,7 @@ Cada falha corrigida ganha um teste automático (D11).
 ## 13. Critério para seguir ao release
 
 - [ ] Seções 3 a 8 e 10 sem falhas abertas.
-- [ ] Seção 9.1 verde (e 9.2, se feita).
+- [ ] Seções 9.1 e 9.2 verdes (e 9.3, se feita).
 - [ ] Seção 11 concluída.
 - [ ] Sua confirmação explícita para: backup de produção, PR pronto, merge, migrations em produção e publicação
       ([deploy.md, seção 13.2](../deploy.md#132-release-só-depois-do-ensaio-ok-e-da-sua-confirmação-nesta-ordem)).

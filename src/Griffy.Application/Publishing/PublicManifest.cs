@@ -24,12 +24,14 @@ public sealed record PublicFileRef(string Path, string Sha256);
 
 /// <summary>
 /// MVP 2 (ADR-007): where the invite pages send submissions and the Turnstile site key. Both are public values
-/// (Publishing:InboxUrl, Publishing:TurnstileSiteKey); left out of the manifest until both are configured.
+/// (Publishing:InboxUrl, Publishing:TurnstileSiteKey); left out of the manifest until both are configured. The Worker
+/// address is https, or http on loopback for the local test mode.
 /// </summary>
 public sealed record PublicWrite(string InboxUrl, string TurnstileSiteKey)
 {
     public static PublicWrite? From(string? inboxUrl, string? siteKey) =>
-        Uri.TryCreate(inboxUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
+        Uri.TryCreate(inboxUrl, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
             && !string.IsNullOrWhiteSpace(siteKey) && siteKey.Length is >= 10 and <= 100 && siteKey.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')
             ? new PublicWrite(uri.GetLeftPart(UriPartial.Authority), siteKey)
             : null;

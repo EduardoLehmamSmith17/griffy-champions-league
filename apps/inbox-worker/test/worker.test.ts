@@ -143,6 +143,32 @@ describe('inbox worker', () => {
     expect(count(h, 'submissions')).toBe(0);
   });
 
+  it('accepts Cloudflare test keys only in the local mode (http loopback site)', async () => {
+    const testSecret = '1x0000000000000000000000000000000AA';
+    const dummy = { success: true, hostname: 'example.com' }; // test secrets report no action
+    const local = setup({
+      env: {
+        TURNSTILE_SECRET: testSecret,
+        ALLOWED_ORIGIN: 'http://localhost:5174',
+        TURNSTILE_HOSTNAME: 'example.com',
+      },
+    });
+    local.deps.turnstile = dummy;
+    const localToken = await register(local, 1);
+    expect((await submit(local, localToken, registration())).status).toBe(202);
+
+    const deployed = setup({ env: { TURNSTILE_SECRET: testSecret, TURNSTILE_HOSTNAME: 'example.com' } });
+    deployed.deps.turnstile = dummy;
+    const deployedToken = await register(deployed, 1);
+    expect((await submit(deployed, deployedToken, registration())).status).toBe(403); // test secret on a real site
+    expect(count(deployed, 'submissions')).toBe(0);
+
+    const real = setup();
+    real.deps.turnstile = { success: true, hostname: 'griffy.example.pages.dev' };
+    const realToken = await register(real, 1);
+    expect((await submit(real, realToken, registration())).status).toBe(403); // real secret still needs the action
+  });
+
   it('limits requests per IP and per invite', async () => {
     const h = setup({ ipLimit: 3 });
     const token = await register(h, 1);

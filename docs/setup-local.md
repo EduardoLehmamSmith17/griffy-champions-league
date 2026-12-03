@@ -101,3 +101,26 @@ Select-String -Path .data\logs\*.log -Pattern "GCL-XXXXXXXX"
 - **`ERR_PNPM_UNSUPPORTED_ENGINE`**: Node errado ativo. Ver DP-T02 no roadmap.
 - **`ERR_PNPM_NO_MATURE_MATCHING_VERSION`**: a versão pedida foi publicada há menos de 24 h (`minimumReleaseAge`). Use a anterior ou espere.
 - **API: `Api:LocalToken is missing`**: rode `tools\setup-local.ps1` e use `--launch-profile Development`.
+
+## 10. Escrita pública local (MVP 2, sem Cloudflare)
+
+Para testar a página `/convite`, a fila, o check-in e o resultado pelo link na sua máquina, sem criar nada na
+Cloudflare. O Worker roda localmente (Wrangler, com D1 e bucket simulados) e o Turnstile usa as **chaves de teste**
+públicas da Cloudflare (o widget mostra "Sucesso!" e um aviso de teste).
+
+1. Uma vez: `powershell -ExecutionPolicy Bypass -File tools\inbox-local.ps1`. Gera chaves novas só para o teste,
+   grava `apps/inbox-worker/.dev.vars` (fora do Git) e os user-secrets do perfil **Development**
+   (`Invites:*`, `Inbox:*`, `Publishing:InboxUrl`, `Publishing:TurnstileSiteKey` e `Publishing:SiteUrl` =
+   `http://localhost:5174`). Não toca os stores de Staging e Production nem mostra nenhum valor.
+2. Reinicie a API (`pnpm api`).
+3. Em outro terminal: `pnpm inbox:local` (aplica a fila no D1 local e sobe o Worker em `http://127.0.0.1:8787`).
+   Na primeira vez o pnpm baixa o Wrangler na versão fixada.
+4. No admin, **Publicar agora**. O manifesto local passa a ter `publicWrite` e o site aceita envios.
+5. **Inscrições → Links**: gere um link e abra no navegador (`http://localhost:5174/convite#...`).
+
+Para desligar: `powershell -ExecutionPolicy Bypass -File tools\inbox-local.ps1 -Remove` (restaura o
+`Publishing:SiteUrl` anterior) e publique de novo.
+
+Proteções do modo local: o Worker só aceita as chaves de teste do Turnstile quando a origem do site é
+`http://localhost` ou `http://127.0.0.1`. Um Worker publicado com chave de teste recusa todos os envios. A API e o
+site só aceitam o Worker em `http` quando o endereço é local (loopback); fora disso, só `https`.

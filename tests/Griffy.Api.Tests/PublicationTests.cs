@@ -12,6 +12,18 @@ public sealed class PublicationTests(ApiFactory factory) : IClassFixture<ApiFact
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
+    [InlineData("https://griffy-inbox.example.workers.dev", "https://griffy-inbox.example.workers.dev")]
+    [InlineData("http://127.0.0.1:8787", "http://127.0.0.1:8787")]
+    [InlineData("http://localhost:8787/", "http://localhost:8787")]
+    [InlineData("http://inbox.example.com", null)]
+    [InlineData("http://127.0.0.1.evil.example", null)]
+    [InlineData("javascript:alert(1)", null)]
+    public void Public_write_needs_https_or_a_loopback_worker(string url, string? expected)
+    {
+        (PublicWrite.From(url, "1x00000000000000000000AA")?.InboxUrl).ShouldBe(expected);
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("../secrets.json")]
     [InlineData("data/../../escape.json")]
