@@ -30,6 +30,8 @@
 | MVP 2 — M0 (branch `mvp2`) | Concluído em 02/12/2026: branch, D12–D19, ADR-006/007, staging isolado com trava de produção, prévia do Pages. Ver capítulo "MVP 2" |
 | MVP 2 — M1 e M2 (branch `mvp2`) | Concluídos em 02/12/2026: modalidade e competidor genérico; Ultimate Team (time UT por versão, sorteio sem clubes, restrições de elenco, print do elenco por partida). Ver capítulo "MVP 2" |
 | MVP 2 — M3 e M4 (branch `mvp2`) | Concluídos em 02/12/2026: evento longo ou tiro curto, horário por partida, WO pendente com confirmação em um clique, grade automática do tiro curto, calendários `.ics`, mensagem pronta no WhatsApp; Clubs com times, elencos, capitão e vice, prazo de inscrição e página pública do time. Ver capítulo "MVP 2" |
+| MVP 2 — M5 a M9 (branch `mvp2`) | Concluídos em 03/12/2026: súmula e estatísticas individuais (opcionais); escrita pública segura (Worker, convites assinados, fila de aprovação); links do capitão, de jogadores e do participante; check-in e resultado pelo link; Hall da Fama geral e por modalidade (DP-30); Clubs na carreira de quem jogou (DP-31). Worker sem deploy. Ver capítulo "MVP 2" |
+| MVP 2 — M10 (release) | Preparado em 03/12/2026 (documentação, revisão de segurança, rollback). **Aguardando confirmação do organizador** para backup, PR pronto, merge, migrations em produção e publicação |
 
 ## MVP 2 (branch `mvp2`)
 
@@ -41,15 +43,15 @@ publica no R2 nem no Pages de produção (D19).
 |---|---|---|
 | M0 | Preparação da branch e dos ambientes (sem funcionalidades) | Concluído em 02/12/2026 |
 | M1 | Modalidade e competidor genérico (ADR-006) | Concluído em 02/12/2026 |
-| M2 | Ultimate Team | Concluído em 02/12/2026 (DP-30 em aberto) |
+| M2 | Ultimate Team | Concluído em 02/12/2026 (DP-30 resolvida no M9) |
 | M3 | Tipo de evento, horário marcado e WO pendente | Concluído em 02/12/2026 |
-| M4 | Clubs: times e elencos (cadastro pelo organizador) | Concluído em 02/12/2026 (DP-31 em aberto) |
+| M4 | Clubs: times e elencos (cadastro pelo organizador) | Concluído em 02/12/2026 (DP-31 resolvida no M9) |
 | M5 | Clubs: súmula e estatísticas individuais (opcionais) | Concluído em 03/12/2026 |
 | M6 | Infraestrutura de escrita pública segura (ADR-007; proposta aprovada antes de codificar) | Concluído em 03/12/2026 (sem deploy do Worker) |
-| M7 | Fluxos de inscrição por link e fila de aprovação | Pendente |
-| M8 | Check-in e resultado enviado pelo capitão (opcionais) | Pendente |
-| M9 | Polimento e integração | Pendente |
-| M10 | Ensaio de release e publicação em produção (com confirmação do organizador) | Pendente |
+| M7 | Fluxos de inscrição por link e fila de aprovação | Concluído em 03/12/2026 (sem deploy do Worker) |
+| M8 | Check-in e resultado enviado pelo capitão (opcionais) | Concluído em 03/12/2026 |
+| M9 | Polimento e integração | Concluído em 03/12/2026 (DP-30 e DP-31 resolvidas) |
+| M10 | Ensaio de release e publicação em produção (com confirmação do organizador) | Preparado em 03/12/2026: documentação, revisão de segurança e plano de rollback. **Parado** antes do backup, do PR pronto, do merge, das migrations em produção e da publicação |
 
 ### M0 — entregue
 
@@ -160,7 +162,7 @@ publica no R2 nem no Pages de produção (D19).
 - **Site**: página do time `/times/{id}` (escudo, elenco com capitão, jogos e campanha), time com escudo nos
   inscritos, jogos e tabelas; quadro "Elencos (Clubs)" no campeonato; times de Clubs no perfil do jogador.
   `teams.json` só existe quando há campeonato Clubs publicado (nada de demonstração).
-- **Fora da carreira individual (DP-31)**: títulos e números de Clubs não entram na carreira, no Hall da Fama, nas
+- **Fora da carreira individual (DP-31, regra até o M9; ver M9)**: títulos e números de Clubs não entram na carreira, no Hall da Fama, nas
   rivalidades, no último campeão nem nos totais por versão e modalidade até a decisão. As estatísticas da temporada
   do campeonato Clubs continuam publicadas (por time).
 - Testes: `RosterTests` (domínio: sigla e cores, jogador em dois times recusado, saída e nova entrada, pendências do
@@ -198,7 +200,7 @@ aplique com `.\tools\migrate-production.ps1 -Target Mvp2`.
   jogadores dos elencos) e voltar à sugestão. O site mostra "Pelos números" ou "Escolhida pela organização".
 - **Carreira no Clubs**: o perfil do jogador soma campeonatos, jogos, gols, assistências e craque da partida dos
   campeonatos Clubs oficiais (sem demonstração nem amistoso) com estatísticas ligadas (`clubsCareer` em
-  `stats.json`). A carreira 1x1 e o Hall da Fama continuam sem Clubs (DP-31).
+  `stats.json`). A carreira 1x1 e o Hall da Fama continuavam sem Clubs até o M9 (DP-31).
 - **Publicação**: bloco opcional `individual` por campeonato em `stats.json` e `clubsCareer`, só quando há campeonato
   com estatísticas ligadas; `clubsRules.individualStats` em `seasons.json` só quando ligado. Compatível com o site
   do MVP 1 (campos opcionais).
@@ -247,17 +249,88 @@ dias (log de uso), Worker começando em `workers.dev`.
 branch `mvp2` do Neon com `.\tools\migrate-production.ps1 -Target Mvp2`. Não crie o Worker na Cloudflare antes da
 decisão de release.
 
-### Linha de base (03/12/2026, depois do M6, máquina do organizador, Windows 11)
+### M7 — entregue
+
+- **Admin, tela "Inscrições"** (`/inscricoes`): aba **Links** gera o link do capitão por time (Clubs) ou o link do
+  participante (1x1 e Ultimate Team), com validade em dias; mostra situação (ativo, vencido, revogado), usos, quem
+  veio do capitão e revoga. O link aparece uma única vez, com copiar e WhatsApp. Aba **Fila**: "Buscar envios",
+  filtro por situação, seleção em lote para aprovar ou recusar (recusa exige motivo), avisos de duplicidade (mesmo ID
+  no jogo no elenco de outro time ou em outra inscrição pendente; nome já cadastrado) e a imagem privada regravada.
+- **Página pública `/convite`** (o token fica só no `#` da URL):
+  - **capitão**: elenco com situação (apto, pendente, recusado com motivo), cadastro de jogador, link dos jogadores
+    (gerado pelo Worker com a mesma assinatura e no máximo até o fim do link do capitão), dados do time (nome, sigla,
+    cores) e escudo;
+  - **jogador**: inscrição com os dados mínimos (nome no site, tipo e ID no jogo, plataforma do time, posição) e aceite
+    dos termos (versão `2026-12-03`), bloqueada depois do prazo;
+  - link inválido, vencido ou revogado não mostra formulário; sem canal configurado a página avisa que está desativada.
+- **Prazo de inscrição**: tiro curto fecha no primeiro horário marcado; depois do congelamento, no fim da janela de
+  transferências; campeonato encerrado fecha na hora. O prazo vai para o Worker (`registration_closes_at`) e é
+  conferido de novo na API. A janela de aptidão do jogador (D14/D16) continua sendo avaliada na **aprovação**.
+- **Retorno ao remetente**: cada decisão (aprovado ou recusado com motivo) volta ao Worker como recibo, e o capitão e o
+  jogador veem pelo link (`GET /v1/status`; o link de jogadores vê só o que mandou).
+- **Revogar** o link do capitão revoga também os links de jogadores criados por ele (aqui e no Worker).
+- **Turnstile e CSP**: o script do Turnstile é carregado só na página do convite, sem script inline. A CSP do build
+  só libera o Worker e `challenges.cloudflare.com` (script e frame) quando `PUBLIC_INBOX_ORIGIN` está definido; o
+  endereço do Worker e a site key chegam no `manifest.json` (`publicWrite`), só quando `Publishing:InboxUrl` e
+  `Publishing:TurnstileSiteKey` estão configurados.
+- Testes: Worker (19, incluindo link de jogadores, prazo, recibos e envio do competidor), integração (`InboxTests`:
+  link de jogadores importado, avisos de duplicidade, aprovação publicando o jogador apto, dados do time, recibos e
+  revogação em cascata), contratos, `security-headers.test.ts`, `invite-api.test.ts` e e2e `invite.spec.ts` (capitão
+  completo, prazo vencido, link revogado ou forjado, link vencido, canal desativado).
+
+### M8 — entregue
+
+- **Check-in** (opcional por campeonato, "Check-in (min)" na agenda; padrão sugerido 60): abre N minutos antes do
+  horário e fecha no fim da tolerância. Feito pelo link do capitão (Clubs) ou do participante. Dentro da janela vale
+  **na hora** (sem fila); repetido conta uma vez; fora da janela é recusado. No calendário do admin, cada lado com
+  check-in ganha o selo e, no WO pendente, o lado que fez check-in aparece como **sugestão** (o organizador ainda
+  confirma com um clique).
+- **Resultado pelo link** (opcional, "Resultado pelo link" na agenda): placar e print da tela final; no Clubs com
+  estatísticas, também a súmula do próprio time. Antes do horário é recusado. **Placares iguais dos dois lados valem
+  na hora** (os dois prints viram evidência privada e a súmula dos dois lados é juntada quando fecha com o placar);
+  **divergentes ficam na fila com o selo "Divergem"** para o organizador decidir. Um novo envio do mesmo lado substitui
+  o anterior.
+- A agenda (incluindo check-in e resultado pelo link) congela com o campeonato.
+- Migration `PublicFlows`: tabela `match_check_ins`, colunas `ParentId` (convites) e `MatchId`, `Automatic`,
+  `ReportedAt` (fila), e **remove a chave estrangeira `invites.TeamId → teams`** (o link do participante aponta para
+  um participante, não para um time). Nenhum dado é apagado.
+- Testes: domínio (janela de check-in, link derivado, link do competidor), integração (`PublicFlowsTests`: janela,
+  repetido, divergência, correção do mesmo lado, aplicação automática refletida na tabela, recibos, resultado depois de
+  confirmado recusado) e e2e (check-in e resultado com print; check-in fechado fora da janela).
+
+### M9 — entregue
+
+- **DP-30 resolvida**: Hall da Fama **geral + por modalidade**. Os rankings gerais somam todas as modalidades; quando há
+  mais de uma, `hall-of-fame.json` traz `byModality` e o site mostra abas (Geral, Clubes reais, Ultimate Team, Clubs).
+  Cada pódio informa a modalidade.
+- **DP-31 resolvida**: no Clubs, título e números contam para **cada jogador do elenco que jogou pelo menos uma
+  partida**. "Jogou" = está na súmula do time naquela partida; sem súmula, estava apto (inscrito no prazo e no elenco
+  no horário). O jogador recebe os resultados do time nas partidas que jogou. Rivalidades continuam só entre
+  competidores individuais (1x1).
+- **Perfil**: tabela "1x1, Clubs e total" (`stats.json` ganha `clubsPlayerCareer` e `combinedCareer`, opcionais).
+- **Regulamento** gerado com o check-in, o resultado pelo link e o link do capitão quando ligados.
+- **Artes**: no Clubs com estatísticas, a arte de artilharia usa os gols das súmulas, com o escudo do time de cada
+  jogador; campeão e pré-jogo do Clubs usam o escudo do time; Ultimate Team usa o escudo do time UT (já existente).
+- Testes: domínio (`ClubsCreditTests`), integração (título e números no Hall e no perfil, quem não jogou fica de fora,
+  artes de campeão e artilharia do Clubs, regulamento) e e2e `modalities.spec.ts` (abas por modalidade, perfil
+  separado e somado, evento longo) somados aos e2e já existentes de Ultimate Team, Clubs e tiro curto.
+
+**Para o organizador (M7–M9):** a migration `PublicFlows` é aditiva (só remove uma chave estrangeira). Aplique na
+branch `mvp2` do Neon com `.\tools\migrate-production.ps1 -Target Mvp2`. O Worker continua sem deploy; o passo a passo
+(incluindo as novas variáveis `PUBLIC_INBOX_ORIGIN`, `Publishing:InboxUrl` e `Publishing:TurnstileSiteKey`) está em
+`docs/deploy.md`.
+
+### Linha de base (03/12/2026, depois do M9 e da preparação do M10, máquina do organizador, Windows 11)
 
 | Suíte | Resultado |
 |---|---|
 | `dotnet build` (Release) | 0 warnings, 0 erros |
 | `dotnet format --verify-no-changes` | limpo |
-| `dotnet test` (domínio, API, integração com Testcontainers) | 291 aprovados |
+| `dotnet test` (domínio, API, integração com Testcontainers) | 299 aprovados |
 | `pnpm lint` / `format:check` / `typecheck` | 0 problemas |
-| `pnpm test` | aprovados (contracts 62, inbox-worker 14) |
+| `pnpm test` | aprovados (contracts 68, inbox-worker 19, public 14, ui 5, admin 5) |
 | `pnpm build` | ok |
-| `pnpm test:e2e` (desktop + mobile) | 68 aprovados |
+| `pnpm test:e2e` (desktop + mobile) | 90 aprovados |
 
 ## Decisões pendentes
 
@@ -296,8 +369,9 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-26 | ~~Queda de conexão~~ **Resolvida em 30/11/2026** | Até 3 quedas o jogo volta da minutagem em que parou e joga o restante. Na **4ª queda** do mesmo jogador, o jogo é encerrado com **1 x 0** para quem não caiu (aplicado pelo organizador com motivo público). | — |
 | DP-27 | ~~Derrota dupla no mata-mata~~ **Resolvida em 30/11/2026** | Os dois jogadores do confronto são eliminados. A vaga vai para uma **repescagem** entre os 2 melhores perdedores daquela fase (melhor campanha; sem fase de grupos, melhor posição no sorteio), em jogo único; o vencedor segue. Se só houver 1 outro perdedor, ele avança direto. Interpretação registrada a partir da resposta "passam os 2 melhores que perderam" (há uma única vaga aberta). | — |
 | DP-28 | ~~Número ímpar e inscrição tardia~~ **Resolvida em 02/12/2026** | **Nunca há bot.** Pontos corridos e grupos com número ímpar: a cada rodada um jogador folga (método do círculo); os grupos são equilibrados e diferem em no máximo 1 jogador (o grupo maior fica com um a mais). Mata-mata sem fechar 2, 4, 8…: BYE, pelas melhores campanhas quando vem dos grupos (DP-18) ou sorteado no mata-mata direto (DP-23). **Inscrição tardia ou desistência até o primeiro resultado do campeonato**: o organizador reabre as inscrições com motivo público; os sorteios ficam públicos como "substituído", o calendário não jogado é desfeito e um novo sorteio verificável é feito. Depois do primeiro resultado não entra ninguém; a saída vira exclusão com WO nos jogos restantes (DP-24). | — |
-| DP-31 | Clubs na carreira e no Hall da Fama | Campeonatos de Clubs são vencidos por times. O título e os números contam para cada jogador do elenco (carreira individual, Hall da Fama, rivalidades), ficam num histórico só de times, ou os dois? Hoje ficam **fora** da carreira individual, do Hall da Fama, das rivalidades, do último campeão e dos totais por versão e modalidade; só as estatísticas da temporada do campeonato aparecem (por time). | M9 |
-| DP-30 | Hall da Fama e Ultimate Team | Títulos de campeonatos UT entram no mesmo Hall da Fama e nos mesmos rankings históricos de Clubes reais, ou em um ranking separado por modalidade? Hoje entram juntos (como qualquer campeonato principal); `stats.json` já traz os totais por modalidade. | M9 |
+| DP-31 | ~~Clubs na carreira e no Hall da Fama~~ **Resolvida em 03/12/2026** | **Conta para cada jogador do elenco que jogou pelo menos 1 partida** (título e números). "Jogou" = está na súmula do time; sem súmula, estava apto para a partida. Perfis mostram 1x1 e Clubs separados e somados. Rivalidades continuam só 1x1. | — |
+| DP-30 | ~~Hall da Fama e Ultimate Team~~ **Resolvida em 03/12/2026** | **Geral + por modalidade**: os rankings gerais somam todas as modalidades e há um ranking por modalidade (abas no site). | — |
+| DP-32 | ~~Check-in e resultado pelo link~~ **Resolvida em 03/12/2026** | Check-in **60 min antes, automático** (abre N minutos antes, fecha no fim da tolerância, configurável; vale sem fila e só informa o WO pendente). Resultado: **placares iguais aprovam sozinhos**; divergentes ficam na fila com a recomendação de aprovação manual mostrando o que cada lado mandou. | — |
 | DP-29 | ~~Inscrição e premiação~~ **Resolvida em 02/12/2026** | Cada divisão pode ter um **valor de inscrição por jogador**. O total arrecadado (valor × inscritos) é dividido em **50% campeão, 30% vice e 20% administração**; centavos que sobram ficam com a administração. Percentuais fixos no código por enquanto (podem virar configuração depois). Aparece na validação do admin, no regulamento e no site. | — |
 
 ### Técnicas e operacionais

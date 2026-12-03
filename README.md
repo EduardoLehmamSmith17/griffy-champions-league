@@ -27,7 +27,7 @@ Hub de campeonatos de EA SPORTS FC entre amigos: gestão, sorteios verificáveis
 | Regulamento e operação | Regulamento versionado com as regras do motor preenchidas, exportação em PDF, marca da liga, auditoria de tudo, backup e restauração validada |
 | Segurança e usabilidade | Telas responsivas (celular a monitor grande), foto e escudo em todas as listas, arquivar em vez de excluir (inclusive participantes, que somem das listas e continuam no histórico), limite de requisições na API, CSP restritiva no site, auditoria automática (CodeQL, revisão de dependências, OWASP ZAP, gitleaks), monitor de disponibilidade |
 | Ferramentas | Leitor de placar por foto (beta, OCR local, dentro do lançamento de resultado) |
-| MVP 2 (branch `mvp2`, em desenvolvimento) | Modalidades: Clubes reais, Ultimate Team (time UT por versão com escudo, sorteio sem clubes, restrições de elenco, print do elenco privado) e Clubs (times com escudo e sigla, elencos com capitão e vice, prazo de inscrição e janela de transferências, página pública do time, súmula opcional com artilharia, assistências, craque, goleiro menos vazado e seleção do campeonato). Evento longo ou tiro curto, horário por partida, WO pendente confirmado em um clique, grade automática do tiro curto, calendários `.ics` e mensagem pronta no WhatsApp. Base da escrita pública segura (convites assinados, fila isolada com Turnstile e limites, validação dupla e aprovação do organizador; sem deploy ainda) |
+| MVP 2 (branch `mvp2`, pronto para o ensaio de release) | Modalidades: Clubes reais, Ultimate Team (time UT por versão com escudo, sorteio sem clubes, restrições de elenco, print do elenco privado) e Clubs (times com escudo e sigla, elencos com capitão e vice, prazo de inscrição e janela de transferências, página pública do time, súmula opcional com artilharia, assistências, craque, goleiro menos vazado e seleção do campeonato). Evento longo ou tiro curto, horário por partida, WO pendente confirmado em um clique, grade automática do tiro curto, calendários `.ics` e mensagem pronta no WhatsApp. Escrita pública segura: links do capitão, de jogadores e de participante (convites assinados, Turnstile, limites, fila isolada e aprovação do organizador, com recibo para quem enviou), check-in 60 min antes e resultado enviado pelos dois lados (iguais valem na hora, divergentes vão para a fila). Hall da Fama geral e por modalidade, títulos do Clubs creditados a cada jogador que jogou e perfis com 1x1, Clubs e total. Sem deploy ainda ([CHANGELOG](CHANGELOG.md)) |
 
 ## Começando
 
@@ -69,6 +69,7 @@ O CI roda tudo isso, além de auditoria de dependências e gitleaks, em toda PR 
 - [Setup local](docs/setup-local.md)
 - [Publicação em produção (Neon, R2, Pages)](docs/deploy.md)
 - [Política de segurança](SECURITY.md)
+- [Changelog](CHANGELOG.md)
 - [Roteiro de teste das duas visões](docs/roteiro-de-teste.md)
 - [MVP 2 (modalidades, times, inscrição por links e agenda)](docs/mvp2/ROTEIRO-MVP2.md): em desenvolvimento na
   branch `mvp2`, isolada da produção até o release ([staging](docs/deploy.md#11-staging-do-mvp-2-branch-mvp2-d19))

@@ -241,7 +241,7 @@ API recusa iniciar nesses casos.
 
 ## 10.5 Escrita pública segura (MVP 2, M6)
 
-O M6 entrega a infraestrutura; as telas de convite e de fila chegam no M7. Por enquanto confira pelos testes:
+O M6 entrega a infraestrutura (telas no M7, seção 10.6). Confira pelos testes:
 
 1. `pnpm --filter @griffy/inbox-worker test`: os 14 testes do Worker (convite adulterado, expirado, revogado e fora
    de escopo, sem Turnstile, excesso de requisições, XSS e SQL, SVG e uploads disfarçados, canal de administração e
@@ -250,6 +250,41 @@ O M6 entrega a infraestrutura; as telas de convite e de fila chegam no M7. Por e
    "nada publicado antes da aprovação".
 3. Sem os user-secrets `Invites:*` e `Inbox:*`, criar convite pela API responde erro claro ("Escrita pública não
    configurada"). Nada é enviado para a Cloudflare.
+
+## 10.6 Links do capitão, de jogadores e fila (MVP 2, M7)
+
+Sem o Worker na Cloudflare, teste pelos testes automáticos e pela tela do admin:
+
+1. Admin → **Inscrições** → aba **Links**: escolha um campeonato Clubs em andamento, gere o link do capitão de um time.
+   O link aparece uma vez (copiar e WhatsApp). Sem os user-secrets `Invites:*` e `Inbox:*` aparece o aviso de canal
+   não configurado.
+2. Revogue o link: a situação vira "revogado" (e os links de jogadores criados por ele também).
+3. Aba **Fila**: "Buscar envios" traz o que o Worker recebeu; aprovar ou recusar em lote (recusa pede motivo). Avisos
+   de duplicidade aparecem no cartão do envio.
+4. Página pública: `pnpm test:e2e -- invite.spec.ts` cobre capitão, jogador com prazo vencido, link revogado, forjado
+   ou vencido e canal desativado.
+5. `dotnet test --filter "FullyQualifiedName~InboxTests"`: link de jogadores, duplicidade, aprovação publicando o
+   jogador apto, dados do time, recibos e revogação em cascata.
+
+## 10.7 Check-in e resultado pelo link (MVP 2, M8)
+
+1. Num campeonato novo, em **Campeonatos → Agenda**, defina "Check-in (min)" (ex.: 60) e marque "Resultado pelo
+   link". Isso congela com o campeonato.
+2. Em **Inscrições → Links**, gere o link do participante (1x1/UT) ou use o do capitão (Clubs).
+3. No **Calendário**, a partida mostra "Check-in: <nome>" para quem fez check-in; no WO pendente aparece a sugestão
+   de quem compareceu (o botão fica destacado). Confirmar continua sendo um clique seu.
+4. `dotnet test --filter "FullyQualifiedName~PublicFlowsTests"`: janela, repetido, divergência na fila com o selo
+   "Divergem", correção do mesmo lado aplicando sozinha e o reflexo na tabela.
+
+## 10.8 Hall da Fama, perfis, regulamento e artes (MVP 2, M9)
+
+1. Com campeonatos de mais de uma modalidade encerrados, o **Hall da Fama** do site mostra as abas Geral, Clubes
+   reais, Ultimate Team e Clubs. "Geral" soma tudo.
+2. Encerre um campeonato Clubs: cada jogador do elenco campeão **que jogou** (súmula, ou apto quando não há súmula)
+   ganha o título no Hall; quem não jogou não ganha.
+3. Perfil de um jogador que jogou Clubs: tabela "1x1, Clubs e total".
+4. Regulamento de um campeonato com check-in e resultado pelo link explica a janela e a regra dos placares iguais.
+5. Artes: no Clubs com estatísticas, a artilharia mostra os jogadores (gols da súmula) com o escudo do time.
 
 ## 11. Publicação
 

@@ -181,6 +181,24 @@ Com domínio próprio (para o host dos dados e, se quiser, do site):
   (*Branches → Restore*, dentro da janela do plano) ou `pg_restore` com o usuário de migrations.
 - **Chave vazada**: revogue no painel (R2, Pages ou Neon), crie outra e atualize user-secrets ou GitHub Secrets. Para o token local: `tools\setup-local.ps1 -RotateToken`.
 
+### 8.1 Plano de rollback do lançamento do MVP 2
+
+Antes do lançamento: backup manual do Neon (workflow *Backup database* → *Run workflow*) e anotação do deploy atual do Pages. Se algo der
+errado, na ordem:
+
+1. **Desligar a escrita pública** (o mais rápido): remova `Publishing:InboxUrl` dos user-secrets e publique de novo.
+   O manifesto deixa de ter `publicWrite` e o site mostra "Envios pelo site desativados". Se precisar parar o Worker,
+   no painel: Workers → `griffy-inbox` → *Settings* → *Disable* (ou `pnpm dlx wrangler@4.170.0 delete`). A fila do
+   D1 continua guardada.
+2. **Site**: Pages → *Deployments* → deploy anterior ao MVP 2 → *Rollback*. O site do MVP 1 lê os JSONs novos, porque
+   os campos do MVP 2 são opcionais.
+3. **Banco**: as migrations do MVP 2 só acrescentam (colunas e tabelas novas, mais a remoção de uma chave estrangeira
+   em `invites`). A API do MVP 1 continua funcionando com elas; **não** reverta a migration em produção. Só em caso de
+   dano real, restaure o backup feito antes do lançamento (passo "Banco oficial danificado" acima).
+4. **API local**: volte para a branch `main` anterior ao merge (`git checkout <tag ou commit>`), rode a API e publique
+   de novo para regravar os JSONs no formato antigo.
+5. Registre o que aconteceu em `docs/roadmap.md` e abra uma correção com teste antes de tentar de novo.
+
 ## 9. Limites do plano gratuito (plano de uso)
 
 Confira os valores atuais nos painéis; os números abaixo são a referência usada no planejamento.
@@ -309,6 +327,24 @@ Quando chegar a hora (cerca de 20 minutos, tudo no plano gratuito):
    O `Publishing:SiteUrl` já usado nas artes define o endereço dos links de convite.
 8. **Deploy**: `pnpm dlx wrangler@4.170.0 deploy`. Confira que `https://griffy-inbox.<conta>.workers.dev/v1/admin/queue`
    sem token responde `404`.
+9. **Site com envios ligados (M7)**: o site só mostra a página `/convite` funcionando quando o manifesto traz o
+   endereço do Worker e a *site key* (os dois são públicos). Na pasta `src/Griffy.Api`:
+
+   ```powershell
+   dotnet user-secrets set "Publishing:InboxUrl" "https://griffy-inbox.<sua-conta>.workers.dev"
+   dotnet user-secrets set "Publishing:TurnstileSiteKey" "<site key do passo 4>"
+   ```
+
+   E no GitHub (Settings → Secrets and variables → Actions → **Variables**, não Secrets): `PUBLIC_INBOX_ORIGIN` com o
+   endereço do Worker (produção) e `STAGING_INBOX_ORIGIN` (staging). O build do site usa esse valor para liberar o
+   Worker e o Turnstile na CSP; sem ele a CSP continua fechada e o envio pelo site não funciona.
+10. **Migração do D1**: a `0001_inbox.sql` foi ampliada no M7/M8 (recibos, prazo de inscrição, convites de jogador)
+    antes de qualquer deploy. Como ela nunca foi aplicada em produção, aplique-a como está. Se você tiver aplicado uma
+    versão antiga num teste, apague o banco D1 de teste e crie de novo.
+
+**Conferência depois do deploy** (cerca de 5 minutos): gere um link de capitão no admin, abra no celular, mande uma
+inscrição de teste e confira que ela chega em **Inscrições → Fila**; recuse com um motivo e veja o recibo "Recusado"
+na página do link. Revogue o link e confira "Este link não vale mais".
 
 **Rotação**: para trocar a chave dos convites, adicione `k2` ao `INVITE_KEYS` e aos user-secrets, mude
 `Invites:CurrentKid` para `k2` e, depois que os convites antigos vencerem, remova `k1`. Para o `PULL_TOKEN`, troque
@@ -318,3 +354,33 @@ em 90 dias.
 **Limites do plano gratuito** (conferir na página oficial no dia do deploy): Workers 100 mil requisições por dia; D1
 5 GB e 5 milhões de leituras por dia; R2 10 GB; Turnstile sem limite de verificações. O uso esperado é de dezenas de
 envios por dia.
+
+## 13. Release do MVP 2 (M10)
+
+O código está pronto na branch `mvp2` (PR em rascunho). **Nada abaixo é feito pelo Claude**: cada passo de produção
+espera a sua confirmação explícita.
+
+### 13.1 Ensaio na cópia da produção (você faz, cerca de 20 minutos)
+
+1. Neon → *Branches* → apague a branch `mvp2` antiga e crie de novo a partir da principal (dados de hoje).
+2. Atualize `ConnectionStrings:Postgres` do Staging com o host novo, se ele mudou.
+3. Na branch `mvp2`: `.	ools\migrate-production.ps1 -Target Mvp2` (palavra `MIGRAR-MVP2`). Todas as migrations do
+   MVP 2 são aditivas, mais a remoção da chave estrangeira `FK_invites_teams_TeamId` (convites de participante).
+4. Rode a API no perfil Staging e confira, campeonato por campeonato, que tabelas, jogos, Hall da Fama e perfis
+   antigos estão idênticos aos do site de produção (todos viram "Clubes reais").
+5. Publique no `griffy-staging` e abra a prévia `https://mvp2.griffy.pages.dev`. Se o Worker ainda não existir, o
+   site mostra "Envios pelo site desativados", o que é esperado.
+6. Siga o [roteiro de teste](roteiro-de-teste.md), seções 10 a 10.8.
+
+### 13.2 Release (só depois do ensaio ok e da sua confirmação, nesta ordem)
+
+1. Backup manual do Neon (workflow *Backup database* → *Run workflow*) e anote o deploy atual do Pages.
+2. Marque o PR `mvp2 → main` como pronto, espere o CI verde e faça o merge.
+3. Migrations em produção: `.	ools\migrate-production.ps1` (perfil Production, na `main`).
+4. Worker e Turnstile: seção 12 (passos 1 a 10).
+5. Publique pelo admin (perfil Production) e confira o site: início, campeonato, Hall da Fama, um perfil e `/convite`
+   com um link de teste.
+6. Tag: `git tag v2.0.0` e `git push origin v2.0.0`.
+
+Se algo der errado, siga o [plano de rollback](#81-plano-de-rollback-do-lançamento-do-mvp-2).
+

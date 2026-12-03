@@ -202,3 +202,24 @@ O que foi feito difere da proposta apenas nos pontos abaixo; o resto segue as se
   no elenco numa única gravação; escudo vira asset do time. Só a aprovação publica. Interface do admin para convites
   e fila fica no M7, que trata dos fluxos.
 
+## Implementação (M7 e M8, 03/12/2026)
+
+- **Link de jogadores criado pelo capitão:** o Worker assina um convite `player` com o mesmo `kid` do capitão,
+  validade no máximo igual à dele e o mesmo prazo de inscrição, e enfileira um item `PlayerInvite`. A API local
+  importa esse convite (registro com `ParentId`) na próxima busca, antes dos envios feitos com ele. Revogar o capitão
+  revoga os filhos nos dois lados.
+- **Recibos:** cada envio gera um recibo no D1 (`receipts`: tipo, rótulo, situação e motivo, sem dados pessoais além
+  do nome escolhido). A API devolve as decisões (`PUT /v1/admin/receipts`) e o remetente as vê com o próprio convite
+  (`GET /v1/status`, que não consome usos). Recibos somem em 90 dias.
+- **Prazo de inscrição** (`registration_closes_at`): calculado pela API (D16) e enviado ao Worker a cada busca; o
+  Worker recusa inscrições depois dele com `403 closed`, e a API confere de novo pelo horário do envio.
+- **Novos tipos** (`TeamProfile`, `CheckIn`, `MatchResult`) e o convite `competitor`. Envios JSON em
+  `POST /v1/submissions`; com arquivo (escudo e print do resultado) em `POST /v1/uploads` (multipart com exatamente
+  `turnstileToken`, `payload` e `file`).
+- **Aplicação sem o organizador (exceções deliberadas, decididas em 03/12/2026):** check-in dentro da janela, o
+  registro do link de jogadores e placares **iguais** enviados pelos dois lados. Tudo o mais continua esperando a
+  aprovação; divergências ficam na fila com o selo "Divergem".
+- **Site:** o Turnstile é carregado só na página `/convite`; a CSP libera o Worker e `challenges.cloudflare.com` só
+  quando o build recebe `PUBLIC_INBOX_ORIGIN`. Endereço do Worker e *site key* vão no `manifest.json`
+  (`publicWrite`), ambos públicos.
+

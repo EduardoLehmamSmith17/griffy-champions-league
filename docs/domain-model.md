@@ -458,8 +458,9 @@ Implementado no PROMPT 06: `StatsCalculator` (motor puro) calcula `PlayerStatist
 
 | Entidade | Notas |
 |---|---|
-| Invite | Convite de capitão (inscrição e escudo) ou de jogador (só inscrição) para um time de um campeonato Clubs: validade de 1 h a 30 dias, 1 a 100 usos, revogação. O token assinado não é guardado; só o registro |
-| InboxItem | Envio buscado do Worker com o mesmo Id: tipo, convite, dados validados de novo (jsonb), imagem regravada (privada), status Pending/Approved/Rejected, motivo da recusa. Recusado na revalidação fica sem dados e sem imagem. Nunca entra em read model; só a aprovação muda o campeonato |
+| Invite | Convite assinado: **capitão** (Clubs: inscrição, dados do time, escudo, link de jogadores, check-in e resultado), **jogador** (só inscrição) ou **participante** (1x1 e Ultimate Team: check-in e resultado). Validade de 1 h a 30 dias, 1 a 100 usos, revogação. `ParentId` liga o link de jogadores ao convite do capitão que o criou (revogar o pai revoga os filhos; o filho nunca dura mais que o pai). `TeamId` é o competidor (time no Clubs, participante nos demais), sem chave estrangeira. O token assinado não é guardado; só o registro |
+| InboxItem | Envio buscado do Worker com o mesmo Id: tipo, convite, dados validados de novo (jsonb), imagem regravada (privada), status Pending/Approved/Rejected, motivo da recusa. Recusado na revalidação fica sem dados e sem imagem. Nunca entra em read model; só a aprovação muda o campeonato. M8: `MatchId` (check-in e resultado), `Automatic` (aplicado sem o organizador: check-in na janela, link de jogadores, placares iguais dos dois lados) e `ReportedAt` (decisão já devolvida ao Worker como recibo) |
+| MatchCheckIn | M8 (D18): presença de um competidor numa partida, feita pelo link dentro da janela (abre `CheckInMinutes` antes do horário e fecha no fim da tolerância). Única por partida e competidor. Só informa o WO pendente; quem confirma o WO é o organizador |
 
 ## 10. Invariantes transversais
 
