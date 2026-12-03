@@ -1,7 +1,7 @@
 # Roadmap técnico — Griffy Champions League
 
 > Tarefas pequenas por etapa (prompts da seção 17 do PRD), com dependências. Uma etapa só termina com build, lint e testes verdes e documentação atualizada.
-> Última revisão: 02/12/2026 (MVP 2, M0).
+> Última revisão: 02/12/2026 (MVP 2, M1 e M2).
 
 ## Estado atual
 
@@ -28,6 +28,7 @@
 | Ajustes de 02/12/2026 (primeira publicação) | Concluídos: deploy do site pelo GitHub Actions, estado vazio antes da primeira publicação, regra de número ímpar e inscrição tardia (DP-28) com folga por rodada, **gravação instantânea**: publicação em segundo plano enviando só o que mudou (salvar caiu de 34 s para menos de 0,1 s; publicar, de 34 s para 1 a 2 s) |
 | Ajustes de 30/11/2026 (3º pedido do organizador) | Concluídos: modal cortado em notebook pequeno, rolagem vertical nas abas, arquivar participante, regra de queda de conexão (DP-26), derrota dupla no mata-mata (DP-27), mata-mata sem grupos (DP-23) |
 | MVP 2 — M0 (branch `mvp2`) | Concluído em 02/12/2026: branch, D12–D19, ADR-006/007, staging isolado com trava de produção, prévia do Pages. Ver capítulo "MVP 2" |
+| MVP 2 — M1 e M2 (branch `mvp2`) | Concluídos em 02/12/2026: modalidade e competidor genérico; Ultimate Team (time UT por versão, sorteio sem clubes, restrições de elenco, print do elenco por partida). Ver capítulo "MVP 2" |
 
 ## MVP 2 (branch `mvp2`)
 
@@ -38,8 +39,8 @@ publica no R2 nem no Pages de produção (D19).
 | Prompt | Escopo | Status |
 |---|---|---|
 | M0 | Preparação da branch e dos ambientes (sem funcionalidades) | Concluído em 02/12/2026 |
-| M1 | Modalidade e competidor genérico (ADR-006) | Pendente |
-| M2 | Ultimate Team | Pendente |
+| M1 | Modalidade e competidor genérico (ADR-006) | Concluído em 02/12/2026 |
+| M2 | Ultimate Team | Concluído em 02/12/2026 (DP-30 em aberto) |
 | M3 | Tipo de evento, horário marcado e WO pendente | Pendente |
 | M4 | Clubs: times e elencos (cadastro pelo organizador) | Pendente |
 | M5 | Clubs: súmula e estatísticas individuais (opcionais) | Pendente |
@@ -75,6 +76,42 @@ publica no R2 nem no Pages de produção (D19).
 
 **Obrigatório no M10:** voltar `Release:Channel` para `stable` e atualizar o teste
 `Repository_defaults_to_the_preview_channel_on_the_mvp2_branch`.
+
+### M1 — entregue
+
+- `Modality` no campeonato (`RealClubs` padrão, `UltimateTeam`, `Clubs`). `Clubs` é recusado até o M4 com a mensagem
+  "chega numa próxima etapa"; valores desconhecidos também são recusados.
+- Competidor genérico no domínio (`Competitor` = id + `CompetitorKind`). Em Clubes reais e Ultimate Team o
+  competidor é o próprio participante, então `Match.HomeId/AwayId`, classificação e sorteio não mudaram.
+- Migration aditiva `ModalityAndUltimateTeam`: `seasons.Modality` (padrão 0 = Clubes reais), `seasons.SquadRules`
+  (jsonb, opcional), `match_evidence.Kind` e `ParticipantId`, tabela `ultimate_teams`. Nenhum dado existente muda.
+- Compatibilidade com o site de produção: campos novos do JSON público (`modality`, `squadRules`, `ultimateTeams`,
+  `modalities`) ficam **fora do arquivo** em Clubes reais. O snapshot congelado de Clubes reais mantém exatamente as
+  chaves do MVP 1, então o hash das regras não muda (teste `Real_clubs_championship_keeps_the_mvp1_shape`).
+- Admin: seletor de modalidade ao criar e editar o campeonato (Clubs aparece como "em breve"), modalidade na lista.
+  Site: modalidade no cabeçalho do campeonato; perfil do jogador com tabela "Por modalidade". `stats.json` ganha
+  `modalities` (totais por modalidade) só quando existe campeonato que não é de Clubes reais.
+- Não feito no M1 por depender de dados reais: a comparação de classificação, estatísticas e Hall da Fama antes e
+  depois da migration **sobre uma cópia da produção**. Ela roda quando a branch `mvp2` do Neon existir (M0-a): aplicar
+  a migration com `-Target Mvp2` e comparar os JSONs publicados no staging com os de produção.
+
+### M2 — entregue
+
+- **Time UT por versão do jogo** (Admin → Participantes → editar → "Times Ultimate Team"): nome (2 a 40 caracteres) e
+  escudo pelo mesmo upload seguro dos clubes (PNG/JPEG/WebP regravado, sem SVG); sem escudo, o site mostra as
+  iniciais. Um time por jogador e versão.
+- **Campeonato UT**: a inscrição não leva clube (recusado pelo domínio), a validação não pede pool de clubes e o
+  sorteio commit-reveal (`griffy-draw/1`) sorteia só grupos ou a ordem dos confrontos. Em pontos corridos UT, a ordem
+  sorteada define os confrontos de cada rodada; em Clubes reais nada mudou.
+- **Restrições de elenco (D13)**, opcionais: overall máximo do elenco, até N jogadores acima de um overall, raridade,
+  liga, nacionalidade e texto livre. Vazio = elenco livre. Entram no snapshot congelado, no regulamento e no site.
+- **Print do elenco por partida** (Admin → Calendário → lançar resultado): um arquivo por jogador, privado como as
+  outras evidências; só aceita jogadores da partida e só em campeonato UT.
+- Site: time UT no lugar do clube nos inscritos, jogos, tabelas e chips; perfil com os times UT; quadro "Elenco
+  (Ultimate Team)" no campeonato.
+- Testes: `ModalityTests` (domínio) e `UltimateTeamTests` (integração: campeonato UT completo do cadastro do time à
+  classificação, com sorteio sem clubes, evidência de elenco e JSON publicado; validações; regressão de Clubes reais).
+  Contratos e e2e cobrem o campeonato UT e o perfil com time UT.
 
 ### Linha de base (02/12/2026, máquina do organizador, Windows 11)
 
@@ -125,6 +162,7 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-26 | ~~Queda de conexão~~ **Resolvida em 30/11/2026** | Até 3 quedas o jogo volta da minutagem em que parou e joga o restante. Na **4ª queda** do mesmo jogador, o jogo é encerrado com **1 x 0** para quem não caiu (aplicado pelo organizador com motivo público). | — |
 | DP-27 | ~~Derrota dupla no mata-mata~~ **Resolvida em 30/11/2026** | Os dois jogadores do confronto são eliminados. A vaga vai para uma **repescagem** entre os 2 melhores perdedores daquela fase (melhor campanha; sem fase de grupos, melhor posição no sorteio), em jogo único; o vencedor segue. Se só houver 1 outro perdedor, ele avança direto. Interpretação registrada a partir da resposta "passam os 2 melhores que perderam" (há uma única vaga aberta). | — |
 | DP-28 | ~~Número ímpar e inscrição tardia~~ **Resolvida em 02/12/2026** | **Nunca há bot.** Pontos corridos e grupos com número ímpar: a cada rodada um jogador folga (método do círculo); os grupos são equilibrados e diferem em no máximo 1 jogador (o grupo maior fica com um a mais). Mata-mata sem fechar 2, 4, 8…: BYE, pelas melhores campanhas quando vem dos grupos (DP-18) ou sorteado no mata-mata direto (DP-23). **Inscrição tardia ou desistência até o primeiro resultado do campeonato**: o organizador reabre as inscrições com motivo público; os sorteios ficam públicos como "substituído", o calendário não jogado é desfeito e um novo sorteio verificável é feito. Depois do primeiro resultado não entra ninguém; a saída vira exclusão com WO nos jogos restantes (DP-24). | — |
+| DP-30 | Hall da Fama e Ultimate Team | Títulos de campeonatos UT entram no mesmo Hall da Fama e nos mesmos rankings históricos de Clubes reais, ou em um ranking separado por modalidade? Hoje entram juntos (como qualquer campeonato principal); `stats.json` já traz os totais por modalidade. | M9 |
 | DP-29 | ~~Inscrição e premiação~~ **Resolvida em 02/12/2026** | Cada divisão pode ter um **valor de inscrição por jogador**. O total arrecadado (valor × inscritos) é dividido em **50% campeão, 30% vice e 20% administração**; centavos que sobram ficam com a administração. Percentuais fixos no código por enquanto (podem virar configuração depois). Aparece na validação do admin, no regulamento e no site. | — |
 
 ### Técnicas e operacionais

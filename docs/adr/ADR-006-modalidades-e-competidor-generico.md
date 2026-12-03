@@ -1,6 +1,6 @@
 # ADR-006 — Modalidades e competidor genérico
 
-- **Status:** Proposto (implementação no prompt M1 do MVP 2)
+- **Status:** Aceito (implementado nos prompts M1 e M2 do MVP 2, 02/12/2026)
 - **Data:** 02/12/2026
 - **Decisões relacionadas:** D12, D13, D14, D19; ADR-002, ADR-003
 
@@ -44,3 +44,15 @@ O motor (formatos, desempates, classificação), o sorteio verificável (ADR-003
 - M1 é só fundação: nenhuma tela de UT ou Clubs, apenas o campo, o competidor e a compatibilidade garantida por teste.
 - Rankings e Hall da Fama precisam de filtro por modalidade (1x1 e Clubs não se misturam sem o organizador pedir).
 - A detalhar no M1: nomes finais dos tipos, índices e o formato do identificador de competidor no JSON público.
+
+## Implementação (M1 e M2)
+
+- Tipos: `Modality` (`RealClubs = 0`, `UltimateTeam = 1`, `Clubs = 2`), `CompetitorKind` e `Competitor` em
+  `Griffy.Domain.Competition`. `Modalities.UsesCatalogClubs()` concentra a pergunta "esta modalidade usa clubes do
+  catálogo?" (só Clubes reais).
+- Identificador de competidor no JSON público: continua sendo o `participantId` em Clubes reais e Ultimate Team. O
+  formato para times fica para o M4.
+- Identidade exibida: `UltimateTeamIndex` resolve (participante, versão) para nome e escudo do time UT e ocupa o
+  lugar do clube nos DTOs de partida, nos inscritos publicados e nos chips de jogador.
+- Compatibilidade: `modality` e `squadRules` saem do JSON quando nulos (Clubes reais) e o snapshot congelado de
+  Clubes reais mantém as chaves do MVP 1.

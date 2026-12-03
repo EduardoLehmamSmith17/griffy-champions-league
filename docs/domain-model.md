@@ -115,6 +115,15 @@ Pessoa que joga. Não é usuário do sistema (PRD §15: manter possível víncul
 | IsDemo | bool | Nunca publicado se true |
 | ArchivedAt | DateTimeOffset? | Pub como `archived` (o site esconde da lista de jogadores). Arquivado não entra em novas inscrições; jogos, tabelas, estatísticas e títulos já registrados continuam |
 
+### UltimateTeam (MVP 2, D13)
+Time do Ultimate Team do participante numa versão do jogo.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id, ParticipantId, GameVersionId | | Único por (participante, versão) |
+| Name | string (2–40) | Público |
+| CrestAssetId | Guid? | Upload seguro (mesmo fluxo do escudo de clube); sem escudo, monograma |
+
 ### PlatformIdentity
 
 | Campo | Tipo | Visibilidade |
@@ -156,8 +165,14 @@ Marca de competição recorrente (ex.: "Griffy Champions League", futura "Copa G
 | Origin | `Native` \| `Imported` | Históricos importados |
 | ClonedFromSeasonId / TemplateId | Guid? | |
 | IsDemo | bool | |
+| Modality | `RealClubs` \| `UltimateTeam` \| `Clubs` | D12/ADR-006. Padrão `RealClubs`; `Clubs` recusado até o M4 |
+| SquadRules | SquadRules? (jsonb) | D13, só em Ultimate Team: overall máximo, N jogadores acima de um overall, raridade, liga, nacionalidade, texto livre. Vazio = elenco livre |
 
 Invariantes:
+- Só Clubes reais usa clubes do catálogo: em Ultimate Team a inscrição não leva clube e o sorteio não tem etapa de
+  clubes (sorteia grupos ou a ordem dos confrontos).
+- O snapshot congelado de Clubes reais mantém as chaves do MVP 1; as outras modalidades acrescentam `modality` e
+  `squadRules`.
 - Ao sair de `Registration`, `RuleSetVersion`, `RegulationVersion` e a estrutura de fases ficam congelados.
 - Alteração pós-congelamento exige `AuditLog` com motivo público.
 

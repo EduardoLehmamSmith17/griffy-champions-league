@@ -168,6 +168,27 @@ docker run --rm -v "${PWD}/.zap:/zap/wrk" -t ghcr.io/zaproxy/zaproxy:stable zap-
 
    (Para o ZAP alcançar o servidor, rode-o com `$env:SERVE_HOST="0.0.0.0"` antes.) Esperado: `FAIL-NEW: 0` e `WARN-NEW: 0`.
 
+## 10.1 Ultimate Team (MVP 2, branch `mvp2`)
+
+Rode só na branch `mvp2`, em Development (banco local) ou Staging. Nunca aponte para o R2 ou o Pages de produção: a
+API recusa iniciar nesses casos.
+
+1. Admin → Participantes → editar um jogador → "Times Ultimate Team": escolha a versão, digite o nome e clique
+   **Adicionar**. Envie um escudo PNG/JPEG/WebP (um SVG deve ser recusado). Repita para mais 3 jogadores; deixe um
+   sem escudo para ver as iniciais.
+2. Admin → Campeonatos → **Novo campeonato** com Modalidade **Ultimate Team**. Na configuração, confira que os
+   campos de clubes (sorteio, estrelas, clubes do sorteio) sumiram. Preencha "Overall máx. do elenco" = 85 e salve.
+   Teste também "Máx. de jogadores" sem "Acima do overall": deve mostrar erro.
+3. Inscreva os 4 jogadores (não há coluna de clube) e **Congelar**. A validação não deve pedir clubes.
+4. Regulamento: confira a linha "Modalidade: Ultimate Team", "não há sorteio de clubes" e "Overall máximo do
+   elenco: 85".
+5. Sorteio: prepare e confirme. O resultado tem só grupos/ordem, sem clubes; o verificador da Transparência confere.
+6. Calendário: gere os jogos, lance um placar e anexe o **print do elenco** de cada jogador. Abra de novo a partida:
+   os prints aparecem com o nome do jogador.
+7. Site: o campeonato mostra "Ultimate Team" no topo e o quadro "Elenco (Ultimate Team)"; inscritos, jogos e
+   tabelas mostram o nome do time UT; o perfil do jogador mostra o time UT e a tabela "Por modalidade".
+8. Regressão: um campeonato de Clubes reais continua igual (clubes, sorteio de clubes, nada de "modalidade" no site).
+
 ## 11. Publicação
 
 Siga [deploy.md](deploy.md) (Neon, R2, Pages, segredos e proteção na Cloudflare) e a checklist da seção 7 de lá.
