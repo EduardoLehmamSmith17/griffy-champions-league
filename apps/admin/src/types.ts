@@ -417,6 +417,36 @@ export interface SeasonSummary {
   isArchived: boolean;
   modality: Modality;
   eventType: EventType;
+  /** MVP 3 (D20): event of the championship (a standalone event has the championship's id). */
+  eventId: string;
+  role: CompetitionRole;
+}
+
+// ---------------------------------------------------------------- Events (MVP 3, D20)
+
+export type CompetitionRole = 'Main' | 'Parallel' | 'Division' | 'Final';
+export type EventKind =
+  'Standalone' | 'ParallelIndependent' | 'ParallelWithFinal' | 'Divisions' | 'MixedModality';
+
+export interface EventCompetition {
+  seasonId: string;
+  name: string;
+  edition: string;
+  role: CompetitionRole;
+  modality: Modality;
+  status: SeasonStatus;
+  registrations: number;
+  isArchived: boolean;
+}
+
+export interface LeagueEvent {
+  id: string;
+  name: string;
+  description: string | null;
+  kind: EventKind;
+  isArchived: boolean;
+  createdAt: string;
+  competitions: EventCompetition[];
 }
 
 export interface Prize {

@@ -73,6 +73,7 @@ app.MapParticipantEndpoints();
 app.MapTeamEndpoints();
 app.MapInboxEndpoints();
 app.MapSeasonEndpoints();
+app.MapEventEndpoints();
 app.MapDrawEndpoints();
 app.MapMatchEndpoints();
 app.MapDashboardEndpoints();

@@ -31,6 +31,7 @@
 | MVP 2 — M1 e M2 (branch `mvp2`) | Concluídos em 02/12/2026: modalidade e competidor genérico; Ultimate Team (time UT por versão, sorteio sem clubes, restrições de elenco, print do elenco por partida). Ver capítulo "MVP 2" |
 | MVP 2 — M3 e M4 (branch `mvp2`) | Concluídos em 02/12/2026: evento longo ou tiro curto, horário por partida, WO pendente com confirmação em um clique, grade automática do tiro curto, calendários `.ics`, mensagem pronta no WhatsApp; Clubs com times, elencos, capitão e vice, prazo de inscrição e página pública do time. Ver capítulo "MVP 2" |
 | MVP 2 — M5 a M9 (branch `mvp2`) | Concluídos em 03/12/2026: súmula e estatísticas individuais (opcionais); escrita pública segura (Worker, convites assinados, fila de aprovação); links do capitão, de jogadores e do participante; check-in e resultado pelo link; Hall da Fama geral e por modalidade (DP-30); Clubs na carreira de quem jogou (DP-31). Worker sem deploy. Ver capítulo "MVP 2" |
+| MVP 3 — E0 e E1 (na branch `mvp2`) | Concluídos em 03/12/2026: D20–D28, ADR-008/009/010, flags de funcionalidade, Evento (avulso e paralelo independente), migration de eventos avulsos, tela Eventos no admin, `events.json`. Ver capítulo "MVP 3" |
 | MVP 2 — M10 (release) | Preparado em 03/12/2026 (documentação, revisão de segurança, rollback). **Aguardando confirmação do organizador** para backup, PR pronto, merge, migrations em produção e publicação |
 
 ## MVP 2 (branch `mvp2`)
@@ -343,6 +344,59 @@ branch `mvp2` do Neon com `.\tools\migrate-production.ps1 -Target Mvp2`. O Worke
 | `pnpm build` | ok |
 | `pnpm test:e2e` (desktop + mobile) | 90 aprovados |
 
+## MVP 3 (na branch `mvp2`)
+
+Roteiro completo só na máquina do organizador (fora do git). Decisões D20–D28 no PRD (seção 0); regras R1–R9 abaixo.
+**Decisão do organizador (03/12/2026):** o MVP 3 é feito na branch `mvp2`, no mesmo PR em rascunho, e vai para
+produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo fica atrás de flags (ADR-010).
+
+| Prompt | Escopo | Status |
+|---|---|---|
+| E0 | Preparação: D20–D28, ADRs, flags de funcionalidade | Concluído em 03/12/2026 |
+| E1 | Evento e tipos avulso e paralelo independente | Concluído em 03/12/2026 |
+| E2 | Regras de participação R1–R9 e identidade | Próximo (ADR-009 proposto) |
+| E3 | Distribuição entre paralelas e pool de clubes | Pendente |
+| E4 | Finais e regras de classificação | Pendente |
+| E5 | Visibilidade no site público | Pendente |
+| E6 | Estatísticas consolidadas e Griffy Rating | Pendente |
+| E7 | Escala do site público | Pendente |
+| E8 | Segurança e LGPD | Pendente |
+| E9 | Integração com o MVP 2 | Simplificado: a categoria já é a modalidade desde o E2 |
+| E10 | Ensaio de release e publicação (junto com o M10) | Pendente |
+| B0–B6 | Parte B (admin na web, moderadores) | Aguardando aprovação explícita |
+
+### Regras de participação (R1–R9, implementação no E2)
+
+| # | Regra |
+|---|---|
+| R1 | No máximo **uma competição ativa por modalidade** ao mesmo tempo (pode jogar 1 de Clubes reais + 1 de UT + 1 de Pro Clubs). |
+| R2 | Numa competição, uma única inscrição por pessoa (um clube, um time UT ou um time de Pro Clubs). |
+| R3 | Pro Clubs: no máximo um time por competição; capitão/vice não tem papel em outro time da mesma competição. |
+| R4 | Classificado para uma final continua ativo na modalidade até a final terminar. |
+| R5 | Ativo = da inscrição confirmada até o encerramento **ou a eliminação** (DP-37); opção por competição para manter ativo até o encerramento. |
+| R6 | Uma pessoa = um participante; EA ID e gamertag únicos por plataforma; duplicidade sinalizada, unificação manual auditada. |
+| R7 | (Parte B) moderador não modera competição em que joga. |
+| R8 | Validado em todos os pontos de entrada, com mensagem que diz a regra e a competição em conflito. |
+| R9 | Garantido também no banco (índices únicos), mesmo com duas operações simultâneas. |
+
+### E0 — entregue
+
+- Flags de funcionalidade (`Features` na configuração da API; `FeatureFlags.Known`): `/api/health` devolve
+  `features` para o admin, o manifest publica `features` (opcional) para o site, rotas de funcionalidade desligada
+  respondem 404. Produção: tudo desligado; desenvolvimento: `Events` ligado.
+- D20–D28 no PRD; ADR-008 (eventos), ADR-009 (participação, proposto) e ADR-010 (flags).
+
+### E1 — entregue
+
+- `LeagueEvent` (tabela `events`) e `Season.EventId`/`Role`. Migration `Events`: cada campeonato existente vira um
+  evento avulso com o mesmo id, nome, criação e arquivamento (teste sobre dados do schema anterior).
+- Admin: menu **Eventos** (só com a flag): criar e editar evento, adicionar campeonato existente, **nova chave
+  paralela copiando a configuração** de outra (sem participantes, clubes ou resultados), tirar do evento (volta a
+  ser avulso), arquivar e restaurar o evento com todos os campeonatos.
+- Publicação: `events.json` (contrato versionado em `packages/contracts`, fixture compartilhada) só com a flag.
+- Testes: domínio (tipo derivado, validação), API (flags desligadas = 404), integração (avulso automático,
+  paralelas, clonagem, tirar do evento, arquivar, publicação e contrato) e migration.
+
 ## Decisões pendentes
 
 Nenhuma regra competitiva será implementada antes da decisão correspondente. A coluna "Bloqueia" indica a primeira etapa que precisa da resposta.
@@ -387,6 +441,10 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-34 | ~~Elenco do Pro Clubs~~ **Resolvida em 03/12/2026** | O jogador fica ligado ao time **no cadastro** (um time por vez). Inscrever o time num campeonato **copia o elenco atual** (com capitão e vice); depois as mudanças seguem a janela de transferências. Quem se inscreve pelo link do Pro Clubs entra no elenco permanente do time. | — |
 | DP-35 | ~~Campeonato arquivado~~ **Resolvida em 03/12/2026** | Qualquer campeonato pode ser arquivado. Arquivado sai **de tudo**: listas, site, estatísticas, rivalidades, Hall da Fama, perfis e totais. Restaurar traz tudo de volta. | — |
 | DP-36 | ~~Inscrição no Ultimate Team~~ **Resolvida em 03/12/2026** | Só entra quem tem **time UT na versão do campeonato** (sem marcação extra). Restrições de elenco: só **overall máximo** e **raridade** (vazio = todas). | — |
+| DP-37 | ~~R5: eliminado liberado?~~ **Resolvida em 03/12/2026** | **Sim**: eliminado fica liberado para outra competição da mesma modalidade. Cada competição pode optar por manter ativo até o encerramento. | — |
+| DP-38 | ~~Substituto de classificado para a final~~ **Resolvida em 03/12/2026** | **Próximo da mesma competição** (ex.: vice da Paralela A), com registro público. | — |
+| DP-39 | ~~Evento misto por modalidade~~ **Resolvida em 03/12/2026** | **Sim, uma competição por modalidade** no mesmo evento (R1). | — |
+| DP-40 | Parte B do MVP 3 (admin na web, moderadores) | Mudança de arquitetura (ADR-011). Só começa com aprovação explícita do organizador. | B0 |
 | DP-29 | ~~Inscrição e premiação~~ **Resolvida em 02/12/2026** | Cada divisão pode ter um **valor de inscrição por jogador**. O total arrecadado (valor × inscritos) é dividido em **50% campeão, 30% vice e 20% administração**; centavos que sobram ficam com a administração. Percentuais fixos no código por enquanto (podem virar configuração depois). Aparece na validação do admin, no regulamento e no site. | — |
 
 ### Técnicas e operacionais

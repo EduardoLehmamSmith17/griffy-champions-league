@@ -1,4 +1,5 @@
 export * from './draw';
+export * from './events';
 export * from './format';
 export * from './honours';
 export * from './manifest';

@@ -51,6 +51,10 @@ internal sealed class SeasonConfiguration : IEntityTypeConfiguration<Season>
         builder.Property(s => s.FrozenConfigHash).HasMaxLength(64).IsFixedLength();
         builder.HasIndex(s => new { s.Name, s.Edition }).IsUnique();
         builder.HasOne<GameVersion>().WithMany().HasForeignKey(s => s.GameVersionId).OnDelete(DeleteBehavior.Restrict);
+        builder.Ignore(s => s.OwnsItsEvent);
+        builder.Property(s => s.Role).HasDefaultValue(CompetitionRole.Main).HasSentinel((CompetitionRole)(-1));
+        builder.HasIndex(s => s.EventId);
+        builder.HasOne<LeagueEvent>().WithMany().HasForeignKey(s => s.EventId).OnDelete(DeleteBehavior.Restrict);
 
         builder.OwnsMany(s => s.Divisions, division =>
         {
@@ -117,5 +121,18 @@ internal sealed class CompetitionTemplateConfiguration : IEntityTypeConfiguratio
         builder.HasIndex(t => t.Name).IsUnique();
         builder.Property(t => t.Rules).AsJson().IsRequired();
         builder.Property(t => t.Divisions).AsJson().IsRequired();
+    }
+}
+
+internal sealed class LeagueEventConfiguration : IEntityTypeConfiguration<LeagueEvent>
+{
+    public void Configure(EntityTypeBuilder<LeagueEvent> builder)
+    {
+        builder.ToTable("events");
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).ValueGeneratedNever();
+        builder.Property(e => e.Name).HasMaxLength(80).IsRequired();
+        builder.Property(e => e.Description).HasMaxLength(2000);
+        builder.Ignore(e => e.IsArchived);
     }
 }

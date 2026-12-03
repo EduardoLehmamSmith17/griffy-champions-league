@@ -4,7 +4,7 @@ import { AppShell, EmptyState, PageHeader, useFavicon } from '@griffy/ui';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch, publicDataUrl } from './api';
 import { Loading, PublicationFailedBanner } from './components';
-import { adminPages, type AdminPage } from './navigation';
+import { adminPages, visibleAdminPages, type AdminPage } from './navigation';
 import { SectionPage, SettingsPage } from './pages/general';
 
 type PageProps = { page: AdminPage };
@@ -26,6 +26,7 @@ const AuditPage = lazy(() => import('./pages/audit').then((m) => ({ default: m.A
 const BackupsPage = lazy(() => import('./pages/audit').then((m) => ({ default: m.BackupsPage })));
 const ClubsAndTeamsPage = lazy(() => import('./pages/teams').then((m) => ({ default: m.ClubsAndTeamsPage })));
 const InboxPage = lazy(() => import('./pages/inbox').then((m) => ({ default: m.InboxPage })));
+const EventsPage = lazy(() => import('./pages/events').then((m) => ({ default: m.EventsPage })));
 const CalendarPage = lazy(() => import('./pages/calendar').then((m) => ({ default: m.CalendarPage })));
 
 const pages: Record<string, ComponentType<PageProps>> = {
@@ -35,6 +36,7 @@ const pages: Record<string, ComponentType<PageProps>> = {
   '/clubes-e-times': ClubsAndTeamsPage,
   '/versoes': CatalogPage,
   '/campeonatos': SeasonsPage,
+  '/eventos': EventsPage,
   '/sorteio': DrawPage,
   '/calendario': CalendarPage,
   '/inscricoes': InboxPage,
@@ -64,7 +66,7 @@ function RootLayout() {
     <AppShell
       subtitle={staging ? 'Ambiente de teste (MVP 2)' : 'Administração local'}
       logoUrl={logoUrl}
-      navItems={adminPages}
+      navItems={visibleAdminPages()}
       renderLink={({ item, className, activeClassName, onNavigate, children }) => (
         <Link
           to={item.to}

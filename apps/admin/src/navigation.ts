@@ -7,6 +7,7 @@ import {
   Dices,
   Image,
   Inbox,
+  Layers,
   LayoutDashboard,
   Settings,
   Shield,
@@ -17,10 +18,14 @@ import {
   Users,
 } from 'lucide-react';
 import type { NavItem } from '@griffy/ui';
+import type { FeatureFlag } from '@griffy/contracts';
+import { isFeatureOn } from './api';
 
 export interface AdminPage extends NavItem {
   description: string;
   emptyTitle: string;
+  /** ADR-010: shown only when this feature flag is on. */
+  feature?: FeatureFlag;
 }
 
 export const adminPages = [
@@ -58,6 +63,15 @@ export const adminPages = [
     icon: Trophy,
     description: 'Edições, divisões, formatos, regras e congelamento.',
     emptyTitle: 'Nenhum campeonato criado',
+  },
+  {
+    to: '/eventos',
+    label: 'Eventos',
+    icon: Layers,
+    description:
+      'Vários campeonatos no mesmo evento (chaves paralelas, depois finais e divisões). Resultados e tabelas continuam separados por campeonato.',
+    emptyTitle: 'Nenhum evento criado',
+    feature: 'events',
   },
   {
     to: '/inscricoes',
@@ -139,3 +153,8 @@ export const adminPages = [
     emptyTitle: 'Nenhum backup registrado',
   },
 ] as const satisfies readonly AdminPage[];
+
+/** Pages of the menu, without the ones whose feature flag is off (read from the API at startup). */
+export function visibleAdminPages(): readonly AdminPage[] {
+  return adminPages.filter((page: AdminPage) => !page.feature || isFeatureOn(page.feature));
+}

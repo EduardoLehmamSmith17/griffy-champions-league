@@ -47,6 +47,8 @@ public interface IAppDbContext
 
     DbSet<Season> Seasons { get; }
 
+    DbSet<LeagueEvent> Events { get; }
+
     DbSet<CompetitionTemplate> CompetitionTemplates { get; }
 
     DbSet<SeasonDraw> SeasonDraws { get; }

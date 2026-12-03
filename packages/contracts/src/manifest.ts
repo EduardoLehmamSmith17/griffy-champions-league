@@ -47,10 +47,29 @@ export const publicManifestSchema = z.strictObject({
       turnstileSiteKey: z.string().regex(/^[0-9A-Za-z_-]{10,100}$/),
     })
     .optional(),
+  /**
+   * ADR-010 feature flags (camelCase name -> on). Optional: a manifest without it means every new feature is off.
+   * Unknown names are accepted so an older site keeps working when a newer API publishes a new flag.
+   */
+  features: z
+    .record(z.string().regex(/^[a-z][A-Za-z0-9]{0,39}$/), z.boolean())
+    .refine((flags) => Object.keys(flags).length <= 50, 'too many feature flags')
+    .optional(),
   files: z.record(z.string(), publicFileRefSchema),
 });
 
 export type PublicManifest = z.infer<typeof publicManifestSchema>;
+
+/** Feature flags the public site and the admin know (ADR-010). */
+export type FeatureFlag = 'events';
+
+/** True only when the manifest explicitly turns the feature on (absent manifest or flag = off). */
+export function isFeatureOn(
+  manifest: Pick<PublicManifest, 'features'> | null | undefined,
+  flag: FeatureFlag,
+): boolean {
+  return manifest?.features?.[flag] === true;
+}
 
 export function parseManifest(data: unknown): PublicManifest {
   return publicManifestSchema.parse(data);

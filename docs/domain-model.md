@@ -206,6 +206,18 @@ Marca de competição recorrente (ex.: "Griffy Champions League", futura "Copa G
 | Id, Name, Slug | | |
 | Category | `Main` \| `LowerDivision` \| `Cup` \| `Friendly` | Afeta Hall da Fama `⚠ DP-13` |
 
+### LeagueEvent (MVP 3, D20, ADR-008)
+Agrupa campeonatos que acontecem juntos (chaves paralelas, final, divisões, evento misto). Tabela `events`.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id | Guid | Evento avulso usa o mesmo id do seu campeonato |
+| Name, Description | | Nome 2–80; descrição opcional |
+| CreatedAt, ArchivedAt | | Arquivar o evento arquiva todos os campeonatos dele |
+
+Tipo (`Standalone`, `ParallelIndependent`, `ParallelWithFinal`, `Divisions`, `MixedModality`) é derivado dos papéis e
+modalidades das competições; nunca gravado. Período e modalidades também são derivados.
+
 ### Season (campeonato/edição)
 
 | Campo | Tipo | Notas |
@@ -225,6 +237,8 @@ Marca de competição recorrente (ex.: "Griffy Champions League", futura "Copa G
 | EventType | `MultiDay` \| `ShortTournament` | D16. Evento longo (padrão) ou tiro curto |
 | ScheduleOverrides | ScheduleSettings? (jsonb) | D16: tolerância (5 min), intervalo máximo do tiro curto (10 min), duração da partida (20 min), prazo de elenco (2 h). Só gravado quando difere do padrão |
 | ClubsRules | ClubsRules? (jsonb) | D14, só em Clubs: mínimo em campo, elenco mínimo/máximo, goleiro obrigatório, janela de transferências (null = sem limite) |
+| EventId | Guid (FK `events`) | D20: evento do campeonato, obrigatório. Avulso = mesmo id do campeonato |
+| Role | `Main` \| `Parallel` \| `Division` \| `Final` | D20: sozinho no evento = Main; com outros = Parallel (Final e Division no E4) |
 
 Invariantes:
 - Só Clubes reais usa clubes do catálogo: em Ultimate Team a inscrição não leva clube e o sorteio não tem etapa de

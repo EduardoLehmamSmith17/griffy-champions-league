@@ -16,7 +16,9 @@ public sealed record SeasonSummaryDto(
     DateTimeOffset? FrozenAt,
     bool IsArchived,
     Modality Modality = Modality.RealClubs,
-    EventType EventType = EventType.MultiDay);
+    EventType EventType = EventType.MultiDay,
+    Guid EventId = default,
+    CompetitionRole Role = CompetitionRole.Main);
 
 public sealed record RegistrationDto(Guid ParticipantId, Guid PlatformId, Guid? ClubEditionId);
 
@@ -51,7 +53,9 @@ public sealed record SeasonDto(
     SquadRules? SquadRules = null,
     EventType EventType = EventType.MultiDay,
     ScheduleSettings? Schedule = null,
-    ClubsRules? ClubsRules = null);
+    ClubsRules? ClubsRules = null,
+    Guid EventId = default,
+    CompetitionRole Role = CompetitionRole.Main);
 
 public sealed record DivisionInput(Guid? Id, string Name, DivisionConfig Config);
 

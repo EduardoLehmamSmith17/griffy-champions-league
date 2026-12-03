@@ -11,11 +11,13 @@ public static class SystemEndpoints
 
         // The environment name lets the admin flag the MVP 2 staging profile; "publishing" tells it where uploaded images
         // are (Local folder served at /data, or R2), so a development API never shows production images (never a secret).
-        api.MapGet("/health", (IHostEnvironment environment, IConfiguration configuration) => Results.Ok(new
+        // ADR-010: the admin shows a new feature only when its flag is on (the same values go to the public manifest).
+        api.MapGet("/health", (IHostEnvironment environment, IConfiguration configuration, Griffy.Application.Common.FeatureFlags features) => Results.Ok(new
         {
             status = "ok",
             environment = environment.EnvironmentName,
             publishing = string.Equals(configuration[$"{PublishingOptions.SectionName}:Provider"], "R2", StringComparison.OrdinalIgnoreCase) ? "R2" : "Local",
+            features = features.Snapshot(),
         }));
 
         api.MapPost("/publication/manifest", async (ManifestPublisher publisher, CancellationToken cancellationToken) =>

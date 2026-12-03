@@ -189,6 +189,15 @@ public sealed class Season
 
     public Guid? ClonedFromSeasonId { get; private set; }
 
+    /// <summary>D20 (ADR-008): the event of this championship. A standalone event has the same id as the championship.</summary>
+    public Guid EventId { get; private set; }
+
+    /// <summary>D20: role inside the event (Main for a standalone event).</summary>
+    public CompetitionRole Role { get; private set; }
+
+    /// <summary>True when the championship was created with its own standalone event (same id) and still is in it.</summary>
+    public bool OwnsItsEvent => EventId == Id;
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset? FrozenAt { get; private set; }
@@ -204,7 +213,8 @@ public sealed class Season
 
     public static Season Create(SeasonData data, DateTimeOffset now, Guid? clonedFrom = null)
     {
-        var season = new Season { Id = Guid.CreateVersion7(), Status = SeasonStatus.Draft, CreatedAt = now, ClonedFromSeasonId = clonedFrom };
+        var season = new Season { Id = Guid.CreateVersion7(), Status = SeasonStatus.Draft, CreatedAt = now, ClonedFromSeasonId = clonedFrom, Role = CompetitionRole.Main };
+        season.EventId = season.Id; // standalone event (created alongside, ADR-008)
         season.Update(data);
         if (season._divisions.Count == 0)
         {
@@ -330,6 +340,20 @@ public sealed class Season
     public void Archive(DateTimeOffset now) => ArchivedAt ??= now;
 
     public void Restore() => ArchivedAt = null;
+
+    /// <summary>
+    /// D20: places the championship in an event with a role. Grouping is organizational and allowed at any status;
+    /// the event service keeps Main only for a championship that is alone in its event.
+    /// </summary>
+    public void MoveToEvent(Guid eventId, CompetitionRole role)
+    {
+        var v = new Validator();
+        v.Require(eventId != Guid.Empty, "eventId", "Escolha o evento.");
+        v.Require(Enum.IsDefined(role), "role", "Papel inválido.");
+        v.ThrowIfInvalid();
+        EventId = eventId;
+        Role = role;
+    }
 
     /// <summary>Closing (DP-22 decision): the organizer confirms the podium; afterwards the season is read-only.</summary>
     public void Finish(DateTimeOffset now)

@@ -18,7 +18,8 @@ public sealed class ManifestPublisher(
     IAppDbContext? db = null,
     Griffy.Application.Arts.IArtRenderer? renderer = null,
     PublishedState? state = null,
-    PublicWrite? publicWrite = null)
+    PublicWrite? publicWrite = null,
+    FeatureFlags? features = null)
 {
     public const string LeagueName = "Griffy Champions League";
 
@@ -72,6 +73,12 @@ public sealed class ManifestPublisher(
             var (seasons, current) = await PublicSeasonsBuilder.BuildAsync(db, now, cancellationToken);
             files["seasons"] = Json(uploads, PublicSeasons.Key, seasons);
             currentSeason = current;
+
+            // D20 (ADR-010): events.json only exists with the events flag on; the site then shows the events hub.
+            if (features?.IsEnabled(FeatureFlags.Events) == true)
+            {
+                files["events"] = Json(uploads, PublicEvents.Key, await PublicEventsBuilder.BuildAsync(db, now, cancellationToken));
+            }
 
             files["transparency"] = Json(uploads, PublicTransparency.Key, await PublicTransparencyBuilder.BuildAsync(db, now, cancellationToken));
 
@@ -131,7 +138,8 @@ public sealed class ManifestPublisher(
             league,
             CurrentSeason: currentSeason?.ToString(),
             Files: files,
-            PublicWrite: publicWrite);
+            PublicWrite: publicWrite,
+            Features: features?.Snapshot());
 
         await storage.PutAsync(PublicManifest.Key, PublicJson.Serialize(manifest), PublicJson.ContentType, PublicJson.ManifestCacheControl, cancellationToken);
         return manifest;

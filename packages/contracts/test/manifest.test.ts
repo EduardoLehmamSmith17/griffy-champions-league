@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseManifest } from '../src';
+import { isFeatureOn, parseManifest } from '../src';
 
 const fixture: unknown = JSON.parse(
   readFileSync(new URL('../fixtures/manifest.example.json', import.meta.url), 'utf8'),
@@ -55,5 +55,16 @@ describe('public manifest contract', () => {
       parseManifest({ ...base, publicWrite: { ...ok, turnstileSiteKey: '"><script>' } }),
     ).toThrow();
     expect(() => parseManifest({ ...base, publicWrite: { ...ok, secret: 'x' } })).toThrow();
+  });
+  it('feature flags are optional booleans; absent or false means off (ADR-010)', () => {
+    const base = fixture as object;
+    expect(isFeatureOn(parseManifest(base), 'events')).toBe(false);
+    expect(isFeatureOn(parseManifest({ ...base, features: { events: true } }), 'events')).toBe(true);
+    expect(isFeatureOn(parseManifest({ ...base, features: { events: false, later: true } }), 'events')).toBe(
+      false,
+    );
+    expect(() => parseManifest({ ...base, features: { events: 'yes' } })).toThrow();
+    expect(() => parseManifest({ ...base, features: { '<script>': true } })).toThrow();
+    expect(isFeatureOn(null, 'events')).toBe(false);
   });
 });

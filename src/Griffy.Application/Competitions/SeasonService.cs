@@ -19,7 +19,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         var seasons = await db.Seasons.AsNoTracking().OrderByDescending(s => s.CreatedAt).ToListAsync(ct);
         return seasons.Select(s => new SeasonSummaryDto(
             s.Id, s.Name, s.Edition, s.GameVersionId, versions.GetValueOrDefault(s.GameVersionId, "?"), s.Status, s.IsDemo,
-            s.Divisions.Sum(d => d.Registrations.Count), s.FrozenAt, s.IsArchived, s.Modality, s.EventType)).ToList();
+            s.Divisions.Sum(d => d.Registrations.Count), s.FrozenAt, s.IsArchived, s.Modality, s.EventType, s.EventId, s.Role)).ToList();
     }
 
     public async Task<SeasonDto> GetAsync(Guid id, CancellationToken ct) => ToDto(await LoadAsync(id, ct, tracking: false));
@@ -45,6 +45,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
 
         season.Update(input.ToData(season.Rules));
         await EnsureUniqueNameAsync(season, ct);
+        await SyncStandaloneEventAsync(season, ct);
         await db.SaveChangesAsync(ct);
         return ToDto(season);
     }
@@ -159,8 +160,30 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
             season.Restore();
         }
 
+        await SyncStandaloneEventAsync(season, ct);
         await db.SaveChangesAsync(ct);
         return ToDto(season);
+    }
+
+    /// <summary>D20: an event with a single championship follows it (name and archiving), so it never shows as a second item.</summary>
+    private async Task SyncStandaloneEventAsync(Season season, CancellationToken ct)
+    {
+        var siblings = await db.Seasons.CountAsync(s => s.EventId == season.EventId && s.Id != season.Id, ct);
+        var leagueEvent = siblings == 0 ? await db.Events.FirstOrDefaultAsync(e => e.Id == season.EventId, ct) : null;
+        if (leagueEvent is null)
+        {
+            return;
+        }
+
+        leagueEvent.Update(season.Name, leagueEvent.Description);
+        if (season.IsArchived)
+        {
+            leagueEvent.Archive(clock.GetUtcNow());
+        }
+        else
+        {
+            leagueEvent.Restore();
+        }
     }
 
     public async Task<TemplateDto> ArchiveTemplateAsync(Guid id, bool archive, CancellationToken ct)
@@ -210,7 +233,10 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         return ToDto(season);
     }
 
-    public async Task<SeasonDto> CloneAsync(Guid id, CloneInput input, CancellationToken ct)
+    public async Task<SeasonDto> CloneAsync(Guid id, CloneInput input, CancellationToken ct) => ToDto(await CloneSeasonAsync(id, input, null, ct));
+
+    /// <summary>Clone used by events (D20): a new parallel competition with the same configuration, inside the event.</summary>
+    internal async Task<Season> CloneSeasonAsync(Guid id, CloneInput input, Guid? eventId, CancellationToken ct)
     {
         var source = await LoadAsync(id, ct, tracking: false);
         var versionId = input.GameVersionId ?? source.GameVersionId;
@@ -219,6 +245,11 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
             source.Divisions.OrderBy(d => d.Order).Select(d => new DivisionData(null, d.Name, d.Config)).ToList(), source.Category,
             source.Modality, source.SquadRules, source.EventType, source.ScheduleOverrides, source.ClubsRules);
         var clone = Season.Create(data, clock.GetUtcNow(), clonedFrom: source.Id);
+        if (eventId is { } targetEvent)
+        {
+            clone.MoveToEvent(targetEvent, CompetitionRole.Parallel);
+        }
+
         await EnsureUniqueNameAsync(clone, ct);
 
         if (input.IncludeRegistrations)
@@ -235,7 +266,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
 
         db.Seasons.Add(clone);
         await db.SaveChangesAsync(ct);
-        return ToDto(clone);
+        return clone;
     }
 
     public async Task<TemplateDto> SaveAsTemplateAsync(Guid id, string name, CancellationToken ct)
@@ -437,7 +468,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
             d.Id, d.Name, d.Order, d.Config,
             d.Registrations.Select(r => new RegistrationDto(r.ParticipantId, r.PlatformId, r.ClubEditionId)).ToList(),
             d.PlatformMerges.Select(m => new PlatformMergeDto(m.PlatformIds, m.PublicReason)).ToList())).ToList(),
-        s.FrozenAt, s.FrozenConfigHash, s.ClonedFromSeasonId, s.Category, s.FinishedAt, s.Modality, s.SquadRules, s.EventType, s.Schedule, s.ClubsRules);
+        s.FrozenAt, s.FrozenConfigHash, s.ClonedFromSeasonId, s.Category, s.FinishedAt, s.Modality, s.SquadRules, s.EventType, s.Schedule, s.ClubsRules, s.EventId, s.Role);
 
     private static TemplateDto ToDto(CompetitionTemplate t) => new(t.Id, t.Name, t.Rules, t.Divisions, t.CreatedAt, t.ArchivedAt is not null);
 }

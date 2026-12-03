@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203155136_TeamMembers";
+    public override string LastMigrationId => "20261203182441_Events";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -366,6 +366,31 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("competition_templates", "griffy");
             });
 
+        modelBuilder.Entity("Griffy.Domain.Competition.LeagueEvent", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset?>("ArchivedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(80)
+                    .HasColumnType("character varying(80)");
+
+                b.HasKey("Id");
+
+                b.ToTable("events", "griffy");
+            });
+
         modelBuilder.Entity("Griffy.Domain.Competition.Season", b =>
             {
                 b.Property<Guid>("Id")
@@ -398,6 +423,9 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateOnly?>("EndDate")
                     .HasColumnType("date");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid");
 
                 b.Property<int>("EventType")
                     .ValueGeneratedOnAdd()
@@ -434,6 +462,11 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(80)
                     .HasColumnType("character varying(80)");
 
+                b.Property<int>("Role")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0);
+
                 b.Property<string>("Rules")
                     .IsRequired()
                     .HasColumnType("jsonb");
@@ -456,6 +489,8 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(60)");
 
                 b.HasKey("Id");
+
+                b.HasIndex("EventId");
 
                 b.HasIndex("GameVersionId");
 
@@ -1239,6 +1274,12 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Griffy.Domain.Competition.Season", b =>
             {
+                b.HasOne("Griffy.Domain.Competition.LeagueEvent", null)
+                    .WithMany()
+                    .HasForeignKey("EventId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
                 b.HasOne("Griffy.Domain.Catalog.GameVersion", null)
                     .WithMany()
                     .HasForeignKey("GameVersionId")

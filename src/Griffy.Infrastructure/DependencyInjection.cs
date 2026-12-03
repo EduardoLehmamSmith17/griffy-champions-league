@@ -49,6 +49,10 @@ public static class DependencyInjection
             services.AddSingleton(publicWrite);
         }
 
+        // ADR-010: feature flags from configuration (section Features); unknown names are ignored.
+        var flags = configuration.GetSection(FeatureFlags.SectionName).Get<Dictionary<string, bool>>();
+        services.AddSingleton(new FeatureFlags(flags));
+
         services.AddSingleton<PublishedState>();
         services.AddSingleton<PublicationScheduler>();
         services.AddScoped<ManifestPublisher>();
@@ -69,6 +73,7 @@ public static class DependencyInjection
         services.AddSingleton<Griffy.Application.Inbox.IInboxClient>(_ => new Griffy.Infrastructure.Inbox.HttpInboxClient(inbox));
         services.AddScoped<Griffy.Application.Inbox.InboxService>();
         services.AddScoped<SeasonService>();
+        services.AddScoped<EventService>();
         services.AddScoped<DrawService>();
         services.AddScoped<KnockoutService>();
         services.AddScoped<MatchService>();

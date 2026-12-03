@@ -73,6 +73,23 @@ Detalhes, prompts M0–M10 e estratégia de branch em `docs/mvp2/ROTEIRO-MVP2.md
 | D18 | Comunicação | Check-in opcional antes das partidas. Calendário `.ics` por time/participante publicado junto do site. Botões "avisar no WhatsApp" com mensagem pronta. Sem serviços pagos de notificação. |
 | D19 | Isolamento do MVP 2 | Desenvolvimento na branch `mvp2` com ambientes de staging próprios (branch `mvp2` do Neon, bucket R2 de staging, prévia do Pages) e release única para produção ao final (prompt M10). O código da `mvp2` roda no canal de release `preview`: a API recusa o perfil Production e qualquer bucket que não seja de staging. |
 
+## Decisões do MVP 3 (D20–D28)
+
+Regras R1–R9 e etapas E0–E10 resumidas no capítulo "MVP 3" de `docs/roadmap.md` (o roteiro completo fica só na máquina do organizador). ADRs: ADR-008, ADR-009 e ADR-010.
+Decisão de 03/12/2026: o MVP 3 é feito na branch `mvp2` e sai para produção junto com o MVP 2.
+
+| # | Tema | Decisão |
+|--|----------|------------------------------------|
+| D20 | Evento | Novo nível acima do campeonato; tipos: avulso, paralelo independente, paralelo com final, divisões e misto por modalidade. Campeonatos existentes viram eventos avulsos (mesmo id). |
+| D21 | Participação | Regras R1–R9 no motor e no banco. Eliminado fica liberado para outra competição da mesma modalidade (padrão; opção por competição para manter ativo até o encerramento). Em evento misto, uma competição por modalidade. |
+| D22 | Distribuição | Manual, sorteio verificável, zigue-zague por ranking e por plataforma, combináveis. |
+| D23 | Clubes no evento | Pool compartilhado, separado ou escalonado; regra de conflito de clube na final escolhida na criação do evento. |
+| D24 | Finais | Regras de classificação combináveis, desempate normalizado entre competições; classificado que recusa ou toma WO é substituído pelo próximo da mesma competição, com registro público. |
+| D25 | Visibilidade | Hub de eventos, "Ao vivo agora", página do evento e da competição, "seguir" sem login, link pessoal do jogador. |
+| D26 | Consolidado | Níveis partida → carreira, categorias separadas, métricas normalizadas, Griffy Rating por categoria. |
+| D27 | Escala e segurança | Publicação particionada e incremental, monitoramento de limites, ASVS nível 2, LGPD, flags de funcionalidade, deploy independente. |
+| D28 | Parte B | Operação com streamer só após aprovação do admin na web; até lá, administrador único local. |
+
 **Regra de segurança adicional (amplia D10):** a escrita pública de D15 é a única porta de entrada externa do sistema. Ela não acessa o banco de produção diretamente com permissões amplas, não publica nada sozinha e é coberta por testes de segurança dedicados (token adulterado, expirado, revogado, fora de escopo; envio sem Turnstile; excesso de requisições; payloads de XSS; uploads maliciosos).
 
 # 1. Visão e objetivos do produto

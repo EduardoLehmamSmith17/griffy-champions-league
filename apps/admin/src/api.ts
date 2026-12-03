@@ -1,4 +1,4 @@
-import { errorMessages, isErrorCode, supportHint, type ErrorCode } from '@griffy/contracts';
+import { errorMessages, isErrorCode, supportHint, type ErrorCode, type FeatureFlag } from '@griffy/contracts';
 
 /**
  * Client for the local API (127.0.0.1 only). The local token is pasted once in Configurações and kept in
@@ -55,11 +55,19 @@ export async function detectDataUrl(): Promise<void> {
       signal: AbortSignal.timeout(2_000),
     });
     if (!response.ok) return;
-    const health = (await response.json()) as { publishing?: string };
+    const health = (await response.json()) as { publishing?: string; features?: Record<string, boolean> };
     dataUrl = health.publishing === 'Local' ? '/data' : configuredDataUrl;
+    features = health.features ?? {};
   } catch {
     // API off: keep the configured address; the screens already explain the API is unreachable.
   }
+}
+
+/** ADR-010 feature flags reported by the API at startup (all off when the API is unreachable). */
+let features: Record<string, boolean> = {};
+
+export function isFeatureOn(flag: FeatureFlag): boolean {
+  return features[flag] === true;
 }
 
 /** URL of a published image (local folder in development, R2 in production). */

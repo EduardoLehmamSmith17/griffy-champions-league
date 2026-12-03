@@ -11,7 +11,9 @@ public sealed record PublicManifest(
     string? CurrentSeason,
     IReadOnlyDictionary<string, PublicFileRef> Files,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    PublicWrite? PublicWrite = null)
+    PublicWrite? PublicWrite = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyDictionary<string, bool>? Features = null)
 {
     public const int CurrentSchemaVersion = 1;
     public const string Key = "manifest.json";

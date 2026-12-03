@@ -27,6 +27,13 @@ Mudanças relevantes para o organizador e para quem joga. Formato inspirado em
   os números do time; o perfil mostra 1x1, Clubs e o total.
 - Regulamento por modalidade e tipo de evento; artes de UT e Clubs (artilharia pela súmula, com escudo do time).
 
+### MVP 3 (na mesma versão, atrás de flags)
+
+- **Eventos** (D20): vários campeonatos no mesmo evento, lado a lado. Cada chave mantém tabela, jogos e
+  estatísticas próprios. Campeonatos antigos viram eventos avulsos sem mudar nada. Nova chave paralela copia a
+  configuração de outra.
+- **Flags de funcionalidade** (ADR-010): funcionalidades novas sobem desligadas e são ligadas na configuração.
+
 ### Ajustes do teste do organizador (03/12/2026)
 
 - Menus **Clubes e times** (abas Clubes reais, Ultimate Team e Pro Clubs) e **Versões** no lugar de "Versões & Clubes"

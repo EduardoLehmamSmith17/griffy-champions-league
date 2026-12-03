@@ -49,6 +49,8 @@ public sealed class GriffyDbContext(DbContextOptions<GriffyDbContext> options) :
 
     public DbSet<Season> Seasons => Set<Season>();
 
+    public DbSet<LeagueEvent> Events => Set<LeagueEvent>();
+
     public DbSet<CompetitionTemplate> CompetitionTemplates => Set<CompetitionTemplate>();
 
     public DbSet<SeasonDraw> SeasonDraws => Set<SeasonDraw>();
@@ -68,6 +70,21 @@ public sealed class GriffyDbContext(DbContextOptions<GriffyDbContext> options) :
     public DbSet<RegulationVersion> RegulationVersions => Set<RegulationVersion>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
+    /// <summary>ADR-008: a new standalone championship always gets its own event (same id), wherever it was created.</summary>
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        var tracked = ChangeTracker.Entries<LeagueEvent>().Select(e => e.Entity.Id).ToHashSet();
+        foreach (var season in ChangeTracker.Entries<Season>().Where(e => e.State == EntityState.Added).Select(e => e.Entity).ToList())
+        {
+            if (season.OwnsItsEvent && tracked.Add(season.Id))
+            {
+                Events.Add(LeagueEvent.StandaloneFor(season));
+            }
+        }
+
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
