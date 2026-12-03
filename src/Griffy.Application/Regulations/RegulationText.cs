@@ -186,6 +186,12 @@ public static class RegulationText
         }
 
         lines.Add("Um jogador só pode estar em um time por campeonato.");
+        if (c.IndividualStats)
+        {
+            lines.Add("Estatísticas individuais ligadas: cada partida tem súmula com escalação, gols, assistências, gols contra e craque da partida, com print como evidência. Gols contra contam no placar, mas não para artilharia. Os rankings só usam súmulas que batem com o placar oficial.");
+            lines.Add("Goleiro menos vazado: menor média de gols sofridos por jogo como goleiro titular, com pelo menos metade dos jogos do time; empate favorece quem jogou mais.");
+        }
+
         return lines;
     }
 

@@ -21,6 +21,31 @@ describe('public stats contract', () => {
     expect(() => parseStats({ ...fixture, adminNotes: 'x' })).toThrow();
   });
 
+  it('accepts the optional individual block of a Clubs championship (D17)', () => {
+    const fixture = read('stats.example.json') as { seasons: Record<string, unknown>[] };
+    const id = '0193a000-0000-7000-8000-0000000000e1';
+    const individual = {
+      players: [{ participantId: id, teamId: id, matches: 1, goals: 2, assists: 0, manOfTheMatch: 1 }],
+      goalkeepers: [{ participantId: id, teamId: id, matches: 1, goalsConceded: 0, average: 0 }],
+      allStars: { source: 'auto', players: [{ participantId: id, position: 'Forward' }] },
+    };
+    const season = { ...fixture.seasons[0], individual };
+    const clubsCareer = [
+      { participantId: id, championships: 1, matches: 1, goals: 2, assists: 0, manOfTheMatch: 1 },
+    ];
+    const stats = parseStats({ ...fixture, seasons: [season], clubsCareer });
+    expect(stats.seasons[0]?.individual?.players[0]?.goals).toBe(2);
+    expect(() =>
+      parseStats({ ...fixture, seasons: [{ ...season, individual: { ...individual, privateNote: 'x' } }] }),
+    ).toThrow();
+    expect(() =>
+      parseStats({
+        ...fixture,
+        seasons: [{ ...season, individual: { ...individual, allStars: { source: 'captain', players: [] } } }],
+      }),
+    ).toThrow();
+  });
+
   it('highlight cards point to existing highlight fields', () => {
     const highlights = parseStats(read('stats.example.json')).seasons[0]?.highlights;
     for (const card of highlightCards) expect(highlights).toHaveProperty(card.key);

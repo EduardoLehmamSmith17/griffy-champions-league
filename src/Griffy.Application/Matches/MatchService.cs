@@ -295,6 +295,22 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
         return await GetAsync(match.SeasonId, matchId, ct);
     }
 
+    /// <summary>D17: private print of the Clubs match sheet (only when the championship uses individual statistics).</summary>
+    public async Task<MatchDto> AddSheetPhotoAsync(Guid matchId, Stream content, CancellationToken ct)
+    {
+        var match = await db.Matches.AsNoTracking().FirstOrDefaultAsync(m => m.Id == matchId, ct) ?? throw new NotFoundException("Partida não encontrada.");
+        var season = await db.Seasons.AsNoTracking().FirstAsync(s => s.Id == match.SeasonId, ct);
+        if (!Griffy.Domain.Teams.SheetRules.IsOn(season))
+        {
+            throw new DomainValidationException("kind", "Print da súmula só existe em campeonatos de Clubs com estatísticas individuais.");
+        }
+
+        var processed = await images.ProcessAsync(content, AssetKind.ParticipantPhoto, ct);
+        db.MatchEvidence.Add(MatchEvidence.SheetPhoto(matchId, processed.Content, clock.GetUtcNow()));
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(match.SeasonId, matchId, ct);
+    }
+
     public async Task<MatchDto> AddLinkAsync(Guid matchId, EvidenceLinkInput input, CancellationToken ct)
     {
         var match = await db.Matches.AsNoTracking().FirstOrDefaultAsync(m => m.Id == matchId, ct) ?? throw new NotFoundException("Partida não encontrada.");

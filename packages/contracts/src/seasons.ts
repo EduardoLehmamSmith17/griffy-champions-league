@@ -59,6 +59,8 @@ export const clubsRulesSchema = z.strictObject({
   goalkeeperRequired: z.boolean(),
   transferWindowStart: z.iso.date().nullable(),
   transferWindowEnd: z.iso.date().nullable(),
+  /** D17: present (true) only when the championship publishes individual statistics. */
+  individualStats: z.literal(true).optional(),
 });
 export type ClubsRules = z.infer<typeof clubsRulesSchema>;
 
@@ -228,6 +230,8 @@ export function clubsRuleLines(rules: ClubsRules | undefined | null): string[] {
       `Janela de transferências: ${brDate(rules.transferWindowStart)} a ${brDate(rules.transferWindowEnd)}.`,
     );
   lines.push('Cada jogador defende um único time por campeonato.');
+  if (rules.individualStats)
+    lines.push('Estatísticas individuais: súmula com escalação, gols, assistências e craque da partida.');
   return lines;
 }
 

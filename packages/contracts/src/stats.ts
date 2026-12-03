@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { imagePathSchema } from './participants';
+import { playerPositionSchema } from './teams';
 
 /**
  * Public statistics (stats.json) and home panel (dashboard.json). Mirror of
@@ -68,16 +69,63 @@ const block = {
   highlights: publicHighlightsSchema,
 };
 
+/**
+ * D17: individual statistics of a Clubs championship (only when the organizer turned them on). Rankings come
+ * from the match sheets that add up to the official score.
+ */
+export const publicIndividualStatsSchema = z.strictObject({
+  players: z.array(
+    z.strictObject({
+      participantId: z.uuid(),
+      teamId: z.uuid(),
+      matches: count,
+      goals: count,
+      assists: count,
+      manOfTheMatch: count,
+    }),
+  ),
+  /** Least conceded: average per match, at least half of the team's played matches. */
+  goalkeepers: z.array(
+    z.strictObject({
+      participantId: z.uuid(),
+      teamId: z.uuid(),
+      matches: z.number().int().min(1),
+      goalsConceded: count,
+      average: z.number().min(0),
+    }),
+  ),
+  /** Team of the championship: suggested by the numbers ("auto") or adjusted by the organizer. */
+  allStars: z.strictObject({
+    source: z.enum(['auto', 'organizer']),
+    players: z.array(z.strictObject({ participantId: z.uuid(), position: playerPositionSchema })).max(11),
+  }),
+});
+export type PublicIndividualStats = z.infer<typeof publicIndividualStatsSchema>;
+
+export const publicClubsCareerSchema = z.strictObject({
+  participantId: z.uuid(),
+  championships: z.number().int().min(1),
+  matches: count,
+  goals: count,
+  assists: count,
+  manOfTheMatch: count,
+});
+export type PublicClubsCareer = z.infer<typeof publicClubsCareerSchema>;
+
 export const publicStatsSchema = z.strictObject({
   schemaVersion: z.literal(STATS_SCHEMA_VERSION),
   generatedAt: datetime,
-  seasons: z.array(z.strictObject({ seasonId: z.uuid(), ...block })),
+  seasons: z.array(
+    z.strictObject({ seasonId: z.uuid(), ...block, individual: publicIndividualStatsSchema.optional() }),
+  ),
   career: z.strictObject(block),
   versions: z.array(z.strictObject({ gameVersion: z.string().min(1).max(80), ...block })),
   /** D12: totals per modality. Absent while every championship is real clubs. */
   modalities: z
     .array(z.strictObject({ modality: z.enum(['RealClubs', 'UltimateTeam', 'Clubs']), ...block }))
     .optional(),
+  /** D17: individual career across official Clubs championships with individual statistics. */
+  clubsCareer: z.array(publicClubsCareerSchema).optional(),
 });
 
 export const publicDashboardSchema = z.strictObject({

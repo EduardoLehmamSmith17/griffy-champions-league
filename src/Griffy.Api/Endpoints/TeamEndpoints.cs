@@ -1,4 +1,5 @@
 using Griffy.Application.Teams;
+using Griffy.Domain.Teams;
 
 namespace Griffy.Api.Endpoints;
 
@@ -36,5 +37,18 @@ public static class TeamEndpoints
             await Publication.AfterChangeAsync(http, await s.UpdateEntryAsync(seasonId, entryId, input, ct)));
         roster.MapDelete("/entries/{entryId:guid}", async (Guid seasonId, Guid entryId, TeamService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.RemoveAsync(seasonId, entryId, ct)));
+
+        // D17 match sheets and individual statistics (only in championships that turned them on).
+        app.MapGet("/api/seasons/{seasonId:guid}/sheets", (Guid seasonId, IndividualStatsService s, CancellationToken ct) => s.SheetsAsync(seasonId, ct));
+        app.MapPut("/api/matches/{matchId:guid}/sheet", async (Guid matchId, SheetInput input, IndividualStatsService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.SaveSheetAsync(matchId, input, ct)));
+        app.MapDelete("/api/matches/{matchId:guid}/sheet", async (Guid matchId, IndividualStatsService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.DeleteSheetAsync(matchId, ct)));
+        var individual = app.MapGroup("/api/seasons/{seasonId:guid}/individual-stats");
+        individual.MapGet("/", (Guid seasonId, IndividualStatsService s, CancellationToken ct) => s.StatsAsync(seasonId, ct));
+        individual.MapPut("/all-stars", async (Guid seasonId, AllStarInput input, IndividualStatsService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.SaveSelectionAsync(seasonId, input, ct)));
+        individual.MapDelete("/all-stars", async (Guid seasonId, IndividualStatsService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.ResetSelectionAsync(seasonId, ct)));
     }
 }

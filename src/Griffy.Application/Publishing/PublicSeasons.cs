@@ -38,7 +38,16 @@ public sealed record PublicSeason(
 public sealed record PublicSchedule(string EventType, int ToleranceMinutes, int MaxIntervalMinutes, int MatchMinutes, int RosterDeadlineHours);
 
 /// <summary>D14 squad parameters of a Clubs championship (null limits mean "no limit").</summary>
-public sealed record PublicClubsRules(int? MinOnField, int? MinRoster, int? MaxRoster, bool GoalkeeperRequired, DateOnly? TransferWindowStart, DateOnly? TransferWindowEnd);
+/// <param name="IndividualStats">D17: true when the championship publishes individual statistics (left out otherwise).</param>
+public sealed record PublicClubsRules(
+    int? MinOnField,
+    int? MinRoster,
+    int? MaxRoster,
+    bool GoalkeeperRequired,
+    DateOnly? TransferWindowStart,
+    DateOnly? TransferWindowEnd,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    bool? IndividualStats = null);
 
 /// <summary>
 /// D13 squad restrictions of an Ultimate Team championship. <see cref="PublicSeason.Modality"/> and this block are left
@@ -182,7 +191,7 @@ public static class PublicSeasonsBuilder
                 : null,
             Schedule(s),
             s.ClubsRules is { } c
-                ? new PublicClubsRules(c.MinOnField, c.MinRoster, c.MaxRoster, c.GoalkeeperRequired, c.TransferWindowStart, c.TransferWindowEnd)
+                ? new PublicClubsRules(c.MinOnField, c.MinRoster, c.MaxRoster, c.GoalkeeperRequired, c.TransferWindowStart, c.TransferWindowEnd, c.IndividualStats ? true : null)
                 : null)).ToList();
 
         var current = seasons.FirstOrDefault(s => s.Status is not SeasonStatus.Archived and not SeasonStatus.Finished)?.Id;

@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarPlus, Camera, Link2, Pencil, RotateCcw, Swords, Trophy, UserX } from 'lucide-react';
+import {
+  CalendarPlus,
+  Camera,
+  ClipboardList,
+  Link2,
+  Pencil,
+  RotateCcw,
+  Swords,
+  Trophy,
+  UserX,
+} from 'lucide-react';
 import {
   formatScore,
   matchSections,
@@ -11,6 +21,7 @@ import {
 } from '@griffy/contracts';
 import { ClosingForm, ExcludeForm, ReopenForm } from './closing';
 import { MatchSchedule, ShortTournamentGrid } from './schedule';
+import { IndividualStatsPanel, SheetForm } from './sheets';
 import {
   Avatar,
   Badge,
@@ -32,8 +43,15 @@ import { apiFetch, apiObjectUrl, fieldError, publicDataUrl, uploadFile } from '.
 import { ErrorMessage, Loading, Panel } from '../components';
 import type { AdminPage } from '../navigation';
 import { ScoreReader } from '../ocr/ScoreReader';
-import { useClubs, useParticipants, useSeasons } from '../queries';
-import { seasonStatusLabels, type Match, type MatchSide, type Season, type StandingTable } from '../types';
+import { sheetsKey, useClubs, useParticipants, useSeasons } from '../queries';
+import {
+  seasonStatusLabels,
+  type Match,
+  type MatchSheet,
+  type MatchSide,
+  type Season,
+  type StandingTable,
+} from '../types';
 
 const matchesKey = (seasonId: string) => ['matches', seasonId] as const;
 const standingsKey = (seasonId: string) => ['standings', seasonId] as const;
@@ -94,8 +112,16 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
     queryKey: matchesKey(seasonId),
     queryFn: () => apiFetch<Match[]>(`/api/seasons/${seasonId}/matches`),
   });
-  const [tab, setTab] = useState<'games' | 'table'>('games');
+  const [tab, setTab] = useState<'games' | 'table' | 'individual'>('games');
   const [editing, setEditing] = useState<string | null>(null);
+  const [sheetOf, setSheetOf] = useState<string | null>(null);
+  // D17: match sheets only exist when the Clubs championship turned individual statistics on.
+  const statsOn = season.data?.clubsRules?.individualStats === true;
+  const sheets = useQuery({
+    queryKey: sheetsKey(seasonId),
+    queryFn: () => apiFetch<MatchSheet[]>(`/api/seasons/${seasonId}/sheets`),
+    enabled: statsOn,
+  });
   const [closing, setClosing] = useState<'close' | 'reopen' | 'exclude' | null>(null);
   const knockout = useMutation({
     meta: { success: 'knockoutGenerated' },
@@ -123,6 +149,8 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
 
   const editable = season.data.status === 'InProgress';
   const current = matches.data.find((m) => m.id === editing);
+  const sheetMatch = matches.data.find((m) => m.id === sheetOf);
+  const sheetsByMatch = new Map((sheets.data ?? []).map((s) => [s.matchId, s]));
 
   return (
     <div className="flex flex-col gap-6">
@@ -150,9 +178,13 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
         tabs={[
           { id: 'games', label: 'Jogos' },
           { id: 'table', label: 'Tabela' },
+          ...(statsOn ? [{ id: 'individual' as const, label: 'Destaques' }] : []),
         ]}
       />
       {tab === 'table' ? <Standings season={season.data} matches={matches.data} /> : null}
+      {tab === 'individual' && statsOn ? (
+        <IndividualStatsPanel season={season.data} matches={matches.data} />
+      ) : null}
       {tab === 'games' &&
       editable &&
       season.data.eventType === 'ShortTournament' &&
@@ -197,7 +229,13 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
                     esses grupos (ou pontos corridos).
                   </p>
                 ) : (
-                  <Rounds season={season.data} matches={list} onEdit={editable ? setEditing : undefined} />
+                  <Rounds
+                    season={season.data}
+                    matches={list}
+                    onEdit={editable ? setEditing : undefined}
+                    sheets={statsOn ? sheetsByMatch : undefined}
+                    onSheet={statsOn && editable ? setSheetOf : undefined}
+                  />
                 )}
               </section>
             );
@@ -222,6 +260,15 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
       {current ? (
         <ResultForm key={current.id} seasonId={seasonId} match={current} onClose={() => setEditing(null)} />
       ) : null}
+      {sheetMatch ? (
+        <SheetForm
+          key={sheetMatch.id}
+          season={season.data}
+          match={sheetMatch}
+          sheet={sheetsByMatch.get(sheetMatch.id) ?? null}
+          onClose={() => setSheetOf(null)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -230,10 +277,15 @@ function Rounds({
   season,
   matches,
   onEdit,
+  sheets,
+  onSheet,
 }: {
   season: Season;
   matches: Match[];
   onEdit: ((id: string) => void) | undefined;
+  /** D17: sheets by match id (only when individual statistics are on). */
+  sheets?: Map<string, MatchSheet> | undefined;
+  onSheet?: ((id: string) => void) | undefined;
 }) {
   const names = new Map(
     matches.flatMap((m) => [m.home, m.away]).map((side) => [side.participantId, side.name]),
@@ -290,6 +342,23 @@ function Rounds({
                       </Badge>
                       {m.evidence.length > 0 ? (
                         <Camera aria-label="Tem evidência" className="size-4 text-charcoal-400" />
+                      ) : null}
+                      {sheets?.get(m.id) ? (
+                        <Badge
+                          className={sheets.get(m.id)?.consistent ? '' : 'border-red-500 text-red-300'}
+                          data-testid="sheet-badge"
+                        >
+                          {sheets.get(m.id)?.consistent ? 'Súmula' : 'Súmula diverge'}
+                        </Badge>
+                      ) : null}
+                      {onSheet && m.state === 'Confirmed' ? (
+                        <Button
+                          variant="ghost"
+                          onClick={() => onSheet(m.id)}
+                          aria-label={`Súmula: ${m.home.name} x ${m.away.name}`}
+                        >
+                          <ClipboardList aria-hidden="true" className="size-4" /> Súmula
+                        </Button>
                       ) : null}
                       {onEdit ? (
                         <Button
@@ -655,7 +724,9 @@ function EvidenceList({ match }: { match: Match }) {
               alt={
                 e.kind === 'Squad'
                   ? `Elenco de ${e.participantId === match.home.participantId ? match.home.name : match.away.name}`
-                  : 'Evidência do placar'
+                  : e.kind === 'Sheet'
+                    ? 'Print da súmula'
+                    : 'Evidência do placar'
               }
             />
           ) : (

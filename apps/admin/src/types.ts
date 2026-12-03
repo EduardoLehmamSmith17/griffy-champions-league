@@ -164,6 +164,8 @@ export interface ClubsRules {
   goalkeeperRequired: boolean;
   transferWindowStart: string | null;
   transferWindowEnd: string | null;
+  /** D17: match sheets and individual rankings (off by default). */
+  individualStats: boolean;
 }
 
 export const defaultClubsRules: ClubsRules = {
@@ -173,6 +175,7 @@ export const defaultClubsRules: ClubsRules = {
   goalkeeperRequired: false,
   transferWindowStart: null,
   transferWindowEnd: null,
+  individualStats: false,
 };
 
 /** D14: a Clubs team (registered by the organizer). */
@@ -201,6 +204,63 @@ export interface RosterEntry {
   role: RosterRole;
   joinedAt: string;
   leftAt: string | null;
+}
+
+/** D17: one player in the lineup of a match sheet. */
+export interface SheetLine {
+  participantId: string;
+  teamId: string;
+  goals: number;
+  assists: number;
+  goalkeeper: boolean;
+}
+
+export interface MatchSheet {
+  matchId: string;
+  lines: SheetLine[];
+  homeOwnGoals: number;
+  awayOwnGoals: number;
+  manOfTheMatchId: string | null;
+  updatedAt: string;
+  /** False when the score changed after the sheet: it stays out of the rankings until fixed. */
+  consistent: boolean;
+}
+
+export interface IndividualPlayer {
+  participantId: string;
+  name: string;
+  teamId: string;
+  team: string;
+  matches: number;
+  goals: number;
+  assists: number;
+  manOfTheMatch: number;
+}
+
+export interface GoalkeeperRank {
+  participantId: string;
+  name: string;
+  teamId: string;
+  team: string;
+  matches: number;
+  goalsConceded: number;
+  average: number;
+}
+
+export interface AllStar {
+  participantId: string;
+  name: string;
+  position: PlayerPosition;
+}
+
+export interface IndividualStats {
+  enabled: boolean;
+  players: IndividualPlayer[];
+  goalkeepers: GoalkeeperRank[];
+  suggestion: AllStar[];
+  /** The organizer's adjustment; null while the suggestion is used. */
+  selection: AllStar[] | null;
+  inconsistentMatchIds: string[];
 }
 
 export interface MatchEligibility {
@@ -474,7 +534,7 @@ export interface Evidence {
   createdAt: string;
   expiresAt: string;
   /** Squad: D13 screenshot of one player's Ultimate Team squad. */
-  kind: 'Result' | 'Squad';
+  kind: 'Result' | 'Squad' | 'Sheet';
   participantId: string | null;
 }
 

@@ -31,6 +31,10 @@ public interface IAppDbContext
 
     DbSet<Griffy.Domain.Teams.RosterEntry> RosterEntries { get; }
 
+    DbSet<Griffy.Domain.Teams.MatchSheet> MatchSheets { get; }
+
+    DbSet<Griffy.Domain.Teams.AllStarSelection> AllStarSelections { get; }
+
     DbSet<Asset> Assets { get; }
 
     DbSet<Season> Seasons { get; }

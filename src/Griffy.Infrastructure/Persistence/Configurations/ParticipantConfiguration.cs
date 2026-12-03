@@ -80,3 +80,32 @@ internal sealed class RosterEntryConfiguration : IEntityTypeConfiguration<Griffy
         builder.HasOne<Participant>().WithMany().HasForeignKey(e => e.ParticipantId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+/// <summary>D17: one sheet per match (lineups and individual numbers stored as jsonb).</summary>
+internal sealed class MatchSheetConfiguration : IEntityTypeConfiguration<Griffy.Domain.Teams.MatchSheet>
+{
+    public void Configure(EntityTypeBuilder<Griffy.Domain.Teams.MatchSheet> builder)
+    {
+        builder.ToTable("match_sheets");
+        builder.HasKey(s => s.Id);
+        builder.Property(s => s.Id).ValueGeneratedNever();
+        builder.Property(s => s.Lines).AsJson().IsRequired();
+        builder.HasIndex(s => s.MatchId).IsUnique();
+        builder.HasIndex(s => s.SeasonId);
+        builder.HasOne<Griffy.Domain.Matches.Match>().WithMany().HasForeignKey(s => s.MatchId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Griffy.Domain.Competition.Season>().WithMany().HasForeignKey(s => s.SeasonId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>D17: the organizer's team of the championship (one per season).</summary>
+internal sealed class AllStarSelectionConfiguration : IEntityTypeConfiguration<Griffy.Domain.Teams.AllStarSelection>
+{
+    public void Configure(EntityTypeBuilder<Griffy.Domain.Teams.AllStarSelection> builder)
+    {
+        builder.ToTable("all_star_selections");
+        builder.HasKey(s => s.SeasonId);
+        builder.Property(s => s.SeasonId).ValueGeneratedNever();
+        builder.Property(s => s.Players).AsJson().IsRequired();
+        builder.HasOne<Griffy.Domain.Competition.Season>().WithMany().HasForeignKey(s => s.SeasonId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

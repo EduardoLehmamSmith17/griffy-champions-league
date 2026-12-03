@@ -293,6 +293,9 @@ public enum EvidenceKind
 
     /// <summary>D13: the Ultimate Team squad of one player, checked against the squad restrictions.</summary>
     Squad = 1,
+
+    /// <summary>D17: print of the Clubs match sheet (lineups, goals, assists and man of the match).</summary>
+    Sheet = 2,
 }
 
 /// <summary>Private evidence of a result (DP-09): score photo stored privately, or a link to the recording.</summary>
@@ -335,6 +338,10 @@ public sealed class MatchEvidence
             CreatedAt = now,
             ExpiresAt = now.AddYears(1),
         };
+
+    /// <summary>D17: private print of the Clubs match sheet.</summary>
+    public static MatchEvidence SheetPhoto(Guid matchId, byte[] webp, DateTimeOffset now) =>
+        new() { Id = Guid.CreateVersion7(), MatchId = matchId, Image = webp, Kind = EvidenceKind.Sheet, CreatedAt = now, ExpiresAt = now.AddYears(1) };
 
     public static MatchEvidence Link(Guid matchId, string url, DateTimeOffset now)
     {

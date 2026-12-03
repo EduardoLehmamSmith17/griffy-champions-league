@@ -20,6 +20,9 @@ export const keys = {
   teams: ['teams'] as const,
 };
 
+/** D17: match sheets of a championship. */
+export const sheetsKey = (seasonId: string) => ['sheets', seasonId] as const;
+
 /** D14: Clubs teams. */
 export const useTeams = () =>
   useQuery({ queryKey: keys.teams, queryFn: () => apiFetch<Team[]>('/api/teams') });

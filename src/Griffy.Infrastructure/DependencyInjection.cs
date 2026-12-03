@@ -54,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<ParticipantService>();
         services.AddScoped<UltimateTeamService>();
         services.AddScoped<Griffy.Application.Teams.TeamService>();
+        services.AddScoped<Griffy.Application.Teams.IndividualStatsService>();
         services.AddScoped<SeasonService>();
         services.AddScoped<DrawService>();
         services.AddScoped<KnockoutService>();

@@ -15,7 +15,8 @@ import {
 import { Link } from '@tanstack/react-router';
 import { Badge, Card, EmptyState, PageHeader, PlayerChip } from '@griffy/ui';
 import { CalendarLink } from './calendar-link';
-import { useCurrentSeason, usePeople, useStandings } from './data';
+import { useCurrentSeason, usePeople, useStandings, useStats } from './data';
+import { IndividualHighlights } from './individual-stats';
 import { SeasonProgress } from './results-page';
 import type { PublicPage } from './navigation';
 
@@ -39,6 +40,7 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
   const { manifest, seasons, current } = useCurrentSeason();
   const standings = useStandings();
   const personOf = usePeople(current?.id);
+  const stats = useStats();
 
   if (manifest.isPending || (manifest.isSuccess && seasons.isPending)) {
     return (
@@ -68,6 +70,8 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
   const ultimateTeam = modality === 'UltimateTeam';
   const clubs = modality === 'Clubs';
   const schedule = seasonSchedule(current);
+  // D17: only present when the Clubs championship publishes individual statistics.
+  const individual = stats.data?.seasons.find((s) => s.seasonId === current.id)?.individual;
 
   return (
     <>
@@ -269,6 +273,7 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
           )}
         </Card>
       </div>
+      {clubs && individual ? <IndividualHighlights individual={individual} personOf={personOf} /> : null}
     </>
   );
 }

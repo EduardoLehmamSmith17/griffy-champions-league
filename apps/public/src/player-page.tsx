@@ -36,6 +36,8 @@ export function PlayerPage() {
     .find((s) => s.seasonId === current?.id)
     ?.players.find((p) => p.participantId === player.id);
   const career = stats.data?.career.players.find((p) => p.participantId === player.id);
+  // D17: individual Clubs numbers (sheets) across championships with individual statistics.
+  const clubsCareer = stats.data?.clubsCareer?.find((p) => p.participantId === player.id);
   // D14: Clubs teams the player is in (squads published in teams.json).
   const clubsTeams = (teams.data?.teams ?? []).filter((t) =>
     t.seasons.some((s) => s.roster.some((r) => r.participantId === player.id)),
@@ -142,6 +144,27 @@ export function PlayerPage() {
           )}
         </Card>
       </div>
+      {clubsCareer ? (
+        <Card className="mt-4 flex flex-col gap-3" data-testid="clubs-career">
+          <h2 className="font-display text-lg font-semibold">Carreira no Clubs</h2>
+          <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
+            {(
+              [
+                ['Campeonatos', clubsCareer.championships],
+                ['Jogos', clubsCareer.matches],
+                ['Gols', clubsCareer.goals],
+                ['Assistências', clubsCareer.assists],
+                ['Craque da partida', clubsCareer.manOfTheMatch],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="rounded-lg bg-charcoal-900 px-3 py-2">
+                <dt className="text-xs text-charcoal-400">{label}</dt>
+                <dd className="font-display text-xl font-bold text-gold-300">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+      ) : null}
       <BreakdownTable title="Por versão do jogo" label="Versão" rows={versions} />
       <BreakdownTable title="Por modalidade" label="Modalidade" rows={modalities} />
     </>

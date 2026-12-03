@@ -1,7 +1,9 @@
 using Griffy.Application.Common;
+using Griffy.Application.Teams;
 using Griffy.Domain.Competition;
 using Griffy.Domain.Competition.Engine;
 using Griffy.Domain.Matches;
+using Griffy.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
 namespace Griffy.Application.Publishing;
@@ -18,7 +20,9 @@ public sealed record PublicStats(
     PublicStatsBlock Career,
     IReadOnlyList<PublicVersionStats> Versions,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<PublicModalityStats>? Modalities = null)
+    IReadOnlyList<PublicModalityStats>? Modalities = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<PublicClubsCareer>? ClubsCareer = null)
 {
     public const int CurrentSchemaVersion = 1;
     public const string Key = "stats.json";
@@ -26,7 +30,31 @@ public sealed record PublicStats(
 
 public sealed record PublicStatsBlock(IReadOnlyList<PublicPlayerStats> Players, PublicHighlights Highlights);
 
-public sealed record PublicSeasonStats(Guid SeasonId, IReadOnlyList<PublicPlayerStats> Players, PublicHighlights Highlights);
+public sealed record PublicSeasonStats(
+    Guid SeasonId,
+    IReadOnlyList<PublicPlayerStats> Players,
+    PublicHighlights Highlights,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    PublicIndividualStats? Individual = null);
+
+/// <summary>
+/// D17 individual statistics of a Clubs championship (only when the organizer turned them on; otherwise the block
+/// is left out of the JSON). Rankings come from the sheets that add up to the official score.
+/// </summary>
+public sealed record PublicIndividualStats(IReadOnlyList<PublicIndividualPlayer> Players, IReadOnlyList<PublicGoalkeeper> Goalkeepers, PublicAllStars AllStars);
+
+public sealed record PublicIndividualPlayer(Guid ParticipantId, Guid TeamId, int Matches, int Goals, int Assists, int ManOfTheMatch);
+
+/// <summary>Least conceded ranking: average per match, at least half of the team's played matches.</summary>
+public sealed record PublicGoalkeeper(Guid ParticipantId, Guid TeamId, int Matches, int GoalsConceded, decimal Average);
+
+/// <param name="Source">"auto" (suggested by the numbers) or "organizer" (adjusted before publishing).</param>
+public sealed record PublicAllStars(string Source, IReadOnlyList<PublicAllStar> Players);
+
+public sealed record PublicAllStar(Guid ParticipantId, string Position);
+
+/// <summary>D17 individual career of a player across official Clubs championships with individual statistics.</summary>
+public sealed record PublicClubsCareer(Guid ParticipantId, int Championships, int Matches, int Goals, int Assists, int ManOfTheMatch);
 
 /// <summary>
 /// D12: totals per modality, so rankings can be separated (Ultimate Team never mixes into real clubs without asking).
@@ -90,13 +118,22 @@ public static class PublicStatsBuilder
         var demoParticipants = includeDemo ? [] : await db.Participants.AsNoTracking().Where(p => p.IsDemo).Select(p => p.Id).ToHashSetAsync(ct);
 
         var bySeason = seasons.ToDictionary(s => s.Id, s => ToStatMatches(s, matches.Where(m => m.SeasonId == s.Id), demoParticipants));
+        var individual = new Dictionary<Guid, SeasonIndividual>();
+        foreach (var season in seasons.Where(SheetRules.IsOn))
+        {
+            individual[season.Id] = await IndividualStatsService.LoadAsync(db, season, ct);
+        }
+
+        var clubsCareer = ClubsCareer(seasons.Where(s => !s.IsDemo && s.Category != CompetitionCategory.Friendly && individual.ContainsKey(s.Id))
+            .Select(s => individual[s.Id]));
         // Career numbers are individual: Clubs championships (team competitors) stay out until DP-31 is decided.
         var real = seasons.Where(s => !s.IsDemo && s.Category != CompetitionCategory.Friendly && s.Modality != Modality.Clubs).ToList();
 
         return new PublicStats(
             PublicStats.CurrentSchemaVersion,
             now,
-            seasons.Select(s => Block(bySeason[s.Id], (players, highlights) => new PublicSeasonStats(s.Id, players, highlights))).ToList(),
+            seasons.Select(s => Block(bySeason[s.Id], (players, highlights) =>
+                new PublicSeasonStats(s.Id, players, highlights, individual.TryGetValue(s.Id, out var data) ? Individual(data) : null))).ToList(),
             Block(real.SelectMany(s => bySeason[s.Id]), (players, highlights) => new PublicStatsBlock(players, highlights)),
             real.GroupBy(s => s.GameVersionId)
                 .Select(g => Block(g.SelectMany(s => bySeason[s.Id]), (players, highlights) => new PublicVersionStats(versions.GetValueOrDefault(g.Key, "?"), players, highlights)))
@@ -106,8 +143,25 @@ public static class PublicStatsBuilder
                 ? null
                 : real.GroupBy(x => x.Modality).OrderBy(g => g.Key)
                     .Select(g => Block(g.SelectMany(x => bySeason[x.Id]), (players, highlights) => new PublicModalityStats(g.Key.ToString(), players, highlights)))
-                    .ToList());
+                    .ToList(),
+            clubsCareer.Count == 0 ? null : clubsCareer);
     }
+
+    private static PublicIndividualStats Individual(SeasonIndividual data) => new(
+        data.Summary.Players.Select(p => new PublicIndividualPlayer(p.ParticipantId, p.TeamId, p.Matches, p.Goals, p.Assists, p.ManOfTheMatch)).ToList(),
+        data.Summary.Goalkeepers.Select(g => new PublicGoalkeeper(g.ParticipantId, g.TeamId, g.Matches, g.GoalsConceded, g.Average)).ToList(),
+        data.Selection is { } selection
+            ? new PublicAllStars("organizer", selection.Players.Select(p => new PublicAllStar(p.ParticipantId, p.Position.ToString())).ToList())
+            : new PublicAllStars("auto", data.Summary.AllStars.Select(p => new PublicAllStar(p.ParticipantId, p.Position.ToString())).ToList()));
+
+    private static List<PublicClubsCareer> ClubsCareer(IEnumerable<SeasonIndividual> seasons) =>
+        seasons.SelectMany(s => s.Summary.Players)
+            .GroupBy(p => p.ParticipantId)
+            .Select(g => new PublicClubsCareer(g.Key, g.Count(), g.Sum(p => p.Matches), g.Sum(p => p.Goals), g.Sum(p => p.Assists), g.Sum(p => p.ManOfTheMatch)))
+            .OrderByDescending(p => p.Goals)
+            .ThenByDescending(p => p.Assists)
+            .ThenBy(p => p.ParticipantId)
+            .ToList();
 
     /// <summary>Official results only (confirmed, corrected or walkover); voided and scheduled matches are ignored.</summary>
     public static List<StatMatch> ToStatMatches(Season season, IEnumerable<Match> matches, IReadOnlySet<Guid> excluded) =>

@@ -1064,6 +1064,18 @@ function ClubsRulesForm({
           onChange={(e) => set({ goalkeeperRequired: e.target.checked })}
         />
       </div>
+      <div className="flex items-end gap-1 pb-2">
+        <Checkbox
+          id="cr-individual"
+          label="Estatísticas individuais"
+          checked={value.individualStats}
+          onChange={(e) => set({ individualStats: e.target.checked })}
+        />
+        <Hint label="">
+          Súmula por partida (escalação, gols, assistências, gols contra e craque) com print. Gera artilharia,
+          assistências, goleiro menos vazado e seleção do campeonato. Desligado por padrão.
+        </Hint>
+      </div>
     </fieldset>
   );
 }

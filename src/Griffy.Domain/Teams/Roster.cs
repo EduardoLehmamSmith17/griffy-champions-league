@@ -29,7 +29,8 @@ public sealed record ClubsRules(
     int? MaxRoster = null,
     bool GoalkeeperRequired = false,
     DateOnly? TransferWindowStart = null,
-    DateOnly? TransferWindowEnd = null)
+    DateOnly? TransferWindowEnd = null,
+    bool IndividualStats = false)
 {
     public const int MaxSquad = 40;
 
