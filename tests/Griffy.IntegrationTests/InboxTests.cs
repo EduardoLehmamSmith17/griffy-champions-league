@@ -128,6 +128,7 @@ public sealed class InboxTests(ApiWithDatabase api) : IClassFixture<ApiWithDatab
         Submit(revoked, Registration(season.Id, teams[1].Id, "Fila Depois Da Revogação"), createdAt: later);
         Submit(Guid.CreateVersion7(), Registration(season.Id, teams[1].Id, "Fila Convite Desconhecido"));
         var before = await PublishedTextAsync();
+        var mine = api.Inbox.Queue.Select(q => q.Id).ToHashSet(); // the class shares one database with other tests
 
         var pull = await api.ReadAsync<PullResultDto>(await client.PostAsync("/api/inbox/pull", null, Ct));
         pull.ShouldBe(new PullResultDto(3, 8, 0));
@@ -137,9 +138,9 @@ public sealed class InboxTests(ApiWithDatabase api) : IClassFixture<ApiWithDatab
         // Pending and refused items are private: no participant, no squad entry, no published change.
         (await PublishedTextAsync()).ShouldBe(before);
         (await client.GetStringAsync("/api/participants", Ct)).ShouldNotContain("Fila Convidado");
-        var pending = await api.ReadAsync<List<InboxItemDto>>(await client.GetAsync("/api/inbox?status=Pending", Ct));
+        var pending = (await api.ReadAsync<List<InboxItemDto>>(await client.GetAsync("/api/inbox?status=Pending", Ct))).Where(i => mine.Contains(i.Id));
         pending.Select(i => i.Id).ShouldBe([accepted, rejected, crestId], ignoreOrder: true);
-        var refused = await api.ReadAsync<List<InboxItemDto>>(await client.GetAsync("/api/inbox?status=Rejected", Ct));
+        var refused = (await api.ReadAsync<List<InboxItemDto>>(await client.GetAsync("/api/inbox?status=Rejected", Ct))).Where(i => mine.Contains(i.Id)).ToList();
         refused.Count.ShouldBe(8);
         refused.ShouldAllBe(i => i.Reason!.StartsWith("Recusado na revalidação", StringComparison.Ordinal) && !i.HasImage);
         refused.ShouldAllBe(i => i.Payload.ValueKind == JsonValueKind.Object && !i.Payload.EnumerateObject().Any());
@@ -170,6 +171,70 @@ public sealed class InboxTests(ApiWithDatabase api) : IClassFixture<ApiWithDatab
         var no = await api.ReadAsync<InboxItemDto>(await client.PostAsJsonAsync($"/api/inbox/{rejected}/reject", new RejectInput("Nome não confere."), ApiWithDatabase.Json, Ct));
         no.Status.ShouldBe(InboxStatus.Rejected);
         (await PublishedTextAsync()).ShouldNotContain("Fila Convidado Dois");
+    }
+
+    [Fact]
+    public async Task Captain_players_link_squad_status_team_data_and_revocation_cascade()
+    {
+        var (client, season, teams) = await SetupAsync("Capitão");
+        var captainCreated = await api.ReadAsync<InviteCreatedDto>(await client.PostAsJsonAsync("/api/invites",
+            new InviteInput(season.Id, teams[0].Id, InviteKind.Captain), ApiWithDatabase.Json, Ct));
+        var captain = captainCreated.Invite.Id;
+        (await client.PostAsJsonAsync("/api/invites", new InviteInput(season.Id, teams[0].Id, InviteKind.Competitor), ApiWithDatabase.Json, Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.BadRequest); // Clubs uses the captain link for check-in and result
+
+        // The Worker created a players link for the captain; the local API learns it on the pull, before the
+        // registrations sent through it.
+        var players = Guid.CreateVersion7();
+        Submit(captain, new Dictionary<string, object?>
+        {
+            ["kind"] = "PlayerInvite",
+            ["seasonId"] = season.Id,
+            ["teamId"] = teams[0].Id,
+            ["inviteId"] = players,
+            ["expiresAt"] = captainCreated.Invite.ExpiresAt.ToUnixTimeMilliseconds(),
+            ["maxUses"] = 10,
+        }, createdAt: DateTimeOffset.UtcNow.AddSeconds(-10).ToUnixTimeMilliseconds());
+        var first = Submit(players, Registration(season.Id, teams[0].Id, "Capitão Jogador Um"));
+        var copy = Submit(players, Registration(season.Id, teams[0].Id, "Capitão Jogador Um")); // same gamertag twice
+        var profile = Submit(captain, new Dictionary<string, object?>
+        {
+            ["kind"] = "TeamProfile",
+            ["seasonId"] = season.Id,
+            ["teamId"] = teams[0].Id,
+            ["name"] = "Capitão Renomeado",
+            ["shortName"] = "CRN",
+            ["primaryColor"] = "#112233",
+            ["secondaryColor"] = null,
+        });
+        (await api.ReadAsync<PullResultDto>(await client.PostAsync("/api/inbox/pull", null, Ct))).ShouldBe(new PullResultDto(3, 0, 0, 1));
+
+        var invites = await api.ReadAsync<List<InviteDto>>(await client.GetAsync($"/api/invites?seasonId={season.Id}", Ct));
+        var derived = invites.Single(i => i.Id == players);
+        derived.FromCaptain.ShouldBeTrue();
+        derived.Kind.ShouldBe(InviteKind.Player);
+        derived.Received.ShouldBe(2);
+
+        // Duplicates are flagged for the organizer, never decided by the machine.
+        var pending = await api.ReadAsync<List<InboxItemDto>>(await client.GetAsync("/api/inbox?status=Pending", Ct));
+        pending.Single(i => i.Id == copy).Warnings.ShouldNotBeNull().ShouldNotBeEmpty();
+
+        await api.ReadAsync<InboxItemDto>(await client.PostAsync($"/api/inbox/{first}/approve", null, Ct));
+        (await client.PostAsync($"/api/inbox/{copy}/approve", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest); // already in a squad
+        await api.ReadAsync<InboxItemDto>(await client.PostAsJsonAsync($"/api/inbox/{copy}/reject", new RejectInput("Inscrição repetida."), ApiWithDatabase.Json, Ct));
+        await api.ReadAsync<InboxItemDto>(await client.PostAsync($"/api/inbox/{profile}/approve", null, Ct));
+        (await api.ReadAsync<List<TeamDto>>(await client.GetAsync("/api/teams", Ct))).Single(t => t.Id == teams[0].Id).Name.ShouldBe("Capitão Renomeado");
+        (await PublishedTextAsync()).ShouldContain("Capitão Jogador Um"); // eligible on the public site
+
+        // Captain and players see the squad status through the Worker receipts.
+        api.Inbox.Reported.ShouldContain(r => r.Id == first && r.Status == "approved");
+        api.Inbox.Reported.ShouldContain(r => r.Id == copy && r.Status == "rejected" && r.Reason == "Inscrição repetida.");
+
+        // Revoking the captain link revokes the players link too, here and in the Worker.
+        await api.ReadAsync<InviteDto>(await client.PostAsync($"/api/invites/{captain}/revoke", null, Ct));
+        api.Inbox.Registered.ShouldContain(r => r.Id == players && r.RevokedAt != null);
+        Submit(players, Registration(season.Id, teams[0].Id, "Capitão Depois Da Revogação"), createdAt: DateTimeOffset.UtcNow.AddMinutes(1).ToUnixTimeMilliseconds());
+        (await api.ReadAsync<PullResultDto>(await client.PostAsync("/api/inbox/pull", null, Ct))).ShouldBe(new PullResultDto(0, 1, 0, 0));
     }
 
     private static Dictionary<string, object?> Registration(Guid season, Guid team, string name) => new()

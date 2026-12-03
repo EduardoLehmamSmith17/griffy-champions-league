@@ -17,7 +17,8 @@ public sealed class ManifestPublisher(
     TimeProvider timeProvider,
     IAppDbContext? db = null,
     Griffy.Application.Arts.IArtRenderer? renderer = null,
-    PublishedState? state = null)
+    PublishedState? state = null,
+    PublicWrite? publicWrite = null)
 {
     public const string LeagueName = "Griffy Champions League";
 
@@ -129,7 +130,8 @@ public sealed class ManifestPublisher(
             now,
             league,
             CurrentSeason: currentSeason?.ToString(),
-            Files: files);
+            Files: files,
+            PublicWrite: publicWrite);
 
         await storage.PutAsync(PublicManifest.Key, PublicJson.Serialize(manifest), PublicJson.ContentType, PublicJson.ManifestCacheControl, cancellationToken);
         return manifest;

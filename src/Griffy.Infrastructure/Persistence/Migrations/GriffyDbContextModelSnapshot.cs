@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203032030_InvitesAndInbox";
+    public override string LastMigrationId => "20261203041033_PublicFlows";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -653,6 +653,9 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid");
 
+                b.Property<bool>("Automatic")
+                    .HasColumnType("boolean");
+
                 b.Property<DateTimeOffset?>("DecidedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -665,6 +668,9 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Kind")
                     .HasColumnType("integer");
 
+                b.Property<Guid?>("MatchId")
+                    .HasColumnType("uuid");
+
                 b.Property<string>("Payload")
                     .IsRequired()
                     .HasColumnType("jsonb");
@@ -676,6 +682,9 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(400)
                     .HasColumnType("character varying(400)");
 
+                b.Property<DateTimeOffset?>("ReportedAt")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<int>("Status")
                     .HasColumnType("integer");
 
@@ -685,6 +694,8 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("InviteId");
+
+                b.HasIndex("MatchId");
 
                 b.HasIndex("Status", "SubmittedAt");
 
@@ -708,6 +719,9 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("MaxUses")
                     .HasColumnType("integer");
 
+                b.Property<Guid?>("ParentId")
+                    .HasColumnType("uuid");
+
                 b.Property<DateTimeOffset?>("RevokedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -719,11 +733,33 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("TeamId");
+                b.HasIndex("ParentId");
 
                 b.HasIndex("SeasonId", "TeamId");
 
                 b.ToTable("invites", "griffy");
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Inbox.MatchCheckIn", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("CompetitorId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("MatchId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("MatchId", "CompetitorId")
+                    .IsUnique();
+
+                b.ToTable("match_check_ins", "griffy");
             });
 
         modelBuilder.Entity("Griffy.Domain.Matches.Match", b =>
@@ -1297,11 +1333,14 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("SeasonId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
+            });
 
-                b.HasOne("Griffy.Domain.Teams.Team", null)
+        modelBuilder.Entity("Griffy.Domain.Inbox.MatchCheckIn", b =>
+            {
+                b.HasOne("Griffy.Domain.Matches.Match", null)
                     .WithMany()
-                    .HasForeignKey("TeamId")
-                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasForeignKey("MatchId")
+                    .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
 

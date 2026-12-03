@@ -25,6 +25,7 @@ const RegulationPage = lazy(() => import('./pages/regulation').then((m) => ({ de
 const AuditPage = lazy(() => import('./pages/audit').then((m) => ({ default: m.AuditPage })));
 const BackupsPage = lazy(() => import('./pages/audit').then((m) => ({ default: m.BackupsPage })));
 const TeamsPage = lazy(() => import('./pages/teams').then((m) => ({ default: m.TeamsPage })));
+const InboxPage = lazy(() => import('./pages/inbox').then((m) => ({ default: m.InboxPage })));
 const CalendarPage = lazy(() => import('./pages/calendar').then((m) => ({ default: m.CalendarPage })));
 
 const pages: Record<string, ComponentType<PageProps>> = {
@@ -36,6 +37,7 @@ const pages: Record<string, ComponentType<PageProps>> = {
   '/campeonatos': SeasonsPage,
   '/sorteio': DrawPage,
   '/calendario': CalendarPage,
+  '/inscricoes': InboxPage,
   '/regulamento': RegulationPage,
   '/transparencia': AuditPage,
   '/backups': BackupsPage,

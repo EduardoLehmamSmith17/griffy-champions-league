@@ -35,7 +35,18 @@ public sealed record PublicSeason(
     PublicClubsRules? ClubsRules = null);
 
 /// <summary>D16 event type and schedule rules. Left out for MVP 1 championships (multi-day real clubs with defaults).</summary>
-public sealed record PublicSchedule(string EventType, int ToleranceMinutes, int MaxIntervalMinutes, int MatchMinutes, int RosterDeadlineHours);
+/// <param name="CheckInMinutes">D18: present only when the championship uses check-in.</param>
+/// <param name="CompetitorResults">D18: present (true) only when captains/participants send results.</param>
+public sealed record PublicSchedule(
+    string EventType,
+    int ToleranceMinutes,
+    int MaxIntervalMinutes,
+    int MatchMinutes,
+    int RosterDeadlineHours,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    int? CheckInMinutes = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    bool? CompetitorResults = null);
 
 /// <summary>D14 squad parameters of a Clubs championship (null limits mean "no limit").</summary>
 /// <param name="IndividualStats">D17: true when the championship publishes individual statistics (left out otherwise).</param>
@@ -201,7 +212,8 @@ public static class PublicSeasonsBuilder
     private static PublicSchedule? Schedule(Season s) =>
         s.Modality == Modality.RealClubs && s.EventType == EventType.MultiDay && s.ScheduleOverrides is null
             ? null
-            : new PublicSchedule(s.EventType.ToString(), s.Schedule.ToleranceMinutes, s.Schedule.MaxIntervalMinutes, s.Schedule.MatchMinutes, s.Schedule.RosterDeadlineHours);
+            : new PublicSchedule(s.EventType.ToString(), s.Schedule.ToleranceMinutes, s.Schedule.MaxIntervalMinutes, s.Schedule.MatchMinutes, s.Schedule.RosterDeadlineHours,
+                s.Schedule.CheckInMinutes > 0 ? s.Schedule.CheckInMinutes : null, s.Schedule.CompetitorResults ? true : null);
 
     private static PublicPrize? Prize(Division division) =>
         Griffy.Domain.Competition.Engine.PrizeSplit.Calculate(division.Config.EntryFeeCents, division.Registrations.Count) is { } p

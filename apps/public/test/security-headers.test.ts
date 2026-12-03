@@ -1,6 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildContentSecurityPolicy, buildHeadersFile, normalizeDataOrigin } from '../security-headers';
+import {
+  buildContentSecurityPolicy,
+  buildHeadersFile,
+  normalizeDataOrigin,
+  normalizeInboxOrigin,
+} from '../security-headers';
 
 describe('public site security headers (D10)', () => {
   const file = buildHeadersFile({ dataOrigin: 'https://data.example.com' });
@@ -33,6 +38,25 @@ describe('public site security headers (D10)', () => {
     expect(normalizeDataOrigin(undefined)).toBeUndefined();
     expect(() => normalizeDataOrigin('http://data.example.com')).toThrow();
     expect(() => normalizeDataOrigin("https://x.com; script-src 'unsafe-inline'")).toThrow();
+  });
+
+  it('without public write the CSP allows no Worker, Turnstile or frame', () => {
+    const csp = buildContentSecurityPolicy({ dataOrigin: 'https://data.example.com' });
+    expect(csp).not.toContain('challenges.cloudflare.com');
+    expect(csp).not.toContain('frame-src');
+  });
+
+  it('public write allows exactly the inbox origin and Turnstile (ADR-007)', () => {
+    const csp = buildContentSecurityPolicy({
+      dataOrigin: 'https://data.example.com',
+      inboxOrigin: normalizeInboxOrigin('https://inbox.example.workers.dev/v1'),
+    });
+    expect(csp).toContain("script-src 'self' https://challenges.cloudflare.com;");
+    expect(csp).toContain("connect-src 'self' https://data.example.com https://inbox.example.workers.dev;");
+    expect(csp).toContain('frame-src https://challenges.cloudflare.com;');
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).not.toContain('unsafe-inline');
+    expect(() => normalizeInboxOrigin('http://inbox.example.com')).toThrow();
   });
 
   it('only the preview build (staging) asks search engines not to index', () => {

@@ -15,6 +15,8 @@ public sealed class FakeInboxClient : IInboxClient
 
     public List<Guid> Acked { get; } = [];
 
+    public List<RemoteReceipt> Reported { get; } = [];
+
     public bool IsConfigured => true;
 
     public Task RegisterInvitesAsync(IReadOnlyList<RemoteInvite> invites, CancellationToken ct)
@@ -41,6 +43,16 @@ public sealed class FakeInboxClient : IInboxClient
         {
             return Task.FromResult(Images[submissionId]);
         }
+    }
+
+    public Task ReportAsync(IReadOnlyList<RemoteReceipt> receipts, CancellationToken ct)
+    {
+        lock (_gate)
+        {
+            Reported.AddRange(receipts);
+        }
+
+        return Task.CompletedTask;
     }
 
     public Task AckAsync(IReadOnlyList<Guid> ids, CancellationToken ct)

@@ -150,6 +150,17 @@ public static class RegulationText
             lines.Add(season.EventType == EventType.ShortTournament
                 ? "Jogadores podem ser inscritos no elenco até o início do evento."
                 : $"Jogadores podem ser inscritos no elenco até **{s.RosterDeadlineHours} h** antes de cada jogo do time; quem entra depois só joga as partidas seguintes.");
+            lines.Add("Cada capitão recebe um link pessoal para completar o time e inscrever jogadores; toda inscrição passa pela aprovação da organização antes de valer.");
+        }
+
+        if (s.CheckInMinutes > 0)
+        {
+            lines.Add($"Check-in: abre **{s.CheckInMinutes} min** antes do horário e fecha ao fim da tolerância. {(season.Modality == Modality.Clubs ? "O capitão" : "O participante")} faz o check-in pelo seu link; quem fez check-in é a referência da organização para confirmar um WO.");
+        }
+
+        if (s.CompetitorResults)
+        {
+            lines.Add($"Resultado: {(season.Modality == Modality.Clubs ? "cada capitão" : "cada participante")} envia o placar com o print da tela final pelo seu link. Placares iguais dos dois lados valem na hora; se divergirem, a organização decide pelas provas.");
         }
 
         return lines;

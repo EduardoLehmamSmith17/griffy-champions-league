@@ -44,6 +44,10 @@ public static class DependencyInjection
         services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
         services.AddSingleton<IArtRenderer, SkiaArtRenderer>();
         services.AddSingleton(new ShareOptions(ShareLink(publishing.SiteUrl)));
+        if (Griffy.Application.Publishing.PublicWrite.From(publishing.InboxUrl, publishing.TurnstileSiteKey) is { } publicWrite)
+        {
+            services.AddSingleton(publicWrite);
+        }
 
         services.AddSingleton<PublishedState>();
         services.AddSingleton<PublicationScheduler>();

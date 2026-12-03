@@ -22,7 +22,11 @@ public sealed record PublicStats(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyList<PublicModalityStats>? Modalities = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<PublicClubsCareer>? ClubsCareer = null)
+    IReadOnlyList<PublicClubsCareer>? ClubsCareer = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    PublicStatsBlock? ClubsPlayerCareer = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    PublicStatsBlock? CombinedCareer = null)
 {
     public const int CurrentSchemaVersion = 1;
     public const string Key = "stats.json";
@@ -126,8 +130,17 @@ public static class PublicStatsBuilder
 
         var clubsCareer = ClubsCareer(seasons.Where(s => !s.IsDemo && s.Category != CompetitionCategory.Friendly && individual.ContainsKey(s.Id))
             .Select(s => individual[s.Id]));
-        // Career numbers are individual: Clubs championships (team competitors) stay out until DP-31 is decided.
+        // 1x1 career (real clubs and Ultimate Team): the competitor is the player.
         var real = seasons.Where(s => !s.IsDemo && s.Category != CompetitionCategory.Friendly && s.Modality != Modality.Clubs).ToList();
+        // DP-31 (03/12/2026): Clubs numbers of each player who played (team results in the matches they played),
+        // shown apart from the 1x1 career and summed with it on the profile.
+        var officialClubs = seasons.Where(s => !s.IsDemo && s.Category != CompetitionCategory.Friendly && s.Modality == Modality.Clubs).ToList();
+        var clubs = await ClubsHistory.LoadAsync(db, officialClubs, matches, demoParticipants, ct);
+        var clubsPlayers = clubs.Values.SelectMany(c => c.Players).ToHashSet();
+        var clubsMatches = clubs.Values.SelectMany(c => c.PlayerMatches).ToList();
+        var teamIds = officialClubs.SelectMany(s => s.Divisions).SelectMany(d => d.Registrations).Select(r => r.ParticipantId).ToHashSet();
+        PublicStatsBlock? PlayersOnly(IEnumerable<StatMatch> statMatches) => Block(statMatches, (players, highlights) =>
+            new PublicStatsBlock(players.Where(p => !teamIds.Contains(p.ParticipantId)).ToList(), highlights));
 
         return new PublicStats(
             PublicStats.CurrentSchemaVersion,
@@ -144,7 +157,9 @@ public static class PublicStatsBuilder
                 : real.GroupBy(x => x.Modality).OrderBy(g => g.Key)
                     .Select(g => Block(g.SelectMany(x => bySeason[x.Id]), (players, highlights) => new PublicModalityStats(g.Key.ToString(), players, highlights)))
                     .ToList(),
-            clubsCareer.Count == 0 ? null : clubsCareer);
+            clubsCareer.Count == 0 ? null : clubsCareer,
+            clubsPlayers.Count == 0 ? null : PlayersOnly(clubsMatches),
+            clubsPlayers.Count == 0 ? null : PlayersOnly(real.SelectMany(s => bySeason[s.Id]).Concat(clubsMatches)));
     }
 
     private static PublicIndividualStats Individual(SeasonIndividual data) => new(

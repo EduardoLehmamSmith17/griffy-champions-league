@@ -48,6 +48,15 @@ public sealed class HttpInboxClient : IInboxClient, IDisposable
         return await response.Content.ReadAsByteArrayAsync(ct);
     }
 
+    public async Task ReportAsync(IReadOnlyList<RemoteReceipt> receipts, CancellationToken ct)
+    {
+        foreach (var page in receipts.Chunk(200))
+        {
+            using var response = await Http.PutAsJsonAsync("/v1/admin/receipts", new { items = page }, Json, ct);
+            EnsureOk(response);
+        }
+    }
+
     public async Task AckAsync(IReadOnlyList<Guid> ids, CancellationToken ct)
     {
         foreach (var page in ids.Chunk(100))

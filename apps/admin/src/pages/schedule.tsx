@@ -45,6 +45,9 @@ export function MatchSchedule({
     },
   });
   const scheduled = match.state === 'Scheduled';
+  const checkedIn = match.checkedIn ?? [];
+  const present = [match.home, match.away].filter((side) => checkedIn.includes(side.participantId));
+  const suggested = present.length === 1 ? present[0] : undefined;
 
   return (
     <div className="flex flex-col gap-2 text-xs" data-testid="match-schedule">
@@ -59,6 +62,19 @@ export function MatchSchedule({
             <AlarmClock aria-hidden="true" className="size-3" /> WO pendente
           </Badge>
         ) : null}
+        {checkedIn.length > 0
+          ? [match.home, match.away]
+              .filter((side) => checkedIn.includes(side.participantId))
+              .map((side) => (
+                <Badge
+                  key={side.participantId}
+                  className="border-success text-success"
+                  data-testid="checked-in"
+                >
+                  Check-in: {side.name}
+                </Badge>
+              ))
+          : null}
         {editable && scheduled ? (
           <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => setOpen((o) => !o)}>
             {match.scheduledAt ? 'Mudar horário' : 'Marcar horário'}
@@ -106,11 +122,16 @@ export function MatchSchedule({
       ) : null}
       {editable && match.walkoverPending ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 p-2">
-          <span>Quem compareceu?</span>
+          <span>
+            Quem compareceu?
+            {suggested ? (
+              <span data-testid="walkover-suggestion"> Sugestão: {suggested.name} fez check-in.</span>
+            ) : null}
+          </span>
           {[match.home, match.away].map((side) => (
             <Button
               key={side.participantId}
-              variant="outline"
+              variant={suggested?.participantId === side.participantId ? 'primary' : 'outline'}
               className="px-2 py-1 text-xs"
               disabled={confirm.isPending}
               onClick={() => confirm.mutate(side.participantId)}

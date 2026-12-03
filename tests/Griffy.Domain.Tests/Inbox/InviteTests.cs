@@ -43,4 +43,31 @@ public sealed class InviteTests
         item.Image.ShouldBeNull(); // the private image is dropped once decided
         Should.Throw<DomainValidationException>(() => item.Approve(Now));
     }
+
+    [Fact]
+    public void Players_link_derives_from_an_active_captain_and_never_outlives_it()
+    {
+        var captain = Invite.Create(InviteKind.Captain, Guid.CreateVersion7(), Guid.CreateVersion7(), 72, 20, Now);
+        var players = Invite.Derived(Guid.CreateVersion7(), captain, captain.ExpiresAt, 10, Now);
+        players.Kind.ShouldBe(InviteKind.Player);
+        players.ParentId.ShouldBe(captain.Id);
+        (players.SeasonId, players.TeamId).ShouldBe((captain.SeasonId, captain.TeamId));
+        players.Allows(SubmissionKind.PlayerRegistration).ShouldBeTrue();
+        players.Allows(SubmissionKind.MatchResult).ShouldBeFalse();
+
+        Should.Throw<DomainValidationException>(() => Invite.Derived(Guid.CreateVersion7(), captain, captain.ExpiresAt.AddHours(1), 10, Now));
+        Should.Throw<DomainValidationException>(() => Invite.Derived(Guid.CreateVersion7(), players, captain.ExpiresAt, 10, Now));
+        captain.Revoke(Now);
+        Should.Throw<DomainValidationException>(() => Invite.Derived(Guid.CreateVersion7(), captain, captain.ExpiresAt, 10, Now.AddMinutes(1)));
+    }
+
+    [Fact]
+    public void Competitor_link_only_checks_in_and_sends_results()
+    {
+        var competitor = Invite.Create(InviteKind.Competitor, Guid.CreateVersion7(), Guid.CreateVersion7(), 72, 20, Now);
+        competitor.Allows(SubmissionKind.CheckIn).ShouldBeTrue();
+        competitor.Allows(SubmissionKind.MatchResult).ShouldBeTrue();
+        competitor.Allows(SubmissionKind.PlayerRegistration).ShouldBeFalse();
+        competitor.Allows(SubmissionKind.PlayerInvite).ShouldBeFalse();
+    }
 }

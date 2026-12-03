@@ -35,4 +35,20 @@ describe('public manifest contract', () => {
   it('rejects an unsupported schema version', () => {
     expect(() => parseManifest({ ...(fixture as object), schemaVersion: 2 })).toThrow();
   });
+  it('public write is optional and only accepts an https Worker and a plain site key (ADR-007)', () => {
+    const base = fixture as object;
+    expect(parseManifest(base).publicWrite).toBeUndefined();
+    const ok = { inboxUrl: 'https://inbox.example.workers.dev', turnstileSiteKey: '0x4AAAAAAAexample' };
+    expect(parseManifest({ ...base, publicWrite: ok }).publicWrite?.inboxUrl).toBe(ok.inboxUrl);
+    expect(() =>
+      parseManifest({ ...base, publicWrite: { ...ok, inboxUrl: 'http://inbox.example.com' } }),
+    ).toThrow();
+    expect(() =>
+      parseManifest({ ...base, publicWrite: { ...ok, inboxUrl: 'javascript:alert(1)' } }),
+    ).toThrow();
+    expect(() =>
+      parseManifest({ ...base, publicWrite: { ...ok, turnstileSiteKey: '"><script>' } }),
+    ).toThrow();
+    expect(() => parseManifest({ ...base, publicWrite: { ...ok, secret: 'x' } })).toThrow();
+  });
 });

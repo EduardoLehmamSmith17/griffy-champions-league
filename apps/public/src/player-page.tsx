@@ -52,6 +52,18 @@ export function PlayerPage() {
       stats: m.players.find((p) => p.participantId === player.id),
     }))
     .filter((m) => m.stats);
+  // DP-31: Clubs numbers (team results in the matches the player played) apart from 1x1 and summed.
+  const clubsPlayer = stats.data?.clubsPlayerCareer?.players.find((p) => p.participantId === player.id);
+  const split = clubsPlayer
+    ? [
+        { version: '1x1 (Clubes reais e Ultimate Team)', stats: career },
+        { version: 'Clubs (Pro Clubs)', stats: clubsPlayer },
+        {
+          version: 'Total',
+          stats: stats.data?.combinedCareer?.players.find((p) => p.participantId === player.id),
+        },
+      ].filter((m) => m.stats)
+    : [];
 
   return (
     <>
@@ -165,6 +177,7 @@ export function PlayerPage() {
           </dl>
         </Card>
       ) : null}
+      <BreakdownTable title="1x1, Clubs e total" label="Modalidade" rows={split} />
       <BreakdownTable title="Por versão do jogo" label="Versão" rows={versions} />
       <BreakdownTable title="Por modalidade" label="Modalidade" rows={modalities} />
     </>

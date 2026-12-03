@@ -19,11 +19,12 @@ public static class InboxEndpoints
 
         var inbox = app.MapGroup("/api/inbox");
         inbox.MapGet("/", (InboxStatus? status, InboxService s, CancellationToken ct) => s.ListAsync(status, ct));
-        inbox.MapPost("/pull", (InboxService s, CancellationToken ct) => s.PullAsync(ct));
+        inbox.MapPost("/pull", async (InboxService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.PullAsync(ct))); // check-ins and agreeing results apply at once
         inbox.MapGet("/{id:guid}/image", async (Guid id, InboxService s, CancellationToken ct) =>
             Results.File(await s.ImageAsync(id, ct), "image/webp"));
+        inbox.MapPost("/{id:guid}/reject", (Guid id, RejectInput input, InboxService s, CancellationToken ct) => s.RejectAsync(id, input, ct));
         inbox.MapPost("/{id:guid}/approve", async (Guid id, InboxService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.ApproveAsync(id, ct)));
-        inbox.MapPost("/{id:guid}/reject", (Guid id, RejectInput input, InboxService s, CancellationToken ct) => s.RejectAsync(id, input, ct));
     }
 }

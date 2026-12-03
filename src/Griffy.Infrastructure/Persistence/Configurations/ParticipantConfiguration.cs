@@ -119,8 +119,10 @@ internal sealed class InviteConfiguration : IEntityTypeConfiguration<Griffy.Doma
         builder.HasKey(i => i.Id);
         builder.Property(i => i.Id).ValueGeneratedNever();
         builder.HasIndex(i => new { i.SeasonId, i.TeamId });
+        builder.HasIndex(i => i.ParentId);
         builder.HasOne<Griffy.Domain.Competition.Season>().WithMany().HasForeignKey(i => i.SeasonId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<Griffy.Domain.Teams.Team>().WithMany().HasForeignKey(i => i.TeamId).OnDelete(DeleteBehavior.Restrict);
+        // TeamId is a Clubs team (captain/player links) or a participant (competitor links in 1x1 and Ultimate Team):
+        // no foreign key, the service checks the registration in the championship.
     }
 }
 
@@ -135,6 +137,21 @@ internal sealed class InboxItemConfiguration : IEntityTypeConfiguration<Griffy.D
         builder.Property(i => i.Payload).HasColumnType("jsonb").IsRequired();
         builder.Property(i => i.Reason).HasMaxLength(400);
         builder.HasIndex(i => new { i.Status, i.SubmittedAt });
+        builder.HasIndex(i => i.MatchId);
         builder.HasIndex(i => i.InviteId); // no foreign key: a refused item may name an invite this machine never made
     }
 }
+
+/// <summary>D18 check-ins (one per competitor and match).</summary>
+internal sealed class MatchCheckInConfiguration : IEntityTypeConfiguration<Griffy.Domain.Inbox.MatchCheckIn>
+{
+    public void Configure(EntityTypeBuilder<Griffy.Domain.Inbox.MatchCheckIn> builder)
+    {
+        builder.ToTable("match_check_ins");
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.HasIndex(c => new { c.MatchId, c.CompetitorId }).IsUnique();
+        builder.HasOne<Griffy.Domain.Matches.Match>().WithMany().HasForeignKey(c => c.MatchId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+

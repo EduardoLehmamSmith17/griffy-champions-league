@@ -44,7 +44,8 @@ public sealed record MatchDto(
     string? RoundName,
     int Legs,
     DateTimeOffset? ScheduledAt = null,
-    bool WalkoverPending = false);
+    bool WalkoverPending = false,
+    IReadOnlyList<Guid>? CheckedIn = null);
 
 public sealed record StandingTableDto(Guid DivisionId, string Division, string? Group, IReadOnlyList<StandingRowDto> Rows);
 
@@ -441,6 +442,7 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
         var matchIds = matches.Select(m => m.Id).ToList();
         var evidence = await db.MatchEvidence.AsNoTracking().Where(e => matchIds.Contains(e.MatchId))
             .Select(e => new { e.Id, e.MatchId, IsPhoto = e.Image != null, e.Url, e.CreatedAt, e.ExpiresAt, e.Kind, e.ParticipantId }).ToListAsync(ct);
+        var checkIns = await db.MatchCheckIns.AsNoTracking().Where(c => matchIds.Contains(c.MatchId)).ToListAsync(ct); // D18
 
         MatchSideDto Side(Guid id)
         {
@@ -480,7 +482,8 @@ public sealed class MatchService(IAppDbContext db, IImageProcessor images, TimeP
                 ties.GetValueOrDefault((m.DivisionId, m.TieId ?? string.Empty))?.RoundName,
                 ties.GetValueOrDefault((m.DivisionId, m.TieId ?? string.Empty))?.Legs ?? 1,
                 m.ScheduledAt,
-                m.IsWalkoverPending(now, season.Schedule.ToleranceMinutes));
+                m.IsWalkoverPending(now, season.Schedule.ToleranceMinutes),
+                checkIns.Where(c => c.MatchId == m.Id).Select(c => c.CompetitorId).ToList());
         }).ToList();
     }
 }

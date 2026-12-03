@@ -126,6 +126,12 @@ export const publicStatsSchema = z.strictObject({
     .optional(),
   /** D17: individual career across official Clubs championships with individual statistics. */
   clubsCareer: z.array(publicClubsCareerSchema).optional(),
+  /**
+   * DP-31: Clubs numbers of each player who played (the team's results in the matches the player played) and the sum
+   * with the 1x1 career. Absent while there is no official Clubs championship.
+   */
+  clubsPlayerCareer: z.strictObject(block).optional(),
+  combinedCareer: z.strictObject(block).optional(),
 });
 
 export const publicDashboardSchema = z.strictObject({

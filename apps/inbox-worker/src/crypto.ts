@@ -61,6 +61,38 @@ function parseKeys(json: string): Record<string, string> {
   }
 }
 
+function base64Url(bytes: Uint8Array): string {
+  let text = btoa(String.fromCharCode(...bytes));
+  while (text.endsWith('=')) text = text.slice(0, -1);
+  return text.replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+/**
+ * Signs claims in the fixed order of the local API (InviteSigner). Used only for the players link a captain
+ * creates; the key id is the one of the captain invite, so both sides keep one rotation scheme.
+ */
+export async function signInvite(claims: InviteClaims, keysJson: string): Promise<string | null> {
+  const keys = parseKeys(keysJson);
+  const keyText = Object.hasOwn(keys, claims.kid) ? keys[claims.kid] : undefined;
+  const keyBytes = keyText ? base64Decode(keyText) : null;
+  if (!keyBytes || keyBytes.length < 32) return null;
+  const ordered = {
+    kid: claims.kid,
+    inv: claims.inv,
+    kind: claims.kind,
+    season: claims.season,
+    team: claims.team,
+    exp: claims.exp,
+  };
+  const payload = base64Url(encoder.encode(JSON.stringify(ordered)));
+  const mac = await crypto.subtle.sign(
+    'HMAC',
+    await hmacKey(keyBytes, 'sign'),
+    encoder.encode(`v1.${payload}`),
+  );
+  return `v1.${payload}.${base64Url(new Uint8Array(mac))}`;
+}
+
 /**
  * Verifies a `v1.<claims>.<signature>` invite (HMAC-SHA256 over `v1.<claims>`, Web Crypto verify is constant time).
  * Returns the claims only when the signature, the key id, the schema and the expiry are all valid.

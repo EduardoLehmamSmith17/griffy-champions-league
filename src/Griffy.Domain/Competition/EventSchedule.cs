@@ -20,8 +20,13 @@ public sealed record ScheduleSettings(
     int ToleranceMinutes = ScheduleSettings.DefaultToleranceMinutes,
     int MaxIntervalMinutes = ScheduleSettings.DefaultMaxIntervalMinutes,
     int MatchMinutes = ScheduleSettings.DefaultMatchMinutes,
-    int RosterDeadlineHours = ScheduleSettings.DefaultRosterDeadlineHours)
+    int RosterDeadlineHours = ScheduleSettings.DefaultRosterDeadlineHours,
+    int CheckInMinutes = 0,
+    bool CompetitorResults = false)
 {
+    /// <summary>D18 default when the organizer turns check-in on (decision of 03/12/2026).</summary>
+    public const int DefaultCheckInMinutes = 60;
+
     public const int DefaultToleranceMinutes = 5;
     public const int DefaultMaxIntervalMinutes = 10;
 
@@ -39,8 +44,13 @@ public sealed record ScheduleSettings(
         v.Require(MaxIntervalMinutes is >= 0 and <= 60, "schedule.maxIntervalMinutes", "Intervalo máximo deve ser de 0 a 60 minutos.");
         v.Require(MatchMinutes is >= 5 and <= 180, "schedule.matchMinutes", "Duração da partida deve ser de 5 a 180 minutos.");
         v.Require(RosterDeadlineHours is >= 0 and <= 168, "schedule.rosterDeadlineHours", "Prazo de inscrição deve ser de 0 a 168 horas antes do jogo.");
+        v.Require(CheckInMinutes == 0 || CheckInMinutes is >= 5 and <= 240, "schedule.checkInMinutes", "Check-in deve abrir de 5 a 240 minutos antes (ou ficar desligado).");
         return this;
     }
+
+    /// <summary>D18: check-in is open from kick-off minus the window until kick-off plus the tolerance.</summary>
+    public bool CheckInOpen(DateTimeOffset kickOff, DateTimeOffset at) =>
+        CheckInMinutes > 0 && at >= kickOff.AddMinutes(-CheckInMinutes) && at <= kickOff.AddMinutes(ToleranceMinutes);
 }
 
 /// <summary>Official time zone of the league (PRD: America/Sao_Paulo). Times are stored in UTC.</summary>

@@ -30,6 +30,16 @@ export const publicManifestSchema = z.strictObject({
       .optional(),
   }),
   currentSeason: z.string().min(1).nullable(),
+  /**
+   * MVP 2 (ADR-007): address of the inbox Worker and Turnstile site key (both public), present only when the
+   * organizer configured the public write channel. The CSP of the build must allow the same origin.
+   */
+  publicWrite: z
+    .strictObject({
+      inboxUrl: z.url({ protocol: /^https$/ }).max(200),
+      turnstileSiteKey: z.string().regex(/^[0-9A-Za-z_-]{10,100}$/),
+    })
+    .optional(),
   files: z.record(z.string(), publicFileRefSchema),
 });
 

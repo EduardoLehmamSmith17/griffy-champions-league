@@ -39,6 +39,8 @@ public interface IAppDbContext
 
     DbSet<Griffy.Domain.Inbox.InboxItem> InboxItems { get; }
 
+    DbSet<Griffy.Domain.Inbox.MatchCheckIn> MatchCheckIns { get; }
+
     DbSet<Asset> Assets { get; }
 
     DbSet<Season> Seasons { get; }

@@ -47,6 +47,10 @@ export const publicScheduleSchema = z.strictObject({
   maxIntervalMinutes: z.number().int().min(0).max(60),
   matchMinutes: z.number().int().min(5).max(180),
   rosterDeadlineHours: z.number().int().min(0).max(168),
+  /** D18: check-in opens this many minutes before kick-off (absent = no check-in). */
+  checkInMinutes: z.number().int().min(5).max(240).optional(),
+  /** D18: captains/participants send results through their link (absent = only the organizer). */
+  competitorResults: z.literal(true).optional(),
 });
 export type PublicSchedule = z.infer<typeof publicScheduleSchema>;
 

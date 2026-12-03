@@ -6,6 +6,7 @@ import {
   DatabaseBackup,
   Dices,
   Image,
+  Inbox,
   LayoutDashboard,
   Settings,
   Shield,
@@ -57,6 +58,14 @@ export const adminPages = [
     icon: Trophy,
     description: 'Edições, divisões, formatos, regras e congelamento.',
     emptyTitle: 'Nenhum campeonato criado',
+  },
+  {
+    to: '/inscricoes',
+    label: 'Inscrições',
+    icon: Inbox,
+    description:
+      'Links do capitão e dos participantes e fila de aprovação: nada enviado pelo site vale antes de você aprovar.',
+    emptyTitle: 'Nada na fila',
   },
   {
     to: '/calendario',

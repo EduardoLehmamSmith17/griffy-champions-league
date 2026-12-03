@@ -106,4 +106,15 @@ public sealed class ScheduleTests
         Should.Throw<DomainValidationException>(() => ShortEventGrid.Build(RoundRobin4(), new GridSettings(Start, 20, 11, 1, null), 10));
         Should.Throw<DomainValidationException>(() => ShortEventGrid.Build([], new GridSettings(Start, 20, 5, 1, null), 10));
     }
+
+    [Fact]
+    public void Check_in_window_opens_before_kick_off_and_closes_after_the_tolerance()
+    {
+        var settings = new ScheduleSettings(ToleranceMinutes: 10, CheckInMinutes: 60);
+        settings.CheckInOpen(Start, Start.AddMinutes(-61)).ShouldBeFalse();
+        settings.CheckInOpen(Start, Start.AddMinutes(-60)).ShouldBeTrue();
+        settings.CheckInOpen(Start, Start.AddMinutes(10)).ShouldBeTrue();
+        settings.CheckInOpen(Start, Start.AddMinutes(11)).ShouldBeFalse();
+        new ScheduleSettings(ToleranceMinutes: 10).CheckInOpen(Start, Start).ShouldBeFalse(); // check-in off
+    }
 }

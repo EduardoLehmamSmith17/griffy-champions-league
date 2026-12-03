@@ -48,6 +48,7 @@ jobs:
         run: pnpm --filter @griffy/public build
         env:
           PUBLIC_DATA_ORIGIN: ${{ vars.STAGING_DATA_ORIGIN }}
+          PUBLIC_INBOX_ORIGIN: ${{ vars.STAGING_INBOX_ORIGIN }}
           PUBLIC_PREVIEW: 'true'
       # --branch=mvp2 makes a preview deployment; only --branch=main (deploy-public.yml) updates the production site.
       - name: Deploy preview to Cloudflare Pages

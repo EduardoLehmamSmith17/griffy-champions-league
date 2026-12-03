@@ -904,7 +904,7 @@ function ScheduleForm({
   error: unknown;
   onChange: (value: ScheduleSettings) => void;
 }) {
-  const set = (key: keyof ScheduleSettings, text: string) =>
+  const set = (key: Exclude<keyof ScheduleSettings, 'competitorResults'>, text: string) =>
     onChange({ ...value, [key]: text.trim() ? Number(text) || 0 : defaultSchedule[key] });
   const errorOf = (key: string) => fieldError(error, `schedule.${key}`);
   return (
@@ -963,6 +963,35 @@ function ScheduleForm({
           />
         </Field>
       ) : null}
+      <Field
+        label={
+          <Hint label="Check-in (min)">
+            Quantos minutos antes do horário o check-in abre pelo link do capitão ou do participante. Fecha no
+            horário mais a tolerância. 0 desliga. Sugestão: 60.
+          </Hint>
+        }
+        htmlFor="sc-checkin"
+        error={errorOf('checkInMinutes')}
+      >
+        <TextInput
+          id="sc-checkin"
+          inputMode="numeric"
+          value={value.checkInMinutes}
+          onChange={(e) => set('checkInMinutes', e.target.value)}
+        />
+      </Field>
+      <div className="flex items-end gap-1 pb-2">
+        <Checkbox
+          id="sc-results"
+          label="Resultado pelo link"
+          checked={value.competitorResults}
+          onChange={(e) => onChange({ ...value, competitorResults: e.target.checked })}
+        />
+        <Hint label="">
+          Capitães (Clubs) ou participantes enviam placar e print pelo próprio link. Placar igual dos dois
+          lados vale na hora; divergência fica na fila para você decidir.
+        </Hint>
+      </div>
       {clubs && eventType === 'MultiDay' ? (
         <Field
           label={

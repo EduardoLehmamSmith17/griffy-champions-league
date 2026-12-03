@@ -41,6 +41,8 @@ public sealed class GriffyDbContext(DbContextOptions<GriffyDbContext> options) :
 
     public DbSet<Griffy.Domain.Inbox.InboxItem> InboxItems => Set<Griffy.Domain.Inbox.InboxItem>();
 
+    public DbSet<Griffy.Domain.Inbox.MatchCheckIn> MatchCheckIns => Set<Griffy.Domain.Inbox.MatchCheckIn>();
+
     public DbSet<Asset> Assets => Set<Asset>();
 
     public DbSet<Season> Seasons => Set<Season>();

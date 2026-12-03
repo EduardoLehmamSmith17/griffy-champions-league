@@ -131,6 +131,71 @@ public sealed class MatchSheetTests(ApiWithDatabase api) : IClassFixture<ApiWith
         (await api.ReadAsync<List<MatchSheetDto>>(await client.DeleteAsync($"/api/matches/{match.Id}/sheet", Ct))).ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task Clubs_titles_and_numbers_count_for_each_player_who_played()
+    {
+        var (client, season, teams, players, matches) = await SetupAsync("Carreira", individualStats: true);
+        var (winner, loser) = (teams[0].Id, teams[1].Id);
+        var (winnerKeeper, winnerForward, loserKeeper, loserForward) = (players[0].Id, players[1].Id, players[2].Id, players[3].Id);
+
+        // The winners take both matches 1 x 0; the losing forward is in no sheet (never played).
+        foreach (var match in matches)
+        {
+            var winnerHome = match.Home.ParticipantId == winner;
+            (await client.PostAsJsonAsync($"/api/matches/{match.Id}/confirm", new ScoreInput(winnerHome ? 1 : 0, winnerHome ? 0 : 1, null, null, null), ApiWithDatabase.Json, Ct))
+                .EnsureSuccessStatusCode();
+            var sheet = new SheetInput(
+                [
+                    new SheetLine(winnerKeeper, winner, Goalkeeper: true),
+                    new SheetLine(winnerForward, winner, Goals: 1),
+                    new SheetLine(loserKeeper, loser, Goalkeeper: true),
+                ],
+                0,
+                0,
+                null);
+            (await api.ReadAsync<MatchSheetDto>(await client.PutAsJsonAsync($"/api/matches/{match.Id}/sheet", sheet, ApiWithDatabase.Json, Ct))).Consistent.ShouldBeTrue();
+        }
+
+        var proposal = await api.ReadAsync<Griffy.Application.Honours.ClosingProposalDto>(await client.GetAsync($"/api/seasons/{season.Id}/closing", Ct));
+        var podium = proposal.Divisions.Single();
+        podium.ChampionId.ShouldBe(winner);
+        await api.ReadAsync<Griffy.Application.Honours.ClosingProposalDto>(await client.PostAsJsonAsync($"/api/seasons/{season.Id}/close",
+            new Griffy.Application.Honours.CloseSeasonInput([new Griffy.Application.Honours.DivisionPodiumInput(podium.DivisionId, winner, loser, null, null)]),
+            ApiWithDatabase.Json, Ct));
+
+        // M9 arts: champion card with the team and scorers card with the players of the sheets.
+        (await client.GetAsync($"/api/arts?kind=Champion&format=Square&seasonId={season.Id}&divisionId={podium.DivisionId}", Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        var scorers = await client.GetAsync($"/api/arts?kind=TopScorers&format=Square&seasonId={season.Id}", Ct);
+        scorers.StatusCode.ShouldBe(HttpStatusCode.OK);
+        scorers.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
+
+        // Hall of Fame (DP-31): the title goes to both winners who played, the runner-up place to the loser who played.
+        using (var hall = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(api.PublishRoot, "hall-of-fame.json"), Ct)))
+        {
+            List<Guid> Ranked(string key) => [.. hall.RootElement.GetProperty("rankings").EnumerateArray()
+                .Single(r => r.GetProperty("key").GetString() == key).GetProperty("entries").EnumerateArray()
+                .Select(e => e.GetProperty("participantId").GetGuid())];
+            Ranked("champions").ShouldContain(winnerKeeper);
+            Ranked("champions").ShouldContain(winnerForward);
+            Ranked("champions").ShouldNotContain(winner); // a team is not a person in the Hall of Fame
+            Ranked("runnersUp").ShouldContain(loserKeeper);
+            Ranked("runnersUp").ShouldNotContain(loserForward);
+            hall.RootElement.GetProperty("podiums").EnumerateArray()
+                .Single(p => p.GetProperty("championId").GetGuid() == winner).GetProperty("modality").GetString().ShouldBe("Clubs");
+        }
+
+        // Profile numbers (stats.json): Clubs apart and summed with the 1x1 career.
+        using var stats = await StatsAsync();
+        JsonElement Player(string block, Guid id) => stats.RootElement.GetProperty(block).GetProperty("players").EnumerateArray()
+            .Single(p => p.GetProperty("participantId").GetGuid() == id);
+        Player("clubsPlayerCareer", winnerForward).GetProperty("played").GetInt32().ShouldBe(2);
+        Player("clubsPlayerCareer", winnerForward).GetProperty("wins").GetInt32().ShouldBe(2);
+        Player("clubsPlayerCareer", loserKeeper).GetProperty("losses").GetInt32().ShouldBe(2);
+        Player("combinedCareer", winnerForward).GetProperty("played").GetInt32().ShouldBeGreaterThanOrEqualTo(2);
+        stats.RootElement.GetProperty("clubsPlayerCareer").GetProperty("players").EnumerateArray()
+            .ShouldNotContain(p => p.GetProperty("participantId").GetGuid() == loserForward || p.GetProperty("participantId").GetGuid() == winner);
+    }
+
     private async Task<JsonDocument> StatsAsync() => JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(api.PublishRoot, "stats.json"), Ct));
 
     private static JsonElement SeasonStats(JsonDocument stats, Guid seasonId) =>

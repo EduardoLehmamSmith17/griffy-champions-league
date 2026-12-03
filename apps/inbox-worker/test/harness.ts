@@ -179,6 +179,21 @@ export const PNG = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
 ]);
 
+export async function upload(h: Harness, token: string, form: FormData) {
+  const encoded = new Response(form);
+  const contentType = encoded.headers.get('Content-Type') ?? '';
+  const body = await encoded.arrayBuffer();
+  return h.call('/v1/uploads', {
+    method: 'POST',
+    headers: {
+      Authorization: `Invite ${token}`,
+      'Content-Type': contentType,
+      'Content-Length': String(body.byteLength),
+    },
+    body,
+  });
+}
+
 export async function crest(
   h: Harness,
   token: string,
@@ -189,21 +204,9 @@ export async function crest(
 ) {
   const form = new FormData();
   form.append('turnstileToken', 'human');
-  form.append('seasonId', scope.seasonId);
-  form.append('teamId', scope.teamId);
+  form.append('payload', JSON.stringify({ kind: 'TeamCrest', ...scope }));
   form.append('file', new File([bytes], fileName, { type }));
-  const encoded = new Response(form);
-  const contentType = encoded.headers.get('Content-Type') ?? '';
-  const body = await encoded.arrayBuffer();
-  return h.call('/v1/submissions/team-crest', {
-    method: 'POST',
-    headers: {
-      Authorization: `Invite ${token}`,
-      'Content-Type': contentType,
-      'Content-Length': String(body.byteLength),
-    },
-    body,
-  });
+  return upload(h, token, form);
 }
 
 export const count = (h: Harness, table: string) =>

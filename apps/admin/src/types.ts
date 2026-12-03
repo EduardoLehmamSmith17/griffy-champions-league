@@ -147,6 +147,10 @@ export interface ScheduleSettings {
   maxIntervalMinutes: number;
   matchMinutes: number;
   rosterDeadlineHours: number;
+  /** D18: check-in opens this many minutes before kick-off (0 = no check-in). */
+  checkInMinutes: number;
+  /** D18: captains/participants send results through their link. */
+  competitorResults: boolean;
 }
 
 export const defaultSchedule: ScheduleSettings = {
@@ -154,6 +158,8 @@ export const defaultSchedule: ScheduleSettings = {
   maxIntervalMinutes: 10,
   matchMinutes: 20,
   rosterDeadlineHours: 2,
+  checkInMinutes: 0,
+  competitorResults: false,
 };
 
 /** D14: squad parameters of a Clubs championship (null means no limit). */
@@ -561,6 +567,8 @@ export interface Match {
   scheduledAt: string | null;
   /** D16: past kick-off + tolerance without a result; the organizer confirms the walkover. */
   walkoverPending: boolean;
+  /** D18: competitors that checked in (team or participant ids). */
+  checkedIn?: string[] | null;
 }
 
 export interface ClosingCandidate {
@@ -673,4 +681,60 @@ export interface Announcement {
   isActive: boolean;
   isArchived: boolean;
   createdAt: string;
+}
+
+/** ADR-007 / D15: signed link of a team (captain, players) or of a 1x1 participant (competitor). */
+export type InviteKind = 'Captain' | 'Player' | 'Competitor';
+
+export interface Invite {
+  id: string;
+  kind: InviteKind;
+  seasonId: string;
+  teamId: string;
+  team: string;
+  createdAt: string;
+  expiresAt: string;
+  maxUses: number;
+  revokedAt: string | null;
+  active: boolean;
+  fromCaptain: boolean;
+  received: number;
+}
+
+export interface InviteCreated {
+  invite: Invite;
+  link: string;
+}
+
+export type SubmissionKind =
+  'PlayerRegistration' | 'TeamCrest' | 'TeamProfile' | 'CheckIn' | 'MatchResult' | 'PlayerInvite';
+
+export type InboxStatus = 'Pending' | 'Approved' | 'Rejected';
+
+export type ResultAgreement = 'OneSide' | 'Agree' | 'Diverge';
+
+export interface InboxItem {
+  id: string;
+  kind: SubmissionKind;
+  inviteId: string;
+  teamId: string;
+  team: string;
+  status: InboxStatus;
+  reason: string | null;
+  payload: Record<string, unknown>;
+  hasImage: boolean;
+  submittedAt: string;
+  pulledAt: string;
+  decidedAt: string | null;
+  automatic: boolean;
+  match: string | null;
+  agreement: ResultAgreement | null;
+  warnings: string[] | null;
+}
+
+export interface PullResult {
+  received: number;
+  refused: number;
+  alreadyHere: number;
+  applied: number;
 }

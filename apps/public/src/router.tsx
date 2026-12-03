@@ -14,6 +14,7 @@ const TeamPage = lazy(() => import('./team-page').then((m) => ({ default: m.Team
 const GamesPage = lazy(() => import('./results-page').then((m) => ({ default: m.GamesPage })));
 const TablesPage = lazy(() => import('./results-page').then((m) => ({ default: m.TablesPage })));
 const CurrentSeasonPage = lazy(() => import('./season-page').then((m) => ({ default: m.CurrentSeasonPage })));
+const InvitePage = lazy(() => import('./invite-page').then((m) => ({ default: m.InvitePage })));
 const TransparencyPage = lazy(() =>
   import('./transparency-page').then((m) => ({ default: m.TransparencyPage })),
 );
@@ -117,4 +118,13 @@ const teamRoute = createRoute({
   component: TeamPage,
 });
 
-export const router = createRouter({ routeTree: rootRoute.addChildren([...routes, playerRoute, teamRoute]) });
+// MVP 2 (ADR-007): page reached only through a signed link (captain, player or participant); not in the menu.
+const inviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/convite',
+  component: InvitePage,
+});
+
+export const router = createRouter({
+  routeTree: rootRoute.addChildren([...routes, playerRoute, teamRoute, inviteRoute]),
+});
