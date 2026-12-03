@@ -1,7 +1,10 @@
 import {
   clubAllocationLabels,
   formatLabels,
+  modalityLabels,
   platformPolicyLabels,
+  seasonModality,
+  squadRuleLines,
   seasonStatusLabels,
   tieBreakerLabels,
   type PublicSeason,
@@ -56,10 +59,17 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
     );
   }
 
+  const modality = seasonModality(current);
+  const ultimateTeam = modality === 'UltimateTeam';
+
   return (
     <>
       <PageHeader
-        eyebrow={current.gameVersion}
+        eyebrow={
+          modality === 'RealClubs'
+            ? current.gameVersion
+            : `${current.gameVersion} · ${modalityLabels[modality]}`
+        }
         title={`${current.name} · ${current.edition}`}
         description={seasonStatusLabels[current.status]}
       />
@@ -105,8 +115,12 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
                   </div>
                 ) : null}
                 <div>
-                  <dt className="text-charcoal-400">Clubes</dt>
-                  <dd>{clubAllocationLabels[division.clubAllocation]}</dd>
+                  <dt className="text-charcoal-400">{ultimateTeam ? 'Times' : 'Clubes'}</dt>
+                  <dd>
+                    {ultimateTeam
+                      ? 'Ultimate Team de cada jogador'
+                      : clubAllocationLabels[division.clubAllocation]}
+                  </dd>
                 </div>
               </dl>
               {division.prize ? (
@@ -174,6 +188,16 @@ export function CurrentSeasonPage({ page }: { page: PublicPage }) {
               </dd>
             </div>
           </dl>
+          {ultimateTeam ? (
+            <div data-testid="squad-rules">
+              <h3 className="mt-4 text-sm font-semibold text-charcoal-300">Elenco (Ultimate Team)</h3>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+                {squadRuleLines(current.squadRules).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <h3 className="mt-4 text-sm font-semibold text-charcoal-300">Desempate (nesta ordem)</h3>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
             {current.rules.tieBreakers.map((criterion) => (

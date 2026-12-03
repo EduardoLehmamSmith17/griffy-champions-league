@@ -31,4 +31,16 @@ describe('public participants contract', () => {
   ])('rejects photo path %s', (photoPath) => {
     expect(() => parseParticipants(withParticipant({ photoPath }))).toThrow();
   });
+
+  it('accepts optional Ultimate Teams with safe crest paths only', () => {
+    const team = { gameVersion: 'EA SPORTS FC 27', name: 'Griffy FC', crestPath: null };
+    expect(
+      parseParticipants(withParticipant({ ultimateTeams: [team] })).participants[0]?.ultimateTeams?.[0]?.name,
+    ).toBe('Griffy FC');
+    expect(() =>
+      parseParticipants(
+        withParticipant({ ultimateTeams: [{ ...team, crestPath: 'https://evil.example/x.svg' }] }),
+      ),
+    ).toThrow();
+  });
 });

@@ -162,14 +162,20 @@ test('player names with XSS payloads are rendered as text (D10)', async ({ page 
 
 const seasonsFixture = JSON.parse(
   readFileSync(new URL('../../../packages/contracts/fixtures/seasons.example.json', import.meta.url), 'utf8'),
-) as { seasons: { id: string; divisions: { platformMerges: { publicReason: string }[] }[] }[] };
+) as {
+  seasons: ({ id: string; divisions: { platformMerges: { publicReason: string }[] }[] } & Record<
+    string,
+    unknown
+  >)[];
+};
 
-async function serveSeason(page: Page, publicReason: string) {
+async function serveSeason(page: Page, publicReason: string, extra: Record<string, unknown> = {}) {
   const data = structuredClone(seasonsFixture);
   const season = data.seasons[0];
   const merge = season?.divisions[0]?.platformMerges[0];
   if (!season || !merge) throw new Error('seasons fixture changed');
   merge.publicReason = publicReason;
+  Object.assign(season, extra);
   await serveManifest(page, {
     ...manifest('Griffy Champions League'),
     currentSeason: season.id,
@@ -188,6 +194,35 @@ test('current season shows frozen rules, platform exception and entrants', async
   await expect(page.getByTestId('rules-hash')).toHaveText('9f86d081884c7d65');
   await expect(page.getByTestId('entrant-name')).toContainText('Jogador Exemplo');
   await expect(page.getByText('Confronto direto')).toBeVisible();
+});
+
+test('ultimate team season shows the modality and the squad rules (D12, D13)', async ({ page }) => {
+  await serveSeason(page, 'Motivo qualquer de teste.', {
+    modality: 'UltimateTeam',
+    squadRules: {
+      maxSquadOverall: 85,
+      maxPlayersAboveOverall: null,
+      aboveOverall: null,
+      rarity: null,
+      league: null,
+      nationality: null,
+      freeText: null,
+    },
+  });
+  await page.goto('/campeonato');
+  await expect(page.getByText(/Ultimate Team/).first()).toBeVisible();
+  await expect(page.getByTestId('squad-rules')).toContainText('Overall máximo do elenco: 85.');
+});
+
+test('player profile shows the ultimate team per game version', async ({ page }) => {
+  await servePlayers(page, [
+    player('Craque', {
+      ultimateTeams: [{ gameVersion: 'EA SPORTS FC 27', name: 'Craque FC', crestPath: null }],
+    }),
+  ]);
+  await page.goto('/jogadores');
+  await page.getByTestId('player-name').click();
+  await expect(page.getByTestId('ultimate-teams')).toContainText('Craque FC');
 });
 
 test('home shows the current season by name', async ({ page }) => {

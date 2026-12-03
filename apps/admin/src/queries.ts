@@ -1,12 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from './api';
-import type { Club, CompetitionTemplate, GameVersion, Participant, Platform, SeasonSummary } from './types';
+import type {
+  Club,
+  CompetitionTemplate,
+  GameVersion,
+  Participant,
+  Platform,
+  SeasonSummary,
+  UltimateTeam,
+} from './types';
 
 export const keys = {
   platforms: ['platforms'] as const,
   versions: ['game-versions'] as const,
   clubs: ['clubs'] as const,
   participants: ['participants'] as const,
+  ultimateTeams: ['ultimate-teams'] as const,
 };
 
 export const usePlatforms = () =>
@@ -14,6 +23,10 @@ export const usePlatforms = () =>
 
 export const useGameVersions = () =>
   useQuery({ queryKey: keys.versions, queryFn: () => apiFetch<GameVersion[]>('/api/game-versions') });
+
+/** D13: Ultimate Team of each player per game version. */
+export const useUltimateTeams = () =>
+  useQuery({ queryKey: keys.ultimateTeams, queryFn: () => apiFetch<UltimateTeam[]>('/api/ultimate-teams') });
 
 export const useClubs = () =>
   useQuery({ queryKey: keys.clubs, queryFn: () => apiFetch<Club[]>('/api/clubs') });

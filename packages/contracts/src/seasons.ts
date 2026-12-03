@@ -20,6 +20,22 @@ export const competitionCategorySchema = z.enum(['Main', 'Cup', 'Friendly']);
 export const formatSchema = z.enum(['League', 'Groups', 'Knockout', 'GroupsThenKnockout']);
 export const platformPolicySchema = z.enum(['SamePlatform', 'CompatiblePlatforms', 'Free']);
 export const clubAllocationSchema = z.enum(['DrawFromStarPool', 'AutomaticByStars', 'Manual']);
+/** D12. Absent in the JSON for real clubs (MVP 1 shape), so older sites keep reading the data. */
+export const modalitySchema = z.enum(['RealClubs', 'UltimateTeam', 'Clubs']);
+export type Modality = z.infer<typeof modalitySchema>;
+
+const overall = z.number().int().min(40).max(99);
+/** D13: optional squad restrictions of an Ultimate Team championship (checked by squad screenshots). */
+export const squadRulesSchema = z.strictObject({
+  maxSquadOverall: overall.nullable(),
+  maxPlayersAboveOverall: z.number().int().min(0).max(23).nullable(),
+  aboveOverall: overall.nullable(),
+  rarity: z.string().min(1).max(120).nullable(),
+  league: z.string().min(1).max(120).nullable(),
+  nationality: z.string().min(1).max(120).nullable(),
+  freeText: z.string().min(1).max(1000).nullable(),
+});
+export type SquadRules = z.infer<typeof squadRulesSchema>;
 
 export const publicSeasonSchema = z.strictObject({
   id: z.uuid(),
@@ -105,6 +121,8 @@ export const publicSeasonSchema = z.strictObject({
         .optional(),
     }),
   ),
+  modality: z.enum(['UltimateTeam', 'Clubs']).optional(),
+  squadRules: squadRulesSchema.optional(),
 });
 
 export const publicSeasonsSchema = z.strictObject({
@@ -118,6 +136,34 @@ export type PublicSeasons = z.infer<typeof publicSeasonsSchema>;
 
 export function parseSeasons(data: unknown): PublicSeasons {
   return publicSeasonsSchema.parse(data);
+}
+
+/** Modality of a published championship: real clubs when the field is absent. */
+export function seasonModality(season: { modality?: Modality | undefined }): Modality {
+  return season.modality ?? 'RealClubs';
+}
+
+export const modalityLabels: Record<Modality, string> = {
+  RealClubs: 'Clubes reais',
+  UltimateTeam: 'Ultimate Team',
+  Clubs: 'Clubs (Pro Clubs)',
+};
+
+/** D13: squad restrictions in plain words (same lines as the regulation). Empty rules mean a free squad. */
+export function squadRuleLines(rules: SquadRules | undefined | null): string[] {
+  if (!rules) return ['Elenco livre: sem restrições de overall, raridade, liga ou nacionalidade.'];
+  const lines: string[] = [];
+  if (rules.maxSquadOverall != null)
+    lines.push(`Overall máximo do elenco: ${String(rules.maxSquadOverall)}.`);
+  if (rules.maxPlayersAboveOverall != null && rules.aboveOverall != null)
+    lines.push(
+      `No máximo ${String(rules.maxPlayersAboveOverall)} jogador(es) com overall acima de ${String(rules.aboveOverall)}.`,
+    );
+  if (rules.rarity) lines.push(`Raridade: ${rules.rarity}.`);
+  if (rules.league) lines.push(`Liga: ${rules.league}.`);
+  if (rules.nationality) lines.push(`Nacionalidade: ${rules.nationality}.`);
+  if (rules.freeText) lines.push(rules.freeText);
+  return lines.length > 0 ? lines : squadRuleLines(null);
 }
 
 export const tieBreakerLabels: Record<z.infer<typeof tieBreakerSchema>, string> = {

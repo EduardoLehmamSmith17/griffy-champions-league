@@ -110,6 +110,16 @@ export interface Participant {
   isArchived: boolean;
 }
 
+/** D13: the player's Ultimate Team in one game version (optional, one per version). */
+export interface UltimateTeam {
+  id: string;
+  participantId: string;
+  gameVersionId: string;
+  gameVersion: string;
+  name: string;
+  crestPath: string | null;
+}
+
 /** Shared with the public site: see packages/contracts/src/format.ts. */
 export { formatStars, starOptions } from '@griffy/contracts';
 
@@ -120,6 +130,19 @@ export type SeasonStatus = 'Draft' | 'Registration' | 'Draw' | 'InProgress' | 'F
 export type CompetitionFormat = 'League' | 'Groups' | 'Knockout' | 'GroupsThenKnockout';
 export type PlatformPolicy = 'SamePlatform' | 'CompatiblePlatforms' | 'Free';
 export type ClubAllocationMode = 'DrawFromStarPool' | 'AutomaticByStars' | 'Manual';
+/** D12. Clubs (Pro Clubs) arrives with teams in a later stage. */
+export type Modality = 'RealClubs' | 'UltimateTeam' | 'Clubs';
+
+/** D13: optional squad restrictions of an Ultimate Team championship. */
+export interface SquadRules {
+  maxSquadOverall?: number | null;
+  maxPlayersAboveOverall?: number | null;
+  aboveOverall?: number | null;
+  rarity?: string | null;
+  league?: string | null;
+  nationality?: string | null;
+  freeText?: string | null;
+}
 
 export interface ScoringRules {
   pointsWin: number;
@@ -192,6 +215,8 @@ export interface Season {
   clonedFromSeasonId: string | null;
   category: CompetitionCategory;
   finishedAt: string | null;
+  modality: Modality;
+  squadRules: SquadRules | null;
 }
 
 export interface SeasonSummary {
@@ -205,6 +230,7 @@ export interface SeasonSummary {
   registrations: number;
   frozenAt: string | null;
   isArchived: boolean;
+  modality: Modality;
 }
 
 export interface Prize {
@@ -339,6 +365,9 @@ export interface Evidence {
   url: string | null;
   createdAt: string;
   expiresAt: string;
+  /** Squad: D13 screenshot of one player's Ultimate Team squad. */
+  kind: 'Result' | 'Squad';
+  participantId: string | null;
 }
 
 export interface Match {

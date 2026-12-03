@@ -19,7 +19,7 @@ import {
 import { apiFetch, publicDataUrl, uploadFile, fieldError } from '../api';
 import { ErrorMessage, Loading, Panel } from '../components';
 import type { AdminPage } from '../navigation';
-import { keys, useParticipants, usePlatforms } from '../queries';
+import { keys, useGameVersions, useParticipants, usePlatforms, useUltimateTeams } from '../queries';
 import {
   participantStatusLabels,
   type Participant,
@@ -27,6 +27,7 @@ import {
   type Platform,
   type PlatformIdentity,
   type PlatformIdentityKind,
+  type UltimateTeam,
 } from '../types';
 
 export function ParticipantsPage({ page }: { page: AdminPage }) {
@@ -373,6 +374,160 @@ function ParticipantForm({
           {participant ? 'Salvar participante' : 'Criar participante'}
         </Button>
       </form>
+      {participant ? <UltimateTeams participantId={participant.id} /> : null}
     </Panel>
+  );
+}
+
+/**
+ * D13: the player's Ultimate Team per game version (name + crest; monogram when there is no crest). Saved on its
+ * own, apart from the participant form, since each team has its own crest upload.
+ */
+function UltimateTeams({ participantId }: { participantId: string }) {
+  const teams = useUltimateTeams();
+  const versions = useGameVersions();
+  const mine = (teams.data ?? []).filter((t) => t.participantId === participantId);
+  const free = (versions.data ?? []).filter((v) => !mine.some((t) => t.gameVersionId === v.id));
+  const [versionId, setVersionId] = useState('');
+  const selected = versionId || free[0]?.id || '';
+  return (
+    <section
+      className="mt-6 flex flex-col gap-3 rounded-lg border border-charcoal-700 p-3"
+      aria-label="Times Ultimate Team"
+    >
+      <h3 className="text-sm font-medium">
+        <Hint label="Times Ultimate Team">
+          Um time por versão do jogo. Aparece no site nos campeonatos Ultimate Team. Sem escudo, mostra as
+          iniciais.
+        </Hint>
+      </h3>
+      {teams.isError ? <ErrorMessage error={teams.error} /> : null}
+      {mine.map((team) => (
+        <UltimateTeamRow
+          key={team.id}
+          participantId={participantId}
+          versionId={team.gameVersionId}
+          team={team}
+        />
+      ))}
+      {free.length > 0 ? (
+        <div className="flex flex-col gap-2 rounded-lg bg-charcoal-900 p-3">
+          <Field label="Versão" htmlFor={`ut-new-version-${participantId}`}>
+            <Select
+              id={`ut-new-version-${participantId}`}
+              value={selected}
+              onChange={(e) => setVersionId(e.target.value)}
+            >
+              {free.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <UltimateTeamRow key={selected} participantId={participantId} versionId={selected} team={null} />
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function UltimateTeamRow({
+  participantId,
+  versionId,
+  team,
+}: {
+  participantId: string;
+  versionId: string;
+  team: UltimateTeam | null;
+}) {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: keys.ultimateTeams });
+  const base = `/api/participants/${participantId}/ultimate-teams/${versionId}`;
+  const [name, setName] = useState(team?.name ?? '');
+  const [crest, setCrest] = useState<File | null>(null);
+  const preview = useMemo(() => (crest ? URL.createObjectURL(crest) : null), [crest]);
+  const id = `ut-${participantId}-${versionId}`;
+
+  const save = useMutation({
+    meta: { success: team ? 'saved' : 'created' },
+    mutationFn: async () => {
+      let saved = await apiFetch<UltimateTeam>(`${base}/`, { method: 'PUT', json: { name } });
+      if (crest) saved = await uploadFile<UltimateTeam>(`${base}/crest`, crest);
+      return saved;
+    },
+    onSuccess: async () => {
+      setCrest(null);
+      if (!team) setName('');
+      await refresh();
+    },
+  });
+  const removeCrest = useMutation({
+    meta: { success: 'saved' },
+    mutationFn: () => apiFetch<UltimateTeam>(`${base}/crest`, { method: 'DELETE' }),
+    onSuccess: refresh,
+  });
+  const remove = useMutation({
+    meta: { success: 'deleted' },
+    mutationFn: () => apiFetch<unknown>(`${base}/`, { method: 'DELETE' }),
+    onSuccess: refresh,
+  });
+
+  return (
+    <form
+      className="grid items-end gap-2 sm:grid-cols-[auto_1fr_auto]"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <Avatar name={name || '?'} src={preview ?? publicDataUrl(team?.crestPath)} className="size-12" />
+      <div className="flex flex-col gap-2">
+        <Field
+          label={team ? team.gameVersion : 'Nome do time'}
+          htmlFor={`${id}-name`}
+          error={fieldError(save.error, 'name')}
+        >
+          <TextInput
+            id={`${id}-name`}
+            maxLength={40}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Field>
+        <label className="sr-only" htmlFor={`${id}-crest`}>
+          Escudo
+        </label>
+        <input
+          id={`${id}-crest`}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="text-xs text-charcoal-300 file:mr-3 file:rounded-lg file:border-0 file:bg-charcoal-700 file:px-3 file:py-1 file:text-ivory"
+          onChange={(e) => setCrest(e.target.files?.[0] ?? null)}
+        />
+        <ErrorMessage error={save.error ?? removeCrest.error ?? remove.error} />
+      </div>
+      <div className="flex gap-1">
+        <Button type="submit" disabled={save.isPending || !name.trim()}>
+          {team ? 'Salvar' : 'Adicionar'}
+        </Button>
+        {team?.crestPath ? (
+          <Button variant="ghost" onClick={() => removeCrest.mutate()} disabled={removeCrest.isPending}>
+            Tirar escudo
+          </Button>
+        ) : null}
+        {team ? (
+          <Button
+            variant="ghost"
+            aria-label={`Remover time ${team.name}`}
+            onClick={() => remove.mutate()}
+            disabled={remove.isPending}
+          >
+            <Trash2 aria-hidden="true" className="size-4" />
+          </Button>
+        ) : null}
+      </div>
+    </form>
   );
 }

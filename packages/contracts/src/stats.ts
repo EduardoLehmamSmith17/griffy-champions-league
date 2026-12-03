@@ -74,6 +74,10 @@ export const publicStatsSchema = z.strictObject({
   seasons: z.array(z.strictObject({ seasonId: z.uuid(), ...block })),
   career: z.strictObject(block),
   versions: z.array(z.strictObject({ gameVersion: z.string().min(1).max(80), ...block })),
+  /** D12: totals per modality. Absent while every championship is real clubs. */
+  modalities: z
+    .array(z.strictObject({ modality: z.enum(['RealClubs', 'UltimateTeam', 'Clubs']), ...block }))
+    .optional(),
 });
 
 export const publicDashboardSchema = z.strictObject({

@@ -1,6 +1,6 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
-import { identityKindLabels } from '@griffy/contracts';
+import { identityKindLabels, modalityLabels, type PublicPlayerStats } from '@griffy/contracts';
 import { Avatar, Badge, Card, EmptyState, FormStrip, PageHeader, PlayerRecords } from '@griffy/ui';
 import { imageUrl, useCurrentSeason, usePeople, useParticipants, useStats } from './data';
 
@@ -37,6 +37,13 @@ export function PlayerPage() {
   const versions = (stats.data?.versions ?? [])
     .map((v) => ({ version: v.gameVersion, stats: v.players.find((p) => p.participantId === player.id) }))
     .filter((v) => v.stats);
+  // D12: numbers per modality (only published when some championship is not real clubs).
+  const modalities = (stats.data?.modalities ?? [])
+    .map((m) => ({
+      version: modalityLabels[m.modality],
+      stats: m.players.find((p) => p.participantId === player.id),
+    }))
+    .filter((m) => m.stats);
 
   return (
     <>
@@ -64,6 +71,26 @@ export function PlayerPage() {
           </div>
         </div>
       </div>
+      {player.ultimateTeams && player.ultimateTeams.length > 0 ? (
+        <ul
+          className="mb-6 flex flex-wrap gap-3"
+          aria-label="Times Ultimate Team"
+          data-testid="ultimate-teams"
+        >
+          {player.ultimateTeams.map((team) => (
+            <li
+              key={team.gameVersion}
+              className="flex items-center gap-3 rounded-lg border border-charcoal-700 bg-charcoal-900 px-3 py-2"
+            >
+              <Avatar name={team.name} src={imageUrl(team.crestPath)} className="size-10" />
+              <span className="text-sm">
+                <span className="block font-semibold">{team.name}</span>
+                <span className="block text-xs text-charcoal-400">Ultimate Team · {team.gameVersion}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="flex flex-col gap-3" data-testid="profile-season">
           <div className="flex items-center justify-between gap-2">
@@ -87,13 +114,24 @@ export function PlayerPage() {
           )}
         </Card>
       </div>
-      {versions.length > 0 ? (
+      <BreakdownTable title="Por versão do jogo" label="Versão" rows={versions} />
+      <BreakdownTable title="Por modalidade" label="Modalidade" rows={modalities} />
+    </>
+  );
+}
+
+type Breakdown = { version: string; stats: PublicPlayerStats | undefined };
+
+function BreakdownTable({ title, label, rows }: { title: string; label: string; rows: Breakdown[] }) {
+  return (
+    <>
+      {rows.length > 0 ? (
         <Card className="mt-4 overflow-x-auto p-0">
-          <h2 className="px-4 pt-3 font-display text-lg font-semibold">Por versão do jogo</h2>
+          <h2 className="px-4 pt-3 font-display text-lg font-semibold">{title}</h2>
           <table className="w-full text-left text-sm">
             <thead className="text-xs uppercase tracking-wider text-charcoal-400">
               <tr>
-                <th className="px-4 py-2">Versão</th>
+                <th className="px-4 py-2">{label}</th>
                 <th className="px-2 py-2 text-right">Jogos</th>
                 <th className="px-2 py-2 text-right">Vitórias</th>
                 <th className="px-2 py-2 text-right">Gols</th>
@@ -101,7 +139,7 @@ export function PlayerPage() {
               </tr>
             </thead>
             <tbody>
-              {versions.map(({ version, stats: v }) =>
+              {rows.map(({ version, stats: v }) =>
                 v ? (
                   <tr key={version} className="border-t border-charcoal-800">
                     <td className="px-4 py-2">{version}</td>

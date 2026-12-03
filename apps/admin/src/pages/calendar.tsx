@@ -339,6 +339,10 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
   const [penalty, setPenalty] = useState<Penalty>('antiGame');
   const [photo, setPhoto] = useState<File | null>(null);
   const [link, setLink] = useState('');
+  // D13: Ultimate Team championships keep a private squad screenshot per player (checks the squad rules).
+  const seasons = useSeasons();
+  const ultimateTeam = seasons.data?.find((s) => s.id === seasonId)?.modality === 'UltimateTeam';
+  const [squads, setSquads] = useState<Record<string, File>>({});
   const level = home !== '' && home === away;
   const knockout = match.stage === 'Knockout';
   const decidingLeg = knockout && match.leg === match.legs;
@@ -384,6 +388,8 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
         await apiFetch<Match>(`${base}/void`, { method: 'POST', json: { publicReason: reason } });
       }
       if (photo) await uploadFile<Match>(`${base}/evidence/photo`, photo);
+      for (const [participantId, file] of Object.entries(squads))
+        await uploadFile<Match>(`${base}/evidence/squad/${participantId}`, file);
       if (link.trim())
         await apiFetch<Match>(`${base}/evidence/link`, { method: 'POST', json: { url: link.trim() } });
     },
@@ -567,6 +573,31 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
               }}
             />
           ) : null}
+          {ultimateTeam
+            ? [match.home, match.away].map((side) => (
+                <Field
+                  key={side.participantId}
+                  label={`Print do elenco de ${side.name}`}
+                  htmlFor={`r-squad-${side.participantId}`}
+                >
+                  <input
+                    id={`r-squad-${side.participantId}`}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="text-sm text-charcoal-300 file:mr-3 file:rounded-lg file:border-0 file:bg-charcoal-700 file:px-3 file:py-1.5 file:text-ivory"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      setSquads((current) =>
+                        Object.fromEntries([
+                          ...Object.entries(current).filter(([id]) => id !== side.participantId),
+                          ...(file ? [[side.participantId, file] as const] : []),
+                        ]),
+                      );
+                    }}
+                  />
+                </Field>
+              ))
+            : null}
           <Field label="Link da gravação (https)" htmlFor="r-link" error={fieldError(save.error, 'url')}>
             <TextInput
               id="r-link"
@@ -601,7 +632,14 @@ function EvidenceList({ match }: { match: Match }) {
       {match.evidence.map((e) => (
         <li key={e.id} className="text-xs text-charcoal-400">
           {e.isPhoto ? (
-            <EvidencePhoto id={e.id} />
+            <EvidencePhoto
+              id={e.id}
+              alt={
+                e.kind === 'Squad'
+                  ? `Elenco de ${e.participantId === match.home.participantId ? match.home.name : match.away.name}`
+                  : 'Evidência do placar'
+              }
+            />
           ) : (
             <a
               href={e.url ?? '#'}
@@ -620,7 +658,7 @@ function EvidenceList({ match }: { match: Match }) {
 }
 
 /** Private photo loaded with the local token (never a public URL). */
-function EvidencePhoto({ id }: { id: string }) {
+function EvidencePhoto({ id, alt }: { id: string; alt: string }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let created: string | null = null;
@@ -636,7 +674,7 @@ function EvidencePhoto({ id }: { id: string }) {
     };
   }, [id]);
   return url ? (
-    <img src={url} alt="Evidência do placar" className="h-24 rounded border border-charcoal-700" />
+    <img src={url} alt={alt} title={alt} className="h-24 rounded border border-charcoal-700" />
   ) : null;
 }
 
