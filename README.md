@@ -71,6 +71,7 @@ O CI roda tudo isso, além de auditoria de dependências e gitleaks, em toda PR 
 - [Política de segurança](SECURITY.md)
 - [Changelog](CHANGELOG.md)
 - [Roteiro de teste das duas visões](docs/roteiro-de-teste.md)
+- [Roteiro de teste do MVP 2 (antes do release)](docs/mvp2/ROTEIRO-DE-TESTE-MVP2.md)
 - [MVP 2 (modalidades, times, inscrição por links e agenda)](docs/mvp2/ROTEIRO-MVP2.md): em desenvolvimento na
   branch `mvp2`, isolada da produção até o release ([staging](docs/deploy.md#11-staging-do-mvp-2-branch-mvp2-d19))
 
