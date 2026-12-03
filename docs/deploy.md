@@ -263,3 +263,58 @@ O que você cria manualmente, uma vez (cerca de 20 minutos):
 
 Sem nada disso criado, o MVP 2 continua funcionando 100% local: perfil **Development** (Postgres no Docker e
 publicação na pasta `.data/public`).
+
+## 12. Escrita pública (MVP 2, M6, ADR-007)
+
+O Worker `griffy-inbox` recebe inscrições e escudos enviados pelo site **só com convite assinado**. Ele guarda tudo
+numa fila isolada (Cloudflare D1) e num bucket R2 **privado**; o admin local busca a fila, valida de novo e só aplica
+o que você aprovar. O Worker nunca conhece o banco oficial nem a API local.
+
+**Não faça nada desta seção antes da decisão de release do MVP 2 (M10).** Até lá tudo roda nos testes locais.
+
+Quando chegar a hora (cerca de 20 minutos, tudo no plano gratuito):
+
+1. **Wrangler sem instalar no projeto** (ele tem scripts de instalação, bloqueados pelo `strictDepBuilds`): use
+   sempre a versão fixada, por exemplo `pnpm dlx wrangler@4.170.0 login`. Os comandos abaixo rodam dentro de
+   `apps/inbox-worker`.
+2. **Fila (D1)**: `pnpm dlx wrangler@4.170.0 d1 create griffy-inbox`. Copie o `database_id` mostrado para o
+   `wrangler.toml` (o ID não é segredo) e aplique a migração:
+   `pnpm dlx wrangler@4.170.0 d1 migrations apply griffy-inbox --remote`.
+3. **Bucket privado**: `pnpm dlx wrangler@4.170.0 r2 bucket create griffy-inbox-quarantine`. **Não** ligue acesso
+   público, `r2.dev` nem domínio nesse bucket.
+4. **Turnstile** (painel → Turnstile → Add widget): hostname do site (por enquanto o `*.pages.dev`), modo
+   *Managed*. A *site key* é pública (vai no site no M7); a *secret key* vai só para o Worker.
+5. **Endereço do site** no `wrangler.toml`: `ALLOWED_ORIGIN` (ex.: `https://griffy.pages.dev`) e
+   `TURNSTILE_HOSTNAME` (ex.: `griffy.pages.dev`). Não são segredos.
+6. **Segredos do Worker** (cada comando pede o valor; nada vai para arquivo nem para o chat):
+
+   | Secret | Valor |
+   | --- | --- |
+   | `INVITE_KEYS` | JSON `{"k1":"<chave base64 de 32 bytes>"}` (a mesma chave do passo 7) |
+   | `PULL_TOKEN` | texto aleatório de 48+ caracteres (o mesmo do passo 7) |
+   | `TURNSTILE_SECRET` | *secret key* do widget do passo 4 |
+   | `LOG_SALT` | texto aleatório de 32+ caracteres (só no Worker) |
+
+   `pnpm dlx wrangler@4.170.0 secret put INVITE_KEYS` (e assim por diante). Para gerar valores aleatórios no
+   PowerShell: `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`.
+7. **Segredos da API local** (user-secrets, na pasta `src/Griffy.Api`):
+
+   ```powershell
+   dotnet user-secrets set "Invites:CurrentKid" "k1"
+   dotnet user-secrets set "Invites:Keys:k1" "<mesma chave do INVITE_KEYS>"
+   dotnet user-secrets set "Inbox:BaseUrl" "https://griffy-inbox.<sua-conta>.workers.dev"
+   dotnet user-secrets set "Inbox:PullToken" "<mesmo PULL_TOKEN>"
+   ```
+
+   O `Publishing:SiteUrl` já usado nas artes define o endereço dos links de convite.
+8. **Deploy**: `pnpm dlx wrangler@4.170.0 deploy`. Confira que `https://griffy-inbox.<conta>.workers.dev/v1/admin/queue`
+   sem token responde `404`.
+
+**Rotação**: para trocar a chave dos convites, adicione `k2` ao `INVITE_KEYS` e aos user-secrets, mude
+`Invites:CurrentKid` para `k2` e, depois que os convites antigos vencerem, remova `k1`. Para o `PULL_TOKEN`, troque
+nos dois lados ao mesmo tempo. **Retenção** (automática, cron diário): envios não coletados em 30 dias e log de uso
+em 90 dias.
+
+**Limites do plano gratuito** (conferir na página oficial no dia do deploy): Workers 100 mil requisições por dia; D1
+5 GB e 5 milhões de leituras por dia; R2 10 GB; Turnstile sem limite de verificações. O uso esperado é de dezenas de
+envios por dia.

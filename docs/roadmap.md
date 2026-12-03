@@ -45,7 +45,7 @@ publica no R2 nem no Pages de produção (D19).
 | M3 | Tipo de evento, horário marcado e WO pendente | Concluído em 02/12/2026 |
 | M4 | Clubs: times e elencos (cadastro pelo organizador) | Concluído em 02/12/2026 (DP-31 em aberto) |
 | M5 | Clubs: súmula e estatísticas individuais (opcionais) | Concluído em 03/12/2026 |
-| M6 | Infraestrutura de escrita pública segura (ADR-007; proposta aprovada antes de codificar) | Proposta escrita em 03/12/2026, aguardando aprovação |
+| M6 | Infraestrutura de escrita pública segura (ADR-007; proposta aprovada antes de codificar) | Concluído em 03/12/2026 (sem deploy do Worker) |
 | M7 | Fluxos de inscrição por link e fila de aprovação | Pendente |
 | M8 | Check-in e resultado enviado pelo capitão (opcionais) | Pendente |
 | M9 | Polimento e integração | Pendente |
@@ -214,23 +214,48 @@ aplique com `.\tools\migrate-production.ps1 -Target Mvp2`.
 **Para o organizador:** a migration `MatchSheetsAndAllStars` é aditiva (tabelas `match_sheets` e
 `all_star_selections`). Aplique na branch `mvp2` do Neon com `.\tools\migrate-production.ps1 -Target Mvp2`.
 
-### M6 — proposta (aguardando aprovação)
+### M6 — entregue
 
-A proposta concreta está no [ADR-007](adr/ADR-007-escrita-publica-com-fila-de-aprovacao.md): Worker no plano
-gratuito com Turnstile e limites por IP e por convite, fila isolada no **Cloudflare D1** (o Worker não conhece o
-banco oficial), imagens num bucket R2 **privado** de quarentena, convites HMAC com escopo, validade, revogação e
-log de uso, validação dupla e coleta (pull) pelo admin com token próprio. Nada é implementado antes da aprovação do
-organizador.
+Proposta aprovada em 03/12/2026 ([ADR-007](adr/ADR-007-escrita-publica-com-fila-de-aprovacao.md), com as notas de
+implementação): fila no **D1**, bucket R2 **privado** de quarentena, retenção de 30 dias (envios não coletados) e 90
+dias (log de uso), Worker começando em `workers.dev`.
 
-### Linha de base (03/12/2026, depois do M5, máquina do organizador, Windows 11)
+- **Worker `apps/inbox-worker`** (plano gratuito, sem deploy neste prompt): recebe inscrição de jogador (JSON) e
+  escudo do time (multipart) só com convite assinado válido, Turnstile e dentro dos limites (10 por minuto por IP,
+  30 por hora por convite, máximo de usos do convite). Schema estrito, texto seguro (letras, números, espaço e
+  `. ' _ -`), imagens só PNG/JPEG/WebP pela assinatura dos bytes (SVG e disfarces recusados). Cabeçalhos de
+  segurança e CORS só para o site. Canal de administração com token próprio (`404` sem ele) e limpeza diária pela
+  retenção aprovada.
+- **API local**: `/api/invites` (criar convite de capitão ou de jogador para um time inscrito num campeonato Clubs
+  em andamento, com validade de 1 hora a 30 dias e até 100 usos; revogar) e `/api/inbox` (buscar a fila, listar,
+  ver a imagem regravada, aprovar, recusar com motivo). O link do convite aparece uma única vez e o token fica só no
+  fragmento da URL (`#`), que não vai para logs de servidor.
+- **Validação dupla e aprovação**: a API repete o schema, confere escopo, revogação e vencimento no registro local e
+  regrava a imagem. Buscar a fila não muda nada publicado; só **aprovar** cria o participante e a vaga no elenco (ou
+  troca o escudo) e publica.
+- **Segredos**: chaves dos convites (`Invites:*`) e endereço/token do Worker (`Inbox:*`) só em user-secrets; no
+  Worker, `INVITE_KEYS`, `PULL_TOKEN`, `TURNSTILE_SECRET` e `LOG_SALT` só como secrets do Wrangler. Passo a passo em
+  `docs/deploy.md` (seção 12).
+- Testes de segurança: Worker (13 testes: convite adulterado, expirado, revogado, desconhecido, esgotado e fora de
+  escopo; sem Turnstile, token falso e hostname errado; excesso por IP e por convite; XSS e SQL; SVG e uploads
+  disfarçados; origem, rota e tamanho; canal de administração; retenção), domínio (`InviteTests`), integração
+  (`InboxTests`: vetor de assinatura compartilhado, revalidação, nada publicado antes da aprovação, item repetido,
+  aprovar e recusar) e contratos (`submissions.test.ts`).
+- Interface do admin para convites e fila e a página pública `/convite` ficam no **M7** (fluxos).
+
+**Para o organizador:** a migration `InvitesAndInbox` é aditiva (tabelas `invites` e `inbox_items`). Aplique na
+branch `mvp2` do Neon com `.\tools\migrate-production.ps1 -Target Mvp2`. Não crie o Worker na Cloudflare antes da
+decisão de release.
+
+### Linha de base (03/12/2026, depois do M6, máquina do organizador, Windows 11)
 
 | Suíte | Resultado |
 |---|---|
 | `dotnet build` (Release) | 0 warnings, 0 erros |
 | `dotnet format --verify-no-changes` | limpo |
-| `dotnet test` (domínio, API, integração com Testcontainers) | 276 aprovados |
+| `dotnet test` (domínio, API, integração com Testcontainers) | 291 aprovados |
 | `pnpm lint` / `format:check` / `typecheck` | 0 problemas |
-| `pnpm test` | aprovados (contracts 50) |
+| `pnpm test` | aprovados (contracts 62, inbox-worker 13) |
 | `pnpm build` | ok |
 | `pnpm test:e2e` (desktop + mobile) | 68 aprovados |
 

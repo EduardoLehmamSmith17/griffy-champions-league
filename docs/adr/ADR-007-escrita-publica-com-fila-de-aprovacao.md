@@ -1,7 +1,7 @@
 # ADR-007 — Escrita pública com fila de aprovação
 
-- **Status:** Proposto — proposta concreta do M6 apresentada em 02/12/2026, **aguardando aprovação do organizador**
-  antes de qualquer implementação.
+- **Status:** Aceito em 03/12/2026 (proposta aprovada pelo organizador: fila no D1, bucket privado de quarentena,
+  retenção de 30/90 dias). Implementado no M6; nada foi implantado na Cloudflare.
 - **Data:** 02/12/2026
 - **Decisões relacionadas:** D10, D15, D17, D18, D19; ADR-001, ADR-005
 
@@ -173,3 +173,32 @@ implementação e registrados em `docs/deploy.md`.
   token de coleta, chave secreta do Turnstile).
 - A escrita pública nunca toca o banco oficial; o custo é um passo manual a mais para o organizador (buscar e
   aprovar), que é exatamente a garantia de D15.
+
+## Implementação (M6, 03/12/2026)
+
+O que foi feito difere da proposta apenas nos pontos abaixo; o resto segue as seções 1 a 9.
+
+- **Local do Worker:** começa em `workers.dev` (ponto 3). O domínio próprio continua em aberto (DP-T03); quando
+  existir, basta mudar `ALLOWED_ORIGIN`, `TURNSTILE_HOSTNAME` e a rota no `wrangler.toml`.
+- **Limite por convite:** o binding de rate limiting do Workers só aceita janelas de 10 ou 60 segundos, então o
+  limite por convite (30 envios por hora) é uma contagem no próprio log de uso do D1. O limite por IP (10 por minuto)
+  usa o binding. Os dois respondem `429`.
+- **Sem Wrangler como dependência:** o workspace usa `strictDepBuilds` e o Wrangler traz scripts de instalação. O
+  deploy (manual, pelo organizador) usa `pnpm dlx wrangler@<versão fixada>`, documentado em `docs/deploy.md`.
+- **Testes do Worker em Node:** em vez do pool do Miniflare, os testes rodam no Vitest com um D1 de teste sobre
+  `node:sqlite` (aplicando a migração SQL real) e um R2 em memória; Turnstile, relógio e IDs são injetados. Assim
+  nenhum teste usa rede.
+- **Ordem das checagens no Worker:** origem, tamanho do corpo (JSON até 32 KB, multipart até 5 MB + 64 KB),
+  limite por IP, assinatura do convite, convite registrado e ativo, limite por convite, Turnstile (sucesso, hostname
+  e ação), schema e escopo. Só então grava; todas as recusas de convite entram no log de uso. O IP nunca é gravado:
+  o log guarda um HMAC diário com sal (`LOG_SALT`).
+- **Formato do convite:** `v1.<claims em base64url>.<HMAC-SHA256 em base64url>`, claims em ordem fixa (`kid`, `inv`,
+  `kind`, `season`, `team`, `exp`). O vetor de teste compartilhado entre C# e TypeScript fica em
+  `packages/contracts/fixtures/invite-vector.example.json` (chave de teste pública, sem valor real).
+- **Segunda validação:** a API local repete o schema (`SubmissionPayloads`, espelho do `submissions.ts`), confere o
+  escopo e o estado do convite **no registro local** (revogado ou vencido antes do envio é recusado) e regrava a
+  imagem (`ClubCrest`, sem metadados). Itens recusados ficam guardados só como registro (sem dados e sem imagem).
+- **Aprovar aplica com as mesmas regras do admin:** inscrição cria o participante (dados mínimos de D15) e a vaga
+  no elenco numa única gravação; escudo vira asset do time. Só a aprovação publica. Interface do admin para convites
+  e fila fica no M7, que trata dos fluxos.
+

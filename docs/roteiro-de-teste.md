@@ -239,6 +239,18 @@ API recusa iniciar nesses casos.
    artilheiro para ver a **Carreira no Clubs** no perfil. Num campeonato sem estatísticas ligadas nada disso
    aparece.
 
+## 10.5 Escrita pública segura (MVP 2, M6)
+
+O M6 entrega a infraestrutura; as telas de convite e de fila chegam no M7. Por enquanto confira pelos testes:
+
+1. `pnpm --filter @griffy/inbox-worker test`: os 13 testes do Worker (convite adulterado, expirado, revogado e fora
+   de escopo, sem Turnstile, excesso de requisições, XSS e SQL, SVG e uploads disfarçados, canal de administração e
+   retenção) devem passar.
+2. `dotnet test --filter "FullyQualifiedName~Inbox"`: assinatura compatível com o Worker, segunda validação e
+   "nada publicado antes da aprovação".
+3. Sem os user-secrets `Invites:*` e `Inbox:*`, criar convite pela API responde erro claro ("Escrita pública não
+   configurada"). Nada é enviado para a Cloudflare.
+
 ## 11. Publicação
 
 Siga [deploy.md](deploy.md) (Neon, R2, Pages, segredos e proteção na Cloudflare) e a checklist da seção 7 de lá.

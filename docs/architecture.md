@@ -130,6 +130,7 @@ Modelo **admin local, leitura pública estática**.
 | `apps/public` | Site público estático, lê JSONs do R2 | Mesma stack, sem segredos |
 | `packages/ui` | Design system Griffy compartilhado | React + Tailwind |
 | `packages/contracts` | Schemas dos read models públicos e tipos compartilhados; verificador de sorteio em TS | TypeScript + validação de schema |
+| `apps/inbox-worker` (MVP 2, ADR-007) | Escrita pública: recebe envios com convite assinado, Turnstile e limites; fila no D1 e imagens em bucket R2 privado; o admin local busca (pull) e aprova. Nunca acessa o banco oficial | Cloudflare Workers + D1 + R2 (plano gratuito) |
 
 A solução .NET é um **monólito modular** em Clean Architecture pragmática. Os módulos internos (Catalog, Participants, Competitions, Draws, Matches, Statistics, HallOfFame, Regulations, Publishing, Audit) compartilham o processo e o banco, mas não acessam tabelas uns dos outros diretamente fora de seus repositórios.
 

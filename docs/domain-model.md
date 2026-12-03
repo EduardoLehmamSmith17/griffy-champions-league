@@ -454,6 +454,13 @@ Implementado no PROMPT 06: `StatsCalculator` (motor puro) calcula `PlayerStatist
 | AuditLog (append-only) | Ação crítica, entidade, antes/depois, motivo público, motivo privado, data |
 | Asset | Arquivos enviados: Id, Kind, ContentType fixo, SHA-256, dimensões, IsPublic |
 
+## 9.1 Escrita pública (MVP 2, ADR-007)
+
+| Entidade | Notas |
+|---|---|
+| Invite | Convite de capitão (inscrição e escudo) ou de jogador (só inscrição) para um time de um campeonato Clubs: validade de 1 h a 30 dias, 1 a 100 usos, revogação. O token assinado não é guardado; só o registro |
+| InboxItem | Envio buscado do Worker com o mesmo Id: tipo, convite, dados validados de novo (jsonb), imagem regravada (privada), status Pending/Approved/Rejected, motivo da recusa. Recusado na revalidação fica sem dados e sem imagem. Nunca entra em read model; só a aprovação muda o campeonato |
+
 ## 10. Invariantes transversais
 
 1. Nada com `IsDemo` ou `IsTest` entra em read model público.
