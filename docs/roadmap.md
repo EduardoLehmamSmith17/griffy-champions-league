@@ -44,8 +44,8 @@ publica no R2 nem no Pages de produção (D19).
 | M2 | Ultimate Team | Concluído em 02/12/2026 (DP-30 em aberto) |
 | M3 | Tipo de evento, horário marcado e WO pendente | Concluído em 02/12/2026 |
 | M4 | Clubs: times e elencos (cadastro pelo organizador) | Concluído em 02/12/2026 (DP-31 em aberto) |
-| M5 | Clubs: súmula e estatísticas individuais (opcionais) | Pendente |
-| M6 | Infraestrutura de escrita pública segura (ADR-007; proposta aprovada antes de codificar) | Pendente |
+| M5 | Clubs: súmula e estatísticas individuais (opcionais) | Concluído em 03/12/2026 |
+| M6 | Infraestrutura de escrita pública segura (ADR-007; proposta aprovada antes de codificar) | Proposta escrita em 03/12/2026, aguardando aprovação |
 | M7 | Fluxos de inscrição por link e fila de aprovação | Pendente |
 | M8 | Check-in e resultado enviado pelo capitão (opcionais) | Pendente |
 | M9 | Polimento e integração | Pendente |
@@ -174,17 +174,65 @@ publica no R2 nem no Pages de produção (D19).
 **Para o organizador:** a migration `EventScheduleAndTeams` é aditiva. Quando a branch `mvp2` do Neon existir (M0-a),
 aplique com `.\tools\migrate-production.ps1 -Target Mvp2`.
 
-### Linha de base (02/12/2026, depois do M4, máquina do organizador, Windows 11)
+### M5 — entregue
+
+- **Opção por campeonato** (Campeonatos → Elencos (Clubs) → "Estatísticas individuais"): desligada por padrão
+  (D17), faz parte das regras congeladas. Desligada, o campeonato funciona igual ao M4 e nada de súmula aparece no
+  admin, no regulamento ou nos JSONs.
+- **Súmula** (Calendário → botão "Súmula" em partida com placar confirmado): escalação só com jogadores elegíveis
+  do elenco (regra do M4), gols, assistências, goleiro titular (um por time), **gols contra** por time e craque da
+  partida (precisa estar escalado). Gols dos jogadores + gols contra do adversário **precisam bater com o placar**;
+  assistências não passam do número de gols do time; mínimo em campo e máximo de 11 por time. Print da súmula como
+  evidência privada (mesmas regras de upload, nunca publicado). Lançada pelo organizador neste prompt; capitães
+  enviam pela fila no M8.
+- **Correção e anulação refletem nos rankings**: a súmula só conta enquanto bate com o placar oficial atual de uma
+  partida jogada. Corrigir o placar tira a súmula dos rankings (o admin mostra "Súmula diverge" e a lista de
+  súmulas fora dos rankings) até ela ser ajustada; WO, punição e anulação também tiram.
+- **Rankings** (Calendário → aba "Destaques" no admin; "Destaques individuais" no site): artilharia, assistências,
+  craque da partida e **goleiro menos vazado** — menor média de gols sofridos por jogo como goleiro titular, com
+  pelo menos metade dos jogos do time; empate favorece quem jogou mais (decisão de 02/12/2026). Gol contra conta no
+  placar e para ninguém na artilharia (decisão de 02/12/2026).
+- **Seleção do campeonato** (decisão de 02/12/2026: automática + ajuste): sugestão 4-3-3 pela posição no elenco
+  (mais vezes craque, depois gols + assistências, depois jogos; o goleiro é o primeiro do ranking de menos vazado;
+  vaga sem jogador da posição fica vazia). O organizador pode trocar jogadores e posições (até 11, um goleiro, só
+  jogadores dos elencos) e voltar à sugestão. O site mostra "Pelos números" ou "Escolhida pela organização".
+- **Carreira no Clubs**: o perfil do jogador soma campeonatos, jogos, gols, assistências e craque da partida dos
+  campeonatos Clubs oficiais (sem demonstração nem amistoso) com estatísticas ligadas (`clubsCareer` em
+  `stats.json`). A carreira 1x1 e o Hall da Fama continuam sem Clubs (DP-31).
+- **Publicação**: bloco opcional `individual` por campeonato em `stats.json` e `clubsCareer`, só quando há campeonato
+  com estatísticas ligadas; `clubsRules.individualStats` em `seasons.json` só quando ligado. Compatível com o site
+  do MVP 1 (campos opcionais).
+- Interpretações registradas (não são regra competitiva nova, apenas como a decisão foi aplicada): formação 4-3-3
+  da sugestão; "jogos do time" = partidas com placar confirmado (WO e punições não contam); time do jogador nos
+  rankings = o da súmula mais recente.
+- Testes: `MatchSheetTests` no domínio (estatísticas desligadas, soma com gol contra, escalação, goleiros, craque,
+  assistências, jogador inscrito depois do prazo, WO sem súmula, correção e anulação nos rankings, mínimo de 50% do
+  goleiro, seleção sugerida e validada) e na integração (fluxo completo com publicação, ajuste da seleção, correção,
+  anulação e campeonato com estatísticas desligadas sem nada publicado). Contratos (`stats.test.ts`) e e2e
+  (destaques, seleção e carreira no site; campeonato sem estatísticas não mostra nada).
+
+**Para o organizador:** a migration `MatchSheetsAndAllStars` é aditiva (tabelas `match_sheets` e
+`all_star_selections`). Aplique na branch `mvp2` do Neon com `.\tools\migrate-production.ps1 -Target Mvp2`.
+
+### M6 — proposta (aguardando aprovação)
+
+A proposta concreta está no [ADR-007](adr/ADR-007-escrita-publica-com-fila-de-aprovacao.md): Worker no plano
+gratuito com Turnstile e limites por IP e por convite, fila isolada no **Cloudflare D1** (o Worker não conhece o
+banco oficial), imagens num bucket R2 **privado** de quarentena, convites HMAC com escopo, validade, revogação e
+log de uso, validação dupla e coleta (pull) pelo admin com token próprio. Nada é implementado antes da aprovação do
+organizador.
+
+### Linha de base (03/12/2026, depois do M5, máquina do organizador, Windows 11)
 
 | Suíte | Resultado |
 |---|---|
 | `dotnet build` (Release) | 0 warnings, 0 erros |
 | `dotnet format --verify-no-changes` | limpo |
-| `dotnet test` (domínio, API, integração com Testcontainers) | 266 aprovados |
+| `dotnet test` (domínio, API, integração com Testcontainers) | 276 aprovados |
 | `pnpm lint` / `format:check` / `typecheck` | 0 problemas |
-| `pnpm test` | aprovados (contracts 49) |
+| `pnpm test` | aprovados (contracts 50) |
 | `pnpm build` | ok |
-| `pnpm test:e2e` (desktop + mobile) | 64 aprovados |
+| `pnpm test:e2e` (desktop + mobile) | 68 aprovados |
 
 ## Decisões pendentes
 

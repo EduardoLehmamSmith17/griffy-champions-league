@@ -148,6 +148,27 @@ Jogador no elenco de um time num campeonato.
 | Role | `Player` \| `Captain` \| `ViceCaptain` | Um capitão e um vice por time |
 | JoinedAt, LeftAt | DateTimeOffset | Sair é um estado; a entrada decide a elegibilidade pelo prazo |
 
+### MatchSheet (MVP 2, D17)
+Súmula de uma partida de Clubs, só em campeonato com `ClubsRules.IndividualStats` ligado. Uma por partida
+(tabela `match_sheets`). O placar continua nos eventos de resultado; a súmula só conta enquanto bate com ele.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| MatchId | Guid | Único; só partida com placar confirmado (sem WO, punição ou anulação) |
+| SeasonId | Guid | |
+| Lines | jsonb `SheetLine[]` | `ParticipantId`, `TeamId`, `Goals`, `Assists`, `Goalkeeper`; só jogadores elegíveis do elenco, máx. 11 por time, um goleiro por time |
+| HomeOwnGoals, AwayOwnGoals | int | Gols contra feitos por jogadores de cada lado (contam para o adversário, para ninguém na artilharia) |
+| ManOfTheMatchId | Guid? | Precisa estar escalado |
+| UpdatedAt | DateTimeOffset | |
+
+Invariante: gols dos jogadores + gols contra do adversário = placar oficial de cada lado. Rankings
+(`IndividualStatsCalculator`) são derivados a cada leitura, só das súmulas consistentes.
+
+### AllStarSelection (MVP 2, D17)
+Ajuste do organizador na seleção do campeonato (tabela `all_star_selections`, chave = SeasonId). Sem ela vale a
+sugestão 4-3-3 calculada. `Players`: jsonb `{ ParticipantId, Position }[]`, até 11, um goleiro, só jogadores dos
+elencos do campeonato.
+
 ### PlatformIdentity
 
 | Campo | Tipo | Visibilidade |

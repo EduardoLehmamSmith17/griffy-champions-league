@@ -221,6 +221,24 @@ API recusa iniciar nesses casos.
    capitão, jogos, campanha e "Jogos no calendário"). O perfil do jogador mostra o time de Clubs. Carreira, Hall
    da Fama e rivalidades **não** recebem números de Clubs (DP-31).
 
+## 10.4 Clubs: súmula e estatísticas individuais (MVP 2, M5)
+
+1. Admin → Campeonatos → **Novo campeonato** Clubs. Em "Elencos (Clubs)" marque **Estatísticas individuais** antes
+   de congelar. Inscreva 2 ou mais times com elencos (goleiro e linha), congele, sorteie e gere o calendário.
+2. Calendário → lance um placar (ex.: 3 x 0). Aparece o botão **Súmula** na partida.
+3. Súmula: marque os jogadores escalados, gols e assistências, o goleiro de cada time e o craque. Deixe a soma
+   diferente do placar: o selo fica vermelho e salvar dá erro. Use **Gols contra do adversário** para fechar a soma
+   (gol contra não conta na artilharia). Anexe o print (PNG/JPEG/WebP; SVG recusado). Salve: o selo "Súmula"
+   aparece na partida.
+4. Aba **Destaques**: artilharia, assistências, craque e goleiro menos vazado (média, com pelo menos metade dos
+   jogos do time). A seleção do campeonato aparece como **Sugestão**; use **Ajustar seleção**, salve (vira
+   "Ajustada") e depois **Voltar à sugestão**.
+5. Corrija o placar da partida (Editar → Corrigir placar): a partida passa a mostrar "Súmula diverge" e os números
+   somem dos Destaques até você ajustar a súmula. Anular a partida também tira os números.
+6. Site: na página do campeonato aparecem os **Destaques individuais** e a **Seleção do campeonato**; clique no
+   artilheiro para ver a **Carreira no Clubs** no perfil. Num campeonato sem estatísticas ligadas nada disso
+   aparece.
+
 ## 11. Publicação
 
 Siga [deploy.md](deploy.md) (Neon, R2, Pages, segredos e proteção na Cloudflare) e a checklist da seção 7 de lá.
