@@ -1,7 +1,7 @@
 # Roadmap técnico — Griffy Champions League
 
 > Tarefas pequenas por etapa (prompts da seção 17 do PRD), com dependências. Uma etapa só termina com build, lint e testes verdes e documentação atualizada.
-> Última revisão: 27/11/2026 (PROMPT 00).
+> Última revisão: 02/12/2026 (MVP 2, M0).
 
 ## Estado atual
 
@@ -27,6 +27,66 @@
 | Ajustes de 02/12/2026 (2º pedido, teste em produção) | Concluídos: textos internos ("PROMPT 09") fora das telas, **congelar direto do rascunho** (sem abrir inscrições no site), **escolha dos clubes do sorteio** (só os da versão com as estrelas mínimas; marcar ou desmarcar todos), plataforma do inscrito travada no cadastro do jogador, total de jogos com a conta explicada, tabela dos grupos já no calendário antes de gerar os jogos, sorteio cabendo na tela sem rolagem, nomes longos com "…" e dica, site sem quebra no celular, **inscrição e premiação** (DP-29) |
 | Ajustes de 02/12/2026 (primeira publicação) | Concluídos: deploy do site pelo GitHub Actions, estado vazio antes da primeira publicação, regra de número ímpar e inscrição tardia (DP-28) com folga por rodada, **gravação instantânea**: publicação em segundo plano enviando só o que mudou (salvar caiu de 34 s para menos de 0,1 s; publicar, de 34 s para 1 a 2 s) |
 | Ajustes de 30/11/2026 (3º pedido do organizador) | Concluídos: modal cortado em notebook pequeno, rolagem vertical nas abas, arquivar participante, regra de queda de conexão (DP-26), derrota dupla no mata-mata (DP-27), mata-mata sem grupos (DP-23) |
+| MVP 2 — M0 (branch `mvp2`) | Concluído em 02/12/2026: branch, D12–D19, ADR-006/007, staging isolado com trava de produção, prévia do Pages. Ver capítulo "MVP 2" |
+
+## MVP 2 (branch `mvp2`)
+
+Fonte de verdade: [`docs/mvp2/ROTEIRO-MVP2.md`](mvp2/ROTEIRO-MVP2.md). Decisões D12–D19 no PRD (seção 0). Todo o
+MVP 2 fica na branch `mvp2`, com PR em rascunho para a `main` que **não é mesclado antes do M10**. Nada do MVP 2
+publica no R2 nem no Pages de produção (D19).
+
+| Prompt | Escopo | Status |
+|---|---|---|
+| M0 | Preparação da branch e dos ambientes (sem funcionalidades) | Concluído em 02/12/2026 |
+| M1 | Modalidade e competidor genérico (ADR-006) | Pendente |
+| M2 | Ultimate Team | Pendente |
+| M3 | Tipo de evento, horário marcado e WO pendente | Pendente |
+| M4 | Clubs: times e elencos (cadastro pelo organizador) | Pendente |
+| M5 | Clubs: súmula e estatísticas individuais (opcionais) | Pendente |
+| M6 | Infraestrutura de escrita pública segura (ADR-007; proposta aprovada antes de codificar) | Pendente |
+| M7 | Fluxos de inscrição por link e fila de aprovação | Pendente |
+| M8 | Check-in e resultado enviado pelo capitão (opcionais) | Pendente |
+| M9 | Polimento e integração | Pendente |
+| M10 | Ensaio de release e publicação em produção (com confirmação do organizador) | Pendente |
+
+### M0 — entregue
+
+- Branch `mvp2` criada da `main` (`be618d0`, PR #18) e roteiro versionado.
+- PRD 1.2 com D12–D19 e a regra de segurança da escrita pública; ADR-006 e ADR-007 (propostos).
+- **Canal de release `preview`** (`Release:Channel` no `appsettings.json`): na branch `mvp2` a API recusa iniciar no
+  perfil Production e com bucket R2 sem `staging` no nome, antes de conectar ao banco ou ao storage. Testes em
+  `ReleaseChannelTests` (inclui um teste que falha se o canal sair de `preview` antes do M10).
+- Perfil **Staging** (Visual Studio e `--launch-profile Staging`) com store de user-secrets próprio
+  (`griffy-champions-league-api-staging`); `/api/health` informa o ambiente e o admin mostra a faixa
+  "Ambiente de teste do MVP 2". Admin em staging: `pnpm --filter @griffy/admin dev:staging` (token lido do store de
+  Staging).
+- Workflow **Deploy preview site (MVP 2)**: prévia do Pages com `--branch=mvp2`, dados do bucket de staging e
+  `X-Robots-Tag: noindex`; desligado até `CLOUDFLARE_PREVIEW_ENABLED=true` e recusa a origem de dados de produção.
+- `tools/migrate-production.ps1 -Target Mvp2` para a branch `mvp2` do Neon (palavra de confirmação própria).
+- `docs/deploy.md`, seção 11: o que o organizador cria à mão (branch no Neon, bucket `griffy-staging` e chave
+  restrita, ambiente `staging` no GitHub, user-secrets de Staging).
+
+**Pendências do M0 que dependem do organizador** (sem elas o MVP 2 roda 100% local, perfil Development):
+
+- [M0-a] Criar a branch `mvp2` no Neon e aplicar as migrations com `-Target Mvp2` (item 5 da definição de pronto
+  passa a valer a partir do M1, primeira etapa com migration).
+- [M0-b] Criar o bucket `griffy-staging`, a chave restrita e os user-secrets de Staging.
+- [M0-c] (Opcional) Ambiente `staging` no GitHub para a prévia do site.
+
+**Obrigatório no M10:** voltar `Release:Channel` para `stable` e atualizar o teste
+`Repository_defaults_to_the_preview_channel_on_the_mvp2_branch`.
+
+### Linha de base (02/12/2026, máquina do organizador, Windows 11)
+
+| Suíte | Resultado | Tempo |
+|---|---|---|
+| `dotnet build` (Release) | 0 warnings, 0 erros | 24 s |
+| `dotnet format --verify-no-changes` | limpo | — |
+| `dotnet test` (domínio, API, integração com Testcontainers) | 238 aprovados | 2 min 04 s |
+| `pnpm lint` / `format:check` / `typecheck` | 0 problemas | — |
+| `pnpm test` (contracts 43, ui 5, admin 5, public 10) | 63 aprovados | — |
+| `pnpm build` | ok | 15 s |
+| `pnpm test:e2e` (desktop + mobile) | 58 aprovados | 45 s |
 
 ## Decisões pendentes
 

@@ -38,9 +38,7 @@ describe('public site security headers (D10)', () => {
   it('only the preview build (staging) asks search engines not to index', () => {
     expect(file).not.toContain('X-Robots-Tag');
     const preview = buildHeadersFile({ dataOrigin: 'https://data.example.com', preview: true });
-    expect(preview.split('
-
-')[0]).toContain('X-Robots-Tag: noindex, nofollow');
+    expect(preview.split('\n\n')[0]).toContain('X-Robots-Tag: noindex, nofollow');
   });
 
   it('production build ships the _headers file', () => {

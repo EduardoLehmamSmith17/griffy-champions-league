@@ -199,3 +199,67 @@ basta reativá-los). O monitor `uptime.yml` manda e-mail de falha para o dono do
 
 Com o site no ar e `Publishing:SiteUrl` configurado, o admin (**Artes**) gera a imagem e o texto prontos para o grupo
 do WhatsApp e para o Instagram, com o link do site. Veja [roteiro-de-teste.md](roteiro-de-teste.md).
+
+## 11. Staging do MVP 2 (branch `mvp2`, D19)
+
+O MVP 2 é desenvolvido na branch `mvp2` e **nunca toca a produção antes do release (prompt M10)**. Nessa branch a API
+roda no canal de release `preview` (`Release:Channel` no `appsettings.json`) e recusa iniciar:
+
+- no perfil **Production** (que carregaria o banco oficial e o bucket `griffy-public`);
+- com um bucket R2 cujo nome não contenha `staging`.
+
+Para corrigir algo na produção durante o MVP 2, volte para a `main` (`git checkout main`), crie `hotfix/<nome>` e
+use o perfil Production normalmente. Depois do merge do hotfix, a `main` é mesclada na `mvp2`.
+
+O que você cria manualmente, uma vez (cerca de 20 minutos):
+
+1. **Neon → branch `mvp2`**: no projeto, *Branches → New branch*, nome `mvp2`, a partir da branch principal com os
+   dados atuais. Ela copia o schema, os dados, os usuários (`griffy_app`, `griffy_backup`) e as permissões; só o
+   host muda (`ep-…`). Aplique as migrations do MVP 2 com o usuário dono **da branch**:
+   `.\tools\migrate-production.ps1 -Target Mvp2` (pede a palavra `MIGRAR-MVP2`). No M10 a branch é recriada a partir
+   da produção para o ensaio final. A branch usa as mesmas horas de computação do plano gratuito; confira o limite de
+   branches no painel.
+2. **Cloudflare → bucket `griffy-staging`**: crie o bucket (o nome precisa conter `staging`), ligue o acesso público
+   pelo `r2.dev` e cole o CORS com o endereço da prévia:
+
+   ```json
+   [{ "AllowedOrigins": ["https://mvp2.griffy.pages.dev"], "AllowedMethods": ["GET", "HEAD"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 3600 }]
+   ```
+
+   Crie a chave `griffy-api-staging` com *Object Read & Write* **só no `griffy-staging`**. Essa chave não consegue
+   escrever no bucket de produção, mesmo por engano.
+3. **Cloudflare → Pages**: nada novo. O projeto `griffy` publica a `main` em produção; o deploy com `--branch=mvp2`
+   vira uma **prévia** em `https://mvp2.griffy.pages.dev`, com o cabeçalho `X-Robots-Tag: noindex` (fora dos
+   buscadores). Confira em *Settings → Builds* que a branch de produção é `main`.
+4. **GitHub → Settings → Environments → `staging`** (prévia opcional; sem ela o MVP 2 fica só na sua máquina):
+
+   | Tipo | Nome | Valor |
+   | --- | --- | --- |
+   | Secret | `CLOUDFLARE_API_TOKEN` | mesmo token do Pages (passo 3.2) |
+   | Secret | `CLOUDFLARE_ACCOUNT_ID` | ID da conta Cloudflare |
+   | Variable | `STAGING_DATA_ORIGIN` | URL pública do `griffy-staging` (`https://pub-….r2.dev`) |
+   | Variable | `CLOUDFLARE_PREVIEW_ENABLED` | `true` (liga o workflow *Deploy preview site (MVP 2)*) |
+
+   O workflow recusa rodar se `STAGING_DATA_ORIGIN` estiver vazio ou igual ao `PUBLIC_DATA_ORIGIN` de produção.
+5. **Sua máquina → user-secrets do Staging** (store separado do de produção):
+
+   ```powershell
+   $id = "griffy-champions-league-api-staging"
+   dotnet user-secrets set "Api:LocalToken" "<token novo, diferente do de produção>" --id $id
+   dotnet user-secrets set "ConnectionStrings:Griffy" "<connection string do griffy_app na branch mvp2>" --id $id
+   dotnet user-secrets set "Publishing:Provider" "R2" --id $id
+   dotnet user-secrets set "Publishing:R2:AccountId" "<ID da conta>" --id $id
+   dotnet user-secrets set "Publishing:R2:Bucket" "griffy-staging" --id $id
+   dotnet user-secrets set "Publishing:R2:AccessKeyId" "<chave griffy-api-staging>" --id $id
+   dotnet user-secrets set "Publishing:R2:SecretAccessKey" "<segredo griffy-api-staging>" --id $id
+   dotnet user-secrets set "Publishing:SiteUrl" "https://mvp2.griffy.pages.dev" --id $id
+   ```
+
+6. **Rodar**: na branch `mvp2`, perfil **Staging** no Visual Studio (ou
+   `dotnet run --project src/Griffy.Api --launch-profile Staging`). Para o admin, crie
+   `apps/admin/.env.staging.local` (fora do Git) com `VITE_PUBLIC_DATA_URL=<URL pública do griffy-staging>` e rode
+   `pnpm --filter @griffy/admin dev:staging`. O admin lê o token do store de Staging sozinho e mostra a faixa
+   "Ambiente de teste do MVP 2" em todas as telas.
+
+Sem nada disso criado, o MVP 2 continua funcionando 100% local: perfil **Development** (Postgres no Docker e
+publicação na pasta `.data/public`).

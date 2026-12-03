@@ -8,23 +8,29 @@ import { join } from 'node:path';
  * - Production builds (`vite build`) never receive the token.
  * - The dev server listens on localhost only; Vite blocks cross-origin module requests, so other sites cannot read it.
  * - In development this token wins over one pasted in Configurações (so rotations never break the admin).
+ * - `vite --mode staging` (MVP 2, D19) reads the Staging store, so the admin talks to the staging API.
  */
 const USER_SECRETS_ID = 'griffy-champions-league-api';
+const STAGING_SECRETS_ID = 'griffy-champions-league-api-staging';
 
-function secretsFile(): string {
+export function userSecretsId(mode: string): string {
+  return mode === 'staging' ? STAGING_SECRETS_ID : USER_SECRETS_ID;
+}
+
+function secretsFile(id: string): string {
   return process.platform === 'win32'
     ? join(
         process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming'),
         'Microsoft',
         'UserSecrets',
-        USER_SECRETS_ID,
+        id,
         'secrets.json',
       )
-    : join(homedir(), '.microsoft', 'usersecrets', USER_SECRETS_ID, 'secrets.json');
+    : join(homedir(), '.microsoft', 'usersecrets', id, 'secrets.json');
 }
 
-export function readLocalToken(): string {
-  const file = secretsFile();
+export function readLocalToken(mode = 'development'): string {
+  const file = secretsFile(userSecretsId(mode));
   if (!existsSync(file)) return '';
   try {
     const text = readFileSync(file, 'utf8');
@@ -43,10 +49,10 @@ export function readLocalToken(): string {
 export function localDevToken() {
   return {
     name: 'griffy-local-dev-token',
-    config(_config: unknown, env: { command: string }) {
+    config(_config: unknown, env: { command: string; mode: string }) {
       // Exposed through Vite's env mechanism (VITE_ prefix) only when serving; builds never see it.
       if (env.command === 'serve') {
-        const token = readLocalToken();
+        const token = readLocalToken(env.mode);
         if (token) process.env.VITE_LOCAL_TOKEN = token;
       } else {
         delete process.env.VITE_LOCAL_TOKEN;

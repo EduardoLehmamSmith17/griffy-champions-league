@@ -69,6 +69,8 @@ O CI roda tudo isso, além de auditoria de dependências e gitleaks, em toda PR 
 - [Publicação em produção (Neon, R2, Pages)](docs/deploy.md)
 - [Política de segurança](SECURITY.md)
 - [Roteiro de teste das duas visões](docs/roteiro-de-teste.md)
+- [MVP 2 (modalidades, times, inscrição por links e agenda)](docs/mvp2/ROTEIRO-MVP2.md): em desenvolvimento na
+  branch `mvp2`, isolada da produção até o release ([staging](docs/deploy.md#11-staging-do-mvp-2-branch-mvp2-d19))
 
 ## Estrutura
 
