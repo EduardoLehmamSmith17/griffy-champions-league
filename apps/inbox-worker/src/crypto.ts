@@ -16,8 +16,12 @@ export function base64UrlDecode(text: string): Uint8Array<ArrayBuffer> | null {
   }
 }
 
+/** Standard base64 (keys in INVITE_KEYS). Padding is trimmed with a linear scan (no backtracking regex). */
 export function base64Decode(text: string): Uint8Array<ArrayBuffer> | null {
-  return base64UrlDecode(text.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+  let end = text.length;
+  while (end > 0 && text.charCodeAt(end - 1) === 61 /* '=' */) end--;
+  if (text.length - end > 2) return null;
+  return base64UrlDecode(text.slice(0, end).replace(/\+/g, '-').replace(/\//g, '_'));
 }
 
 const toHex = (bytes: ArrayBuffer) =>

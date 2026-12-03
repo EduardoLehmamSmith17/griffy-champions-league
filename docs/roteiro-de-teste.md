@@ -243,7 +243,7 @@ API recusa iniciar nesses casos.
 
 O M6 entrega a infraestrutura; as telas de convite e de fila chegam no M7. Por enquanto confira pelos testes:
 
-1. `pnpm --filter @griffy/inbox-worker test`: os 13 testes do Worker (convite adulterado, expirado, revogado e fora
+1. `pnpm --filter @griffy/inbox-worker test`: os 14 testes do Worker (convite adulterado, expirado, revogado e fora
    de escopo, sem Turnstile, excesso de requisições, XSS e SQL, SVG e uploads disfarçados, canal de administração e
    retenção) devem passar.
 2. `dotnet test --filter "FullyQualifiedName~Inbox"`: assinatura compatível com o Worker, segunda validação e

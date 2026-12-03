@@ -236,7 +236,7 @@ dias (log de uso), Worker começando em `workers.dev`.
 - **Segredos**: chaves dos convites (`Invites:*`) e endereço/token do Worker (`Inbox:*`) só em user-secrets; no
   Worker, `INVITE_KEYS`, `PULL_TOKEN`, `TURNSTILE_SECRET` e `LOG_SALT` só como secrets do Wrangler. Passo a passo em
   `docs/deploy.md` (seção 12).
-- Testes de segurança: Worker (13 testes: convite adulterado, expirado, revogado, desconhecido, esgotado e fora de
+- Testes de segurança: Worker (14 testes: convite adulterado, expirado, revogado, desconhecido, esgotado e fora de
   escopo; sem Turnstile, token falso e hostname errado; excesso por IP e por convite; XSS e SQL; SVG e uploads
   disfarçados; origem, rota e tamanho; canal de administração; retenção), domínio (`InviteTests`), integração
   (`InboxTests`: vetor de assinatura compartilhado, revalidação, nada publicado antes da aprovação, item repetido,
@@ -255,7 +255,7 @@ decisão de release.
 | `dotnet format --verify-no-changes` | limpo |
 | `dotnet test` (domínio, API, integração com Testcontainers) | 291 aprovados |
 | `pnpm lint` / `format:check` / `typecheck` | 0 problemas |
-| `pnpm test` | aprovados (contracts 62, inbox-worker 13) |
+| `pnpm test` | aprovados (contracts 62, inbox-worker 14) |
 | `pnpm build` | ok |
 | `pnpm test:e2e` (desktop + mobile) | 68 aprovados |
 

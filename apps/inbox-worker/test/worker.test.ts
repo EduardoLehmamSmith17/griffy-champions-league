@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { verifyInvite } from '../src/crypto';
+import { base64Decode, verifyInvite } from '../src/crypto';
 import { cleanup } from '../src/handler';
 import {
   NOW,
@@ -34,6 +34,14 @@ describe('inbox worker', () => {
     }[];
     expect(log).toEqual([{ result: 'accepted', client: expect.stringMatching(/^[0-9a-f]{16}$/) as unknown }]);
     expect(JSON.stringify(log)).not.toContain('203.0.113.7'); // the IP is never stored
+  });
+
+  it('decodes padded keys and refuses long padding runs in linear time', () => {
+    expect(base64Decode('AAAA')).toEqual(new Uint8Array(3));
+    expect(base64Decode('AA==')).toEqual(new Uint8Array(1));
+    const start = performance.now();
+    expect(base64Decode('A' + '='.repeat(100_000))).toBeNull();
+    expect(performance.now() - start).toBeLessThan(100);
   });
 
   it('verifies the cross-language invite vector signed by the local API', async () => {
