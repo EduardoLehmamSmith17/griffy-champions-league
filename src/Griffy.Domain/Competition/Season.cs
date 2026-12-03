@@ -189,6 +189,12 @@ public sealed class Season
 
     public Guid? ClonedFromSeasonId { get; private set; }
 
+    /// <summary>
+    /// R5 (D21): by default a person eliminated here is free to join another championship of the same modality
+    /// (decided on 03/12/2026); when true, everyone stays held until this championship finishes.
+    /// </summary>
+    public bool KeepActiveUntilFinished { get; private set; }
+
     /// <summary>D20 (ADR-008): the event of this championship. A standalone event has the same id as the championship.</summary>
     public Guid EventId { get; private set; }
 
@@ -274,6 +280,7 @@ public sealed class Season
         EventType = data.EventType;
         ClubsRules = clubsRules;
         ScheduleOverrides = schedule is null || schedule.IsDefault ? null : schedule;
+        KeepActiveUntilFinished = data.KeepActiveUntilFinished;
 
         if (divisions is not null)
         {
@@ -505,7 +512,8 @@ public sealed record SeasonData(
     SquadRules? SquadRules = null,
     EventType EventType = EventType.MultiDay,
     ScheduleSettings? Schedule = null,
-    ClubsRules? ClubsRules = null);
+    ClubsRules? ClubsRules = null,
+    bool KeepActiveUntilFinished = false);
 
 public sealed class Division
 {

@@ -53,7 +53,7 @@ public sealed record ReopenRegistrationResult(Guid SeasonId, int ReplacedDraws);
 /// published on preparation, seed + result published and applied on confirmation, cancellation visible publicly.
 /// Test draws use the same algorithm but are never published nor applied.
 /// </summary>
-public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutService knockout)
+public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutService knockout, Griffy.Application.Competitions.ParticipationGuard guard)
 {
     public async Task<IReadOnlyList<DrawSummaryDto>> ListAsync(Guid seasonId, CancellationToken ct)
     {
@@ -168,6 +168,11 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutSe
         else if (!draw.IsTest)
         {
             season.ApplyDraw(draw.DivisionId, draw.Id, draw.Result);
+        }
+
+        if (!draw.IsTest)
+        {
+            await guard.EnsureAsync(season, ct); // R8: checked again at the official draw
         }
 
         await db.SaveChangesAsync(ct);

@@ -14,7 +14,7 @@ Status possíveis: Proposto, Aceito, Substituído por ADR-XXX, Rejeitado.
 | [ADR-006](ADR-006-modalidades-e-competidor-generico.md) | Modalidades e competidor genérico (MVP 2) | Proposto |
 | [ADR-007](ADR-007-escrita-publica-com-fila-de-aprovacao.md) | Escrita pública com fila de aprovação (MVP 2) | Aceito |
 | [ADR-008](ADR-008-eventos-e-competicoes-relacionadas.md) | Eventos e competições relacionadas (MVP 3) | Aceito |
-| [ADR-009](ADR-009-regras-de-participacao-e-garantia-no-banco.md) | Regras de participação e garantia no banco (MVP 3) | Proposto |
+| [ADR-009](ADR-009-regras-de-participacao-e-garantia-no-banco.md) | Regras de participação e garantia no banco (MVP 3) | Aceito |
 | [ADR-010](ADR-010-flags-de-funcionalidade-e-deploy-independente.md) | Flags de funcionalidade e deploy independente (MVP 3) | Aceito |
 
 Modelo para novos ADRs: copie a estrutura de qualquer ADR existente (Contexto, Decisão, Alternativas, Consequências).

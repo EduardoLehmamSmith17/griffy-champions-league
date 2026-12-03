@@ -33,6 +33,11 @@ Mudanças relevantes para o organizador e para quem joga. Formato inspirado em
   estatísticas próprios. Campeonatos antigos viram eventos avulsos sem mudar nada. Nova chave paralela copia a
   configuração de outra.
 - **Flags de funcionalidade** (ADR-010): funcionalidades novas sobem desligadas e são ligadas na configuração.
+- **Regras de participação** (D21, ADR-009): uma pessoa joga no máximo uma competição ativa por modalidade, uma vez
+  por campeonato e por um só time de Pro Clubs. Eliminado fica liberado (ou preso até o fim, se o campeonato
+  escolher). Garantido também no banco, mesmo com duas inscrições ao mesmo tempo.
+- **Identidade única** (R6): EA ID, PSN, Xbox e Nintendo pertencem a um só participante; possíveis duplicados
+  aparecem em Participantes com o botão "Unificar" (auditado, só para cadastro sem histórico).
 
 ### Ajustes do teste do organizador (03/12/2026)
 

@@ -10,6 +10,14 @@ public static class ParticipantEndpoints
 
         participants.MapGet("/", (ParticipantService s, CancellationToken ct) => s.ListAsync(ct));
         participants.MapGet("/{id:guid}", (Guid id, ParticipantService s, CancellationToken ct) => s.GetAsync(id, ct));
+
+        // R6 (D21): possible duplicates and the audited unification (the record with history stays).
+        participants.MapGet("/duplicates", (DuplicateService s, CancellationToken ct) => s.ListAsync(ct));
+        participants.MapPost("/{id:guid}/merge", async (Guid id, MergeInput input, DuplicateService s, HttpContext http, CancellationToken ct) =>
+        {
+            await s.MergeAsync(id, input, ct);
+            return await Publication.AfterChangeAsync(http, new { merged = true });
+        });
         participants.MapPost("/", async (ParticipantInput input, ParticipantService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.CreateAsync(input, ct), StatusCodes.Status201Created));
         participants.MapPut("/{id:guid}", async (Guid id, ParticipantInput input, ParticipantService s, HttpContext http, CancellationToken ct) =>

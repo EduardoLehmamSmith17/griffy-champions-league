@@ -31,6 +31,9 @@ public sealed class UltimateTeam
         return team;
     }
 
+    /// <summary>R6: unifying two records of the same person moves the team to the record that stays.</summary>
+    public void MoveTo(Guid participantId) => ParticipantId = participantId;
+
     public void Rename(string name)
     {
         var v = new Validator();

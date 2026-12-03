@@ -55,7 +55,7 @@ public sealed record MatchEligibilityDto(Guid MatchId, Guid TeamId, IReadOnlyLis
 public sealed record TeamHistoryDto(Guid SeasonId, string Season, Guid TeamId, string Team, RosterRole Role, DateTimeOffset JoinedAt, DateTimeOffset? LeftAt);
 
 /// <summary>D14 teams (Clubs) and their squads per championship, registered by the organizer (links come in M7).</summary>
-public sealed class TeamService(IAppDbContext db, AssetService assets, TimeProvider clock)
+public sealed class TeamService(IAppDbContext db, AssetService assets, TimeProvider clock, Griffy.Application.Competitions.ParticipationGuard guard)
 {
     public async Task<IReadOnlyList<TeamDto>> ListAsync(CancellationToken ct) =>
         await ToDtosAsync(await db.Teams.AsNoTracking().OrderBy(t => t.Name).ToListAsync(ct), ct);
@@ -142,6 +142,7 @@ public sealed class TeamService(IAppDbContext db, AssetService assets, TimeProvi
 
         var entries = await db.RosterEntries.Where(e => e.SeasonId == seasonId).ToListAsync(ct);
         db.RosterEntries.Add(RosterRules.Add(season, rules, entries, teamId, input.ParticipantId, input.Position, clock.GetUtcNow()));
+        await guard.EnsureAsync(season, ct); // R1/R3 (D21)
         await db.SaveChangesAsync(ct);
         return await RosterAsync(seasonId, ct);
     }
@@ -163,6 +164,7 @@ public sealed class TeamService(IAppDbContext db, AssetService assets, TimeProvi
         var entry = entries.FirstOrDefault(e => e.Id == entryId) ?? throw new NotFoundException("Jogador não encontrado no elenco.");
         var (season, rules) = await LoadSeasonAsync(seasonId, ct);
         RosterRules.Remove(season, rules, entries.Where(e => e.TeamId == entry.TeamId).ToList(), entry, clock.GetUtcNow());
+        await guard.EnsureAsync(season, ct);
         await db.SaveChangesAsync(ct);
         return await RosterAsync(seasonId, ct);
     }
@@ -268,6 +270,7 @@ public sealed class TeamService(IAppDbContext db, AssetService assets, TimeProvi
             }
         }
 
+        await guard.EnsureAsync(season, ct); // copied squads follow R1/R3 like any registration
         await db.SaveChangesAsync(ct);
     }
 

@@ -11,7 +11,7 @@ namespace Griffy.Application.Competitions;
 /// Championship use cases. Feasibility is always checked by the pure engine; anything the engine cannot place
 /// is reported to the organizer and blocks freezing — never resolved automatically (PRD §6, DP-02).
 /// </summary>
-public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
+public sealed class SeasonService(IAppDbContext db, TimeProvider clock, ParticipationGuard guard)
 {
     public async Task<IReadOnlyList<SeasonSummaryDto>> ListAsync(CancellationToken ct)
     {
@@ -46,6 +46,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         season.Update(input.ToData(season.Rules));
         await EnsureUniqueNameAsync(season, ct);
         await SyncStandaloneEventAsync(season, ct);
+        await guard.EnsureAsync(season, ct); // the modality or the R5 option may have changed
         await db.SaveChangesAsync(ct);
         return ToDto(season);
     }
@@ -109,6 +110,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         }
 
         season.SetRegistrations(divisionId, registrations.Select(r => new RegistrationData(r.ParticipantId, r.PlatformId, r.ClubEditionId)).ToList());
+        await guard.EnsureAsync(season, ct); // R1-R3 (D21)
         await db.SaveChangesAsync(ct);
         return ToDto(season);
     }
@@ -135,6 +137,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         }
 
         season.SetRegistrations(divisionId, registrations.Select(r => new RegistrationData(r.ParticipantId, teams[r.ParticipantId].PlatformId, null)).ToList());
+        await guard.EnsureAsync(season, ct); // squads of teams already there; new teams are checked when their squad is copied
         await db.SaveChangesAsync(ct);
         return ToDto(season);
     }
@@ -161,6 +164,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         }
 
         await SyncStandaloneEventAsync(season, ct);
+        await guard.EnsureAsync(season, ct); // restoring holds the people again (R1); archiving releases them
         await db.SaveChangesAsync(ct);
         return ToDto(season);
     }
@@ -243,7 +247,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         await EnsureGameVersionAsync(versionId, ct);
         var data = new SeasonData(input.Name, input.Edition, versionId, source.Description, null, null, source.IsDemo, source.Rules,
             source.Divisions.OrderBy(d => d.Order).Select(d => new DivisionData(null, d.Name, d.Config)).ToList(), source.Category,
-            source.Modality, source.SquadRules, source.EventType, source.ScheduleOverrides, source.ClubsRules);
+            source.Modality, source.SquadRules, source.EventType, source.ScheduleOverrides, source.ClubsRules, source.KeepActiveUntilFinished);
         var clone = Season.Create(data, clock.GetUtcNow(), clonedFrom: source.Id);
         if (eventId is { } targetEvent)
         {
@@ -265,6 +269,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
         }
 
         db.Seasons.Add(clone);
+        await guard.EnsureAsync(clone, ct);
         await db.SaveChangesAsync(ct);
         return clone;
     }
@@ -468,7 +473,7 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock)
             d.Id, d.Name, d.Order, d.Config,
             d.Registrations.Select(r => new RegistrationDto(r.ParticipantId, r.PlatformId, r.ClubEditionId)).ToList(),
             d.PlatformMerges.Select(m => new PlatformMergeDto(m.PlatformIds, m.PublicReason)).ToList())).ToList(),
-        s.FrozenAt, s.FrozenConfigHash, s.ClonedFromSeasonId, s.Category, s.FinishedAt, s.Modality, s.SquadRules, s.EventType, s.Schedule, s.ClubsRules, s.EventId, s.Role);
+        s.FrozenAt, s.FrozenConfigHash, s.ClonedFromSeasonId, s.Category, s.FinishedAt, s.Modality, s.SquadRules, s.EventType, s.Schedule, s.ClubsRules, s.EventId, s.Role, s.KeepActiveUntilFinished);
 
     private static TemplateDto ToDto(CompetitionTemplate t) => new(t.Id, t.Name, t.Rules, t.Divisions, t.CreatedAt, t.ArchivedAt is not null);
 }

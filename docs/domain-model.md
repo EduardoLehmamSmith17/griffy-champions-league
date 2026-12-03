@@ -218,6 +218,19 @@ Agrupa campeonatos que acontecem juntos (chaves paralelas, final, divisões, eve
 Tipo (`Standalone`, `ParallelIndependent`, `ParallelWithFinal`, `Divisions`, `MixedModality`) é derivado dos papéis e
 modalidades das competições; nunca gravado. Período e modalidades também são derivados.
 
+### ParticipationClaim (MVP 3, D21, ADR-009)
+Garantia no banco das regras R1–R3 (R9). Tabela `participation_claims`, uma linha por pessoa ativa em cada campeonato.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| PersonId, SeasonId | Guid | Chave (pessoa, campeonato) = R2/R3 |
+| Modality | | Índice único (pessoa, modalidade) = R1 |
+| ClaimedAt | datetime | |
+
+Mantida pelo `ParticipationGuard` em todo ponto de entrada (inscrição manual, link, elenco de Pro Clubs, clone,
+restaurar, mudança de modalidade, sorteio). Linhas de campeonatos que deixaram de segurar a pessoa (encerrado,
+arquivado, eliminada) saem quando ela entra em outro campeonato da mesma modalidade.
+
 ### Season (campeonato/edição)
 
 | Campo | Tipo | Notas |
@@ -233,6 +246,7 @@ modalidades das competições; nunca gravado. Período e modalidades também sã
 | ClonedFromSeasonId / TemplateId | Guid? | |
 | IsDemo | bool | |
 | Modality | `RealClubs` \| `UltimateTeam` \| `Clubs` | D12/ADR-006. Padrão `RealClubs` |
+| KeepActiveUntilFinished | bool | R5 (ADR-009): padrão `false` = eliminado fica liberado para outra competição da modalidade |
 | SquadRules | SquadRules? (jsonb) | D13, só em Ultimate Team: overall máximo, N jogadores acima de um overall, raridade, liga, nacionalidade, texto livre. Vazio = elenco livre |
 | EventType | `MultiDay` \| `ShortTournament` | D16. Evento longo (padrão) ou tiro curto |
 | ScheduleOverrides | ScheduleSettings? (jsonb) | D16: tolerância (5 min), intervalo máximo do tiro curto (10 min), duração da partida (20 min), prazo de elenco (2 h). Só gravado quando difere do padrão |

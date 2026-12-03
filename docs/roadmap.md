@@ -31,7 +31,7 @@
 | MVP 2 — M1 e M2 (branch `mvp2`) | Concluídos em 02/12/2026: modalidade e competidor genérico; Ultimate Team (time UT por versão, sorteio sem clubes, restrições de elenco, print do elenco por partida). Ver capítulo "MVP 2" |
 | MVP 2 — M3 e M4 (branch `mvp2`) | Concluídos em 02/12/2026: evento longo ou tiro curto, horário por partida, WO pendente com confirmação em um clique, grade automática do tiro curto, calendários `.ics`, mensagem pronta no WhatsApp; Clubs com times, elencos, capitão e vice, prazo de inscrição e página pública do time. Ver capítulo "MVP 2" |
 | MVP 2 — M5 a M9 (branch `mvp2`) | Concluídos em 03/12/2026: súmula e estatísticas individuais (opcionais); escrita pública segura (Worker, convites assinados, fila de aprovação); links do capitão, de jogadores e do participante; check-in e resultado pelo link; Hall da Fama geral e por modalidade (DP-30); Clubs na carreira de quem jogou (DP-31). Worker sem deploy. Ver capítulo "MVP 2" |
-| MVP 3 — E0 e E1 (na branch `mvp2`) | Concluídos em 03/12/2026: D20–D28, ADR-008/009/010, flags de funcionalidade, Evento (avulso e paralelo independente), migration de eventos avulsos, tela Eventos no admin, `events.json`. Ver capítulo "MVP 3" |
+| MVP 3 — E0 a E2 (na branch `mvp2`) | Concluídos em 03/12/2026: D20–D28, ADR-008/009/010, flags de funcionalidade, Evento (avulso e paralelo independente), migration de eventos avulsos, tela Eventos no admin, `events.json`, regras de participação R1–R3/R5/R6/R8/R9 com garantia no banco e unificação de duplicados. Ver capítulo "MVP 3" |
 | MVP 2 — M10 (release) | Preparado em 03/12/2026 (documentação, revisão de segurança, rollback). **Aguardando confirmação do organizador** para backup, PR pronto, merge, migrations em produção e publicação |
 
 ## MVP 2 (branch `mvp2`)
@@ -354,8 +354,8 @@ produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo f
 |---|---|---|
 | E0 | Preparação: D20–D28, ADRs, flags de funcionalidade | Concluído em 03/12/2026 |
 | E1 | Evento e tipos avulso e paralelo independente | Concluído em 03/12/2026 |
-| E2 | Regras de participação R1–R9 e identidade | Próximo (ADR-009 proposto) |
-| E3 | Distribuição entre paralelas e pool de clubes | Pendente |
+| E2 | Regras de participação R1–R9 e identidade | Concluído em 03/12/2026 (R4 no E4, R7 na Parte B) |
+| E3 | Distribuição entre paralelas e pool de clubes | Próximo |
 | E4 | Finais e regras de classificação | Pendente |
 | E5 | Visibilidade no site público | Pendente |
 | E6 | Estatísticas consolidadas e Griffy Rating | Pendente |
@@ -396,6 +396,21 @@ produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo f
 - Publicação: `events.json` (contrato versionado em `packages/contracts`, fixture compartilhada) só com a flag.
 - Testes: domínio (tipo derivado, validação), API (flags desligadas = 404), integração (avulso automático,
   paralelas, clonagem, tirar do evento, arquivar, publicação e contrato) e migration.
+
+### E2 — entregue
+
+- `ParticipationGuard`: checagem única chamada antes de salvar em inscrição manual, aprovação do link, elenco de
+  Pro Clubs (adicionar, remover, copiar elenco permanente), clone com inscrições, restaurar, mudança de modalidade e
+  sorteio. Mensagem diz a regra (R1/R2/R3), quem e a competição em conflito.
+- Tabela `participation_claims` (R9) com índice único por pessoa e modalidade; corrida vira 409 com a mensagem da R1.
+- Campeonato: opção "Eliminado continua preso a este campeonato até o fim" (padrão desligado = liberado ao ser
+  eliminado, DP-37).
+- R6: identificador de plataforma único por tipo; link reaproveita o cadastro existente; painel de possíveis
+  duplicados em Participantes e "Unificar" auditado (só absorve cadastro sem histórico).
+- Interpretação registrada no ADR-009: "inscrição confirmada" = inscrição salva ou aprovada; linhas da tabela
+  preenchidas aos poucos; demonstração, arquivado e encerrado não seguram ninguém.
+- Testes: domínio (eliminação, ativo, duplicado), integração (R1 com arquivar/restaurar, corrida simultânea, R6 e
+  unificação, unificação bloqueada com histórico, clone com inscrições).
 
 ## Decisões pendentes
 

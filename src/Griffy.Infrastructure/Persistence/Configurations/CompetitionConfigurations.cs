@@ -136,3 +136,17 @@ internal sealed class LeagueEventConfiguration : IEntityTypeConfiguration<League
         builder.Ignore(e => e.IsArchived);
     }
 }
+
+/// <summary>R9 (ADR-009): unique per person and championship (R2/R3) and per person and modality (R1).</summary>
+internal sealed class ParticipationClaimConfiguration : IEntityTypeConfiguration<ParticipationClaim>
+{
+    public void Configure(EntityTypeBuilder<ParticipationClaim> builder)
+    {
+        builder.ToTable("participation_claims");
+        builder.HasKey(c => new { c.PersonId, c.SeasonId });
+        builder.HasIndex(c => new { c.PersonId, c.Modality }).IsUnique().HasDatabaseName(ParticipationClaim.OneActivePerModalityIndex);
+        builder.HasIndex(c => c.SeasonId);
+        builder.HasOne<Griffy.Domain.Participants.Participant>().WithMany().HasForeignKey(c => c.PersonId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Season>().WithMany().HasForeignKey(c => c.SeasonId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

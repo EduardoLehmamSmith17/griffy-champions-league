@@ -1,6 +1,6 @@
 # ADR-009 — Regras de participação e garantia no banco
 
-- **Status:** Proposto em 03/12/2026 (implementação no E2)
+- **Status:** Aceito em 03/12/2026 (implementado no E2)
 - **Decisões relacionadas:** D21; ADR-008
 
 ## Contexto
@@ -9,7 +9,7 @@ Com vários campeonatos ao mesmo tempo, a mesma pessoa não pode jogar duas comp
 dois competidores no mesmo campeonato, nem dois times de Pro Clubs na mesma competição (R1–R3). Validar só na
 aplicação não basta: duas inscrições simultâneas podem passar ao mesmo tempo (R9).
 
-## Decisão (proposta)
+## Decisão
 
 - **Categoria de participação = modalidade** (Clubes reais, Ultimate Team, Pro Clubs).
 - **Ativo** = da inscrição confirmada até o encerramento da competição **ou a eliminação** (decisão do organizador
@@ -20,6 +20,21 @@ aplicação não basta: duas inscrições simultâneas podem passar ao mesmo tem
 - Garantia no banco: tabela de **participações ativas** (pessoa, categoria, competição) mantida na mesma transação,
   com índice único parcial por (pessoa, categoria) enquanto ativa e por (pessoa, competição); Pro Clubs entra pelas
   pessoas do elenco.
+
+## Como ficou no E2
+
+- Tabela `participation_claims` com chave (pessoa, competição) e índice único (pessoa, modalidade). Duas operações
+  ao mesmo tempo: a segunda bate no índice e recebe 409 com a mensagem da R1.
+- "Inscrição confirmada" = inscrição salva no campeonato ou aprovada na fila, em qualquer status do campeonato.
+  Campeonatos de demonstração, arquivados e encerrados não seguram ninguém.
+- Eliminado = fora do mata-mata (não se classificou) ou perdeu confronto decidido sem nada mais a jogar (3º lugar e
+  repescagem contam como algo a jogar). Sem mata-mata ninguém é eliminado antes do fim.
+- As linhas são preenchidas aos poucos: campeonatos antigos não ganham linhas até alguém mexer neles; a checagem da
+  aplicação lê as inscrições de verdade, então a regra vale desde o primeiro dia.
+- R6: EA ID, PSN, Xbox e Nintendo únicos (sem diferenciar maiúsculas); o link reaproveita o cadastro que já tem o
+  identificador. Duplicidade (mesmo identificador, nome parecido ou mesmo nome completo) aparece em Participantes;
+  unificar só absorve cadastro sem histórico (partidas, títulos, elencos, campeonato congelado) e é auditado.
+- R4 chega com as finais (E4).
 
 ## Consequências
 

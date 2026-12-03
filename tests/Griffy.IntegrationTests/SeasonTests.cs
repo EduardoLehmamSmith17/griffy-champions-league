@@ -164,6 +164,13 @@ public sealed class SeasonTests(ApiWithDatabase api) : IClassFixture<ApiWithData
             new[] { new RegistrationDto(setup.Participants[0], setup.Ps5, club), new RegistrationDto(setup.Participants[1], setup.Ps5, null) },
             ApiWithDatabase.Json, Ct)).EnsureSuccessStatusCode();
 
+        // R1 (D21): the players are still active in the original championship, so they cannot be copied yet.
+        var early = await client.PostAsJsonAsync($"/api/seasons/{season.Id}/clone",
+            new CloneInput("Liga Original", "Temporada 2", null, IncludeRegistrations: true), ApiWithDatabase.Json, Ct);
+        early.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await early.Content.ReadAsStringAsync(Ct)).ShouldContain("R1");
+        (await client.PostAsync($"/api/seasons/{season.Id}/archive", null, Ct)).EnsureSuccessStatusCode();
+
         var clone = await api.ReadAsync<SeasonDto>(await client.PostAsJsonAsync($"/api/seasons/{season.Id}/clone",
             new CloneInput("Liga Original", "Temporada 2", null, IncludeRegistrations: true), ApiWithDatabase.Json, Ct));
         clone.ClonedFromSeasonId.ShouldBe(season.Id);

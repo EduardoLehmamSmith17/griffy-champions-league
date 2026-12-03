@@ -299,6 +299,7 @@ interface SeasonDraft {
     eventType: EventType;
     schedule: ScheduleSettings;
     clubsRules: ClubsRules | null;
+    keepActiveUntilFinished: boolean;
   };
   rules: ScoringRules;
   divisions: DivisionDraft[];
@@ -322,6 +323,7 @@ function toDraft(season: Season): SeasonDraft {
       eventType: season.eventType,
       schedule: season.schedule,
       clubsRules: season.clubsRules,
+      keepActiveUntilFinished: season.keepActiveUntilFinished,
     },
     rules: season.rules,
     divisions: season.divisions.map((d) => ({ id: d.id, name: d.name, config: d.config })),
@@ -692,6 +694,14 @@ function ConfigTab({ editable }: { editable: boolean }) {
             label="Campeonato de demonstração (nunca publicado)"
             checked={form.isDemo}
             onChange={(e) => setForm({ ...form, isDemo: e.target.checked })}
+          />
+        </div>
+        <div className="md:col-span-3">
+          <Checkbox
+            id="s-keep-active"
+            label="Eliminado continua preso a este campeonato até o fim (padrão: eliminado já pode jogar outra competição da mesma modalidade)"
+            checked={form.keepActiveUntilFinished}
+            onChange={(e) => setForm({ ...form, keepActiveUntilFinished: e.target.checked })}
           />
         </div>
         <Field label="Descrição" htmlFor="s-desc" className="md:col-span-3">

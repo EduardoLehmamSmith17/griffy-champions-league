@@ -55,7 +55,8 @@ public sealed record SeasonDto(
     ScheduleSettings? Schedule = null,
     ClubsRules? ClubsRules = null,
     Guid EventId = default,
-    CompetitionRole Role = CompetitionRole.Main);
+    CompetitionRole Role = CompetitionRole.Main,
+    bool KeepActiveUntilFinished = false);
 
 public sealed record DivisionInput(Guid? Id, string Name, DivisionConfig Config);
 
@@ -74,11 +75,13 @@ public sealed record SeasonInput(
     SquadRules? SquadRules = null,
     EventType EventType = EventType.MultiDay,
     ScheduleSettings? Schedule = null,
-    ClubsRules? ClubsRules = null)
+    ClubsRules? ClubsRules = null,
+    bool KeepActiveUntilFinished = false)
 {
     public SeasonData ToData(ScoringRules fallbackRules) => new(
         Name, Edition, GameVersionId, Description, StartDate, EndDate, IsDemo, Rules ?? fallbackRules,
-        Divisions?.Select(d => new DivisionData(d.Id, d.Name, d.Config)).ToList(), Category, Modality, SquadRules, EventType, Schedule, ClubsRules);
+        Divisions?.Select(d => new DivisionData(d.Id, d.Name, d.Config)).ToList(), Category, Modality, SquadRules, EventType, Schedule, ClubsRules,
+        KeepActiveUntilFinished);
 }
 
 public sealed record CloneInput(string Name, string Edition, Guid? GameVersionId, bool IncludeRegistrations);

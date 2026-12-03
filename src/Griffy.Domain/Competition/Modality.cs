@@ -37,6 +37,14 @@ public static class Modalities
     /// <summary>Every defined modality is available since prompt M4 (Clubs with teams and squads).</summary>
     public static bool IsAvailable(Modality modality) => Enum.IsDefined(modality);
 
+    /// <summary>Portuguese name shown in messages.</summary>
+    public static string Label(Modality modality) => modality switch
+    {
+        Modality.UltimateTeam => "Ultimate Team",
+        Modality.Clubs => "Pro Clubs",
+        _ => "Clubes reais",
+    };
+
     public static CompetitorKind CompetitorKind(this Modality modality) =>
         modality == Modality.Clubs ? Competition.CompetitorKind.Team : Competition.CompetitorKind.Participant;
 

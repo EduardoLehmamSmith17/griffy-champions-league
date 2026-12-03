@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, ArchiveRestore, Plus, Trash2 } from 'lucide-react';
 import { identityKindLabels, positionLabels } from '@griffy/contracts';
 import {
@@ -82,6 +82,7 @@ export function ParticipantsPage({ page }: { page: AdminPage }) {
               <Plus aria-hidden="true" className="size-4" /> Novo participante
             </Button>
           </div>
+          <DuplicatesPanel />
           {archivedCount > 0 ? (
             <Checkbox
               id="show-archived-players"
@@ -700,5 +701,95 @@ function ProClubsBadge({ team }: { team: Team | undefined }) {
       <Avatar name={team.name} src={publicDataUrl(team.crestPath)} className="size-4 text-[8px]" />
       {team.name}
     </Badge>
+  );
+}
+
+interface DuplicatePair {
+  keepId: string;
+  keepName: string;
+  duplicateId: string;
+  duplicateName: string;
+  reasons: string[];
+  blocker: string | null;
+}
+
+/**
+ * R6 (D21): records that look like the same person. "Unificar" keeps the record with history and archives the other
+ * one, moving identities, platforms, Ultimate Teams, Pro Clubs team and registrations not frozen yet (audited).
+ */
+function DuplicatesPanel() {
+  const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState<DuplicatePair | null>(null);
+  const duplicates = useQuery({
+    queryKey: ['participant-duplicates'],
+    queryFn: () => apiFetch<DuplicatePair[]>('/api/participants/duplicates'),
+  });
+  const merge = useMutation({
+    meta: { success: 'saved' },
+    mutationFn: (pair: DuplicatePair) =>
+      apiFetch<{ merged: boolean }>(`/api/participants/${pair.keepId}/merge`, {
+        method: 'POST',
+        json: { duplicateId: pair.duplicateId },
+      }),
+    onSuccess: async () => {
+      setConfirming(null);
+      await queryClient.invalidateQueries({ queryKey: ['participant-duplicates'] });
+      await queryClient.invalidateQueries({ queryKey: ['participants'] });
+      await queryClient.invalidateQueries({ queryKey: ['seasons'] });
+    },
+  });
+  if (!duplicates.data || duplicates.data.length === 0) return null;
+  return (
+    <Card className="flex flex-col gap-3 border-gold-700/60" data-testid="duplicates">
+      <p className="font-display font-semibold">Possíveis cadastros duplicados</p>
+      <p className="text-sm text-charcoal-300">
+        Uma pessoa deve ter um único cadastro. Confira e unifique: o cadastro com histórico fica, o outro é
+        arquivado.
+      </p>
+      <ul className="flex flex-col gap-2">
+        {duplicates.data.map((pair) => (
+          <li
+            key={`${pair.keepId}-${pair.duplicateId}`}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-charcoal-900 px-3 py-2"
+          >
+            <div>
+              <p className="font-medium">
+                {pair.keepName} <span className="text-charcoal-400">×</span> {pair.duplicateName}
+              </p>
+              <p className="text-xs text-charcoal-400">{pair.reasons.join(' · ')}</p>
+              {pair.blocker ? (
+                <p className="text-xs text-danger">
+                  Não dá para unificar: {pair.duplicateName} {pair.blocker}
+                </p>
+              ) : null}
+            </div>
+            {pair.blocker ? null : (
+              <Button variant="outline" onClick={() => setConfirming(pair)}>
+                Unificar
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {confirming ? (
+        <Panel title="Unificar cadastros" onClose={() => setConfirming(null)}>
+          <div className="flex flex-col gap-4">
+            <p className="text-sm">
+              <strong>{confirming.duplicateName}</strong> será arquivado e tudo dele passa para{' '}
+              <strong>{confirming.keepName}</strong>. A ação fica registrada na auditoria.
+            </p>
+            <ErrorMessage error={merge.error} />
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setConfirming(null)}>
+                Cancelar
+              </Button>
+              <Button onClick={() => merge.mutate(confirming)} disabled={merge.isPending}>
+                Unificar
+              </Button>
+            </div>
+          </div>
+        </Panel>
+      ) : null}
+    </Card>
   );
 }

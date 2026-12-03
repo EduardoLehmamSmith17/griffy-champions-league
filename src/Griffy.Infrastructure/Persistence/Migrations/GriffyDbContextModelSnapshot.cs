@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203182441_Events";
+    public override string LastMigrationId => "20261203185435_ParticipationRules";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -391,6 +391,31 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("events", "griffy");
             });
 
+        modelBuilder.Entity("Griffy.Domain.Competition.ParticipationClaim", b =>
+            {
+                b.Property<Guid>("PersonId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("SeasonId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("ClaimedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("Modality")
+                    .HasColumnType("integer");
+
+                b.HasKey("PersonId", "SeasonId");
+
+                b.HasIndex("SeasonId");
+
+                b.HasIndex("PersonId", "Modality")
+                    .IsUnique()
+                    .HasDatabaseName("IX_participation_claims_PersonId_Modality");
+
+                b.ToTable("participation_claims", "griffy");
+            });
+
         modelBuilder.Entity("Griffy.Domain.Competition.Season", b =>
             {
                 b.Property<Guid>("Id")
@@ -450,6 +475,9 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid");
 
                 b.Property<bool>("IsDemo")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("KeepActiveUntilFinished")
                     .HasColumnType("boolean");
 
                 b.Property<int>("Modality")
@@ -1270,6 +1298,21 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     });
 
                 b.Navigation("CompatibilityGroups");
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Competition.ParticipationClaim", b =>
+            {
+                b.HasOne("Griffy.Domain.Participants.Participant", null)
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Griffy.Domain.Competition.Season", null)
+                    .WithMany()
+                    .HasForeignKey("SeasonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Griffy.Domain.Competition.Season", b =>

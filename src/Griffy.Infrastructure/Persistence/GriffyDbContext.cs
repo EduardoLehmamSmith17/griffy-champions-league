@@ -51,6 +51,8 @@ public sealed class GriffyDbContext(DbContextOptions<GriffyDbContext> options) :
 
     public DbSet<LeagueEvent> Events => Set<LeagueEvent>();
 
+    public DbSet<ParticipationClaim> ParticipationClaims => Set<ParticipationClaim>();
+
     public DbSet<CompetitionTemplate> CompetitionTemplates => Set<CompetitionTemplate>();
 
     public DbSet<SeasonDraw> SeasonDraws => Set<SeasonDraw>();

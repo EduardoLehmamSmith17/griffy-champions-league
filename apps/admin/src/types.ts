@@ -402,6 +402,8 @@ export interface Season {
   eventType: EventType;
   schedule: ScheduleSettings;
   clubsRules: ClubsRules | null;
+  /** R5 (D21): when true, an eliminated player stays held here until the championship finishes. */
+  keepActiveUntilFinished: boolean;
 }
 
 export interface SeasonSummary {

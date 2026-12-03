@@ -46,6 +46,14 @@ public sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> log
                 LogHandled(logger, reference, path, nameof(UnavailableException), unavailable.Message);
                 result = Problem(StatusCodes.Status503ServiceUnavailable, unavailable.Message, ErrorCatalog.UnavailableDetail, ErrorCatalog.Unavailable, reference);
                 break;
+            case DbUpdateException { InnerException: Npgsql.PostgresException { SqlState: "23505" } unique } when unique.ConstraintName is
+                Griffy.Domain.Competition.ParticipationClaim.OneActivePerModalityIndex or "PK_participation_claims":
+                // R9: two registrations at the same time; the database let only one through (D21).
+                LogHandled(logger, reference, path, "ParticipationRace", unique.ConstraintName ?? string.Empty);
+                result = Problem(StatusCodes.Status409Conflict,
+                    "R1: esta pessoa acabou de entrar em outra competição da mesma modalidade. Atualize a tela e confira.",
+                    ErrorCatalog.ConflictDetail, ErrorCatalog.Conflict, reference);
+                break;
             case DbUpdateException dbUpdate:
                 LogUnexpected(logger, dbUpdate, reference, path);
                 result = Problem(StatusCodes.Status409Conflict, ErrorCatalog.ConflictTitle, ErrorCatalog.ConflictDetail, ErrorCatalog.Conflict, reference);

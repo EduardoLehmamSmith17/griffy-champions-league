@@ -80,7 +80,8 @@ public sealed class InboxService(
     ShareOptions share,
     MatchService matches,
     IndividualStatsService sheets,
-    TimeProvider clock)
+    TimeProvider clock,
+    Griffy.Application.Competitions.ParticipationGuard guard)
 {
     public async Task<IReadOnlyList<InviteDto>> InvitesAsync(Guid seasonId, CancellationToken ct)
     {
@@ -685,24 +686,40 @@ public sealed class InboxService(
     {
         var platform = await db.Platforms.AsNoTracking().FirstOrDefaultAsync(x => x.Code == p.Platform, ct)
             ?? throw new DomainValidationException("platform", "Plataforma não encontrada.");
-        if (await db.Participants.AnyAsync(x => x.DisplayName == p.DisplayName, ct))
+
+        // R6: one person = one participant. The same identifier (EA ID, PSN, gamertag...) is the same person: the
+        // approval registers the existing player instead of creating a duplicate.
+        var person = await Griffy.Application.Participants.IdentityRules.FindAsync(db, p.IdentityKind, p.Gamertag, null, ct);
+        if (person is { ArchivedAt: not null })
         {
-            throw new DomainValidationException("displayName", "Já existe um participante com esse nome. Recuse o envio ou ajuste o cadastro.");
+            throw new DomainValidationException("gamertag", $"Este identificador é de {person.DisplayName}, que está arquivado. Restaure o cadastro antes de aprovar.");
         }
 
-        var today = DateOnly.FromDateTime(LeagueTime.ToLocal(now));
-        var participant = Participant.Create(new ParticipantData(p.DisplayName, null, ParticipantStatus.Active,
-            $"Inscrito por convite (termos {p.TermsVersion}).", season.IsDemo, [platform.Id],
-            [new PlatformIdentityData(p.IdentityKind, p.Gamertag, false)]), today);
+        if (person is null)
+        {
+            if (await db.Participants.AnyAsync(x => x.DisplayName == p.DisplayName, ct))
+            {
+                throw new DomainValidationException("displayName", "Já existe um participante com esse nome. Recuse o envio ou ajuste o cadastro.");
+            }
+
+            var today = DateOnly.FromDateTime(LeagueTime.ToLocal(now));
+            person = Participant.Create(new ParticipantData(p.DisplayName, null, ParticipantStatus.Active,
+                $"Inscrito por convite (termos {p.TermsVersion}).", season.IsDemo, [platform.Id],
+                [new PlatformIdentityData(p.IdentityKind, p.Gamertag, false)]), today);
+            db.Participants.Add(person);
+        }
+
         var entries = await db.RosterEntries.Where(e => e.SeasonId == season.Id).ToListAsync(ct);
-        var entry = RosterRules.Add(season, season.ClubsRules ?? ClubsRules.Default, entries, p.TeamId, participant.Id, p.Position, now);
-        db.Participants.Add(participant);
+        var entry = RosterRules.Add(season, season.ClubsRules ?? ClubsRules.Default, entries, p.TeamId, person.Id, p.Position, now);
         db.RosterEntries.Add(entry);
-        // Signed up through a Pro Clubs link: the player also joins the team's permanent squad (register).
-        if (TeamMembership.Assign([], participant.Id, p.TeamId, p.Position, now) is { } member)
+        // Signed up through a Pro Clubs link: the player also joins the team's permanent squad (one team at a time).
+        var memberships = await db.TeamMembers.Where(m => m.ParticipantId == person.Id).ToListAsync(ct);
+        if (TeamMembership.Assign(memberships, person.Id, p.TeamId, p.Position, now) is { } member)
         {
             db.TeamMembers.Add(member);
         }
+
+        await guard.EnsureAsync(season, ct); // R1/R3 (D21)
     }
 
     private void EnsureConfigured()
@@ -829,7 +846,11 @@ public sealed class InboxService(
                 }
             }
 
-            if (await db.Participants.AnyAsync(x => x.DisplayName == p.DisplayName, ct))
+            if (await Griffy.Application.Participants.IdentityRules.FindAsync(db, p.IdentityKind, p.Gamertag, null, ct) is { } known)
+            {
+                list.Add($"Identificador já cadastrado para {known.DisplayName}: aprovar inscreve esse jogador (sem criar outro cadastro).");
+            }
+            else if (await db.Participants.AnyAsync(x => x.DisplayName == p.DisplayName, ct))
             {
                 list.Add("Já existe um participante com este nome de exibição.");
             }
