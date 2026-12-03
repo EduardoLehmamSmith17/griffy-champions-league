@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { CircleCheck, CircleX, ShieldCheck } from 'lucide-react';
 import {
+  CLUB_DRAW_ALGORITHM,
+  clubDrawInputsSchema,
   DISTRIBUTION_ALGORITHM,
   distributionInputsSchema,
   drawInputsSchema,
@@ -81,6 +83,13 @@ function DrawCard({ draw }: { draw: PublicDraw }) {
   const distribution = useMemo(
     () => distributionInputsSchema.safeParse(JSON.parse(draw.inputsCanonical)),
     [draw.inputsCanonical],
+  );
+  const clubDraw = useMemo(
+    () =>
+      draw.algorithm === CLUB_DRAW_ALGORITHM
+        ? clubDrawInputsSchema.safeParse(JSON.parse(draw.inputsCanonical))
+        : null,
+    [draw.algorithm, draw.inputsCanonical],
   );
   const names = useMemo(() => inputNames(draw.inputsCanonical), [draw.inputsCanonical]);
 
@@ -169,6 +178,32 @@ function DrawCard({ draw }: { draw: PublicDraw }) {
                   {bucket.platforms.join(' + ')}
                 </p>
                 <p className="mt-1 text-charcoal-300">{bucket.entrants.map((e) => e.name).join(', ')}</p>
+              </div>
+            ))}
+          </div>
+        </details>
+      ) : null}
+
+      {clubDraw?.success ? (
+        <details className="rounded-lg bg-charcoal-900 p-3 text-sm">
+          <summary className="cursor-pointer font-medium">
+            Entradas publicadas antes do sorteio de clubes
+          </summary>
+          <p className="mt-2 text-xs text-charcoal-400">
+            Finalistas com clube repetido recebem um clube novo de mesmas estrelas, sorteado entre os livres.
+          </p>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            {clubDraw.data.bands.map((band) => (
+              <div key={band.starsTenths}>
+                <p className="text-xs uppercase tracking-wider text-charcoal-400">
+                  {(band.starsTenths / 10).toLocaleString('pt-BR')} estrelas
+                </p>
+                <p className="mt-1 text-charcoal-300">
+                  Finalistas: {band.entrants.map((e) => e.name).join(', ')}
+                </p>
+                <p className="mt-1 text-charcoal-300">
+                  Clubes livres: {band.clubs.map((c) => c.name).join(', ')}
+                </p>
               </div>
             ))}
           </div>

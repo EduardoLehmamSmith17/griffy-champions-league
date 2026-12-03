@@ -216,6 +216,15 @@ public sealed class Season
     /// <summary>D20: role inside the event (Main for a standalone event).</summary>
     public CompetitionRole Role { get; private set; }
 
+    /// <summary>E4: Série A = 1, B = 2… for a championship with the Division role; null otherwise.</summary>
+    public int? DivisionLevel { get; private set; }
+
+    /// <summary>E4: how this final is fed by the other competitions of its event (Final role only).</summary>
+    public QualificationRules? Qualification { get; private set; }
+
+    /// <summary>E4: every slot of this final is defined (kept by the final service; the final can only be frozen then).</summary>
+    public bool QualificationComplete { get; private set; }
+
     /// <summary>True when the championship was created with its own standalone event (same id) and still is in it.</summary>
     public bool OwnsItsEvent => EventId == Id;
 
@@ -375,6 +384,60 @@ public sealed class Season
         v.ThrowIfInvalid();
         EventId = eventId;
         Role = role;
+        if (role != CompetitionRole.Division)
+        {
+            DivisionLevel = null;
+        }
+
+        if (role != CompetitionRole.Final)
+        {
+            Qualification = null;
+            QualificationComplete = false;
+        }
+    }
+
+    /// <summary>E4: position of a Division championship in the event (1 = top).</summary>
+    public void SetDivisionLevel(int level)
+    {
+        var v = new Validator();
+        v.Require(Role == CompetitionRole.Division, "role", "Só uma série (papel Divisão) tem nível.");
+        v.Require(level is >= 1 and <= 10, "level", "Nível da série: de 1 (Série A) a 10.");
+        v.ThrowIfInvalid();
+        DivisionLevel = level;
+    }
+
+    /// <summary>E4: qualification rules of a final; they cannot change after the final is frozen.</summary>
+    public void SetQualification(QualificationRules rules)
+    {
+        var v = new Validator();
+        v.Require(Role == CompetitionRole.Final, "role", "Só a final tem regras de classificação.");
+        v.Require(Status is SeasonStatus.Draft or SeasonStatus.Registration, "status", "As regras da final não mudam depois de congelada.");
+        rules.Validate(v);
+        v.ThrowIfInvalid();
+        Qualification = rules;
+    }
+
+    public void MarkQualification(bool complete) => QualificationComplete = complete;
+
+    /// <summary>
+    /// E4 (D23): the clubs of a Real Clubs final follow the conflict rule: the finalists bring their clubs (Manual) unless
+    /// everyone draws again (star pool); a mirror allows the same club twice.
+    /// </summary>
+    public void ApplyClubConflictRule(ClubConflictRule rule)
+    {
+        if (!Modality.UsesCatalogClubs())
+        {
+            return;
+        }
+
+        foreach (var division in _divisions)
+        {
+            division.ChangeConfig(division.Config with
+            {
+                ClubAllocation = rule == ClubConflictRule.GeneralRedraw ? ClubAllocationMode.DrawFromStarPool : ClubAllocationMode.Manual,
+                UniqueClubPerDivision = rule != ClubConflictRule.Mirror,
+            });
+        }
     }
 
     /// <summary>Closing (DP-22 decision): the organizer confirms the podium; afterwards the season is read-only.</summary>
@@ -555,6 +618,8 @@ public sealed class Division
     public int Order { get; private set; }
 
     public DivisionConfig Config { get; private set; } = DivisionConfig.Default;
+
+    internal void ChangeConfig(DivisionConfig config) => Config = config;
 
     public IReadOnlyList<Registration> Registrations => _registrations;
 

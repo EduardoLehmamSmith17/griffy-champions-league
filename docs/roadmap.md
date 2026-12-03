@@ -31,7 +31,7 @@
 | MVP 2 — M1 e M2 (branch `mvp2`) | Concluídos em 02/12/2026: modalidade e competidor genérico; Ultimate Team (time UT por versão, sorteio sem clubes, restrições de elenco, print do elenco por partida). Ver capítulo "MVP 2" |
 | MVP 2 — M3 e M4 (branch `mvp2`) | Concluídos em 02/12/2026: evento longo ou tiro curto, horário por partida, WO pendente com confirmação em um clique, grade automática do tiro curto, calendários `.ics`, mensagem pronta no WhatsApp; Clubs com times, elencos, capitão e vice, prazo de inscrição e página pública do time. Ver capítulo "MVP 2" |
 | MVP 2 — M5 a M9 (branch `mvp2`) | Concluídos em 03/12/2026: súmula e estatísticas individuais (opcionais); escrita pública segura (Worker, convites assinados, fila de aprovação); links do capitão, de jogadores e do participante; check-in e resultado pelo link; Hall da Fama geral e por modalidade (DP-30); Clubs na carreira de quem jogou (DP-31). Worker sem deploy. Ver capítulo "MVP 2" |
-| MVP 3 — E0 a E3 (na branch `mvp2`) | Concluídos em 03/12/2026: D20–D28, ADR-008/009/010, flags de funcionalidade, Evento (avulso e paralelo independente), migration de eventos avulsos, tela Eventos no admin, `events.json`, regras de participação R1–R3/R5/R6/R8/R9 com garantia no banco e unificação de duplicados, distribuição verificável entre paralelas e pool de clubes compartilhado/escalonado. Ver capítulo "MVP 3" |
+| MVP 3 — E0 a E4 (na branch `mvp2`) | Concluídos em 03/12/2026: D20–D28, ADR-008/009/010, flags de funcionalidade, Evento (avulso e paralelo independente), migration de eventos avulsos, tela Eventos no admin, `events.json`, regras de participação R1–R6/R8/R9 com garantia no banco e unificação de duplicados, distribuição verificável entre paralelas, pool de clubes compartilhado/escalonado, final com vagas automáticas, conflito de clubes e séries com acesso e rebaixamento. Ver capítulo "MVP 3" |
 | MVP 2 — M10 (release) | Preparado em 03/12/2026 (documentação, revisão de segurança, rollback). **Aguardando confirmação do organizador** para backup, PR pronto, merge, migrations em produção e publicação |
 
 ## MVP 2 (branch `mvp2`)
@@ -354,10 +354,10 @@ produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo f
 |---|---|---|
 | E0 | Preparação: D20–D28, ADRs, flags de funcionalidade | Concluído em 03/12/2026 |
 | E1 | Evento e tipos avulso e paralelo independente | Concluído em 03/12/2026 |
-| E2 | Regras de participação R1–R9 e identidade | Concluído em 03/12/2026 (R4 no E4, R7 na Parte B) |
+| E2 | Regras de participação R1–R9 e identidade | Concluído em 03/12/2026 (R4 entregue no E4, R7 na Parte B) |
 | E3 | Distribuição entre paralelas e pool de clubes | Concluído em 03/12/2026 (DP-41 a DP-44) |
-| E4 | Finais e regras de classificação | Próximo |
-| E5 | Visibilidade no site público | Pendente |
+| E4 | Finais e regras de classificação | Concluído em 03/12/2026 (DP-45 a DP-48) |
+| E5 | Visibilidade no site público | Próximo |
 | E6 | Estatísticas consolidadas e Griffy Rating | Pendente |
 | E7 | Escala do site público | Pendente |
 | E8 | Segurança e LGPD | Pendente |
@@ -428,6 +428,31 @@ produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo f
   TypeScript (vetores e adulteração), integração (segredo até confirmar, publicação verificável, ordem do
   zigue-zague, tudo ou nada com R1, pool compartilhado sem repetição, escalonado descendo meia estrela).
 
+### E4 — entregue
+
+- **Final do evento** (evento → "Nova final", copia a configuração de uma chave, uma por evento) ou papel de cada
+  campeonato no evento: chave paralela, Série A–E (com nível) ou final.
+- **Vagas automáticas**: ao encerrar cada chave, a final recebe os classificados — os N primeiros de cada chave
+  (padrão: o campeão), os N melhores entre as chaves por critérios normalizados (aproveitamento, saldo por jogo, gols
+  por jogo; nunca números absolutos) e convidados (sempre mostrados como convite). Ordem de cada chave: pódio, fase
+  alcançada no mata-mata, tabela ou campanha (DP-45). Empate em tudo: jogo classificatório registrado pelo
+  organizador (DP-46).
+- **R4**: vaga preenchida já inscreve o finalista na final, então ele fica preso na modalidade até a final acabar.
+  Inscrição manual da final é recusada; congelar a final exige todas as vagas definidas.
+- **Desistência e R1**: quem desiste (nota pública) ou já joga outro campeonato da modalidade (R1, automático) passa
+  a vaga ao próximo da mesma chave (DP-38, DP-47). Decisões podem ser desfeitas e ficam no histórico.
+- **Conflito de clubes na final** (Clubes reais, D23): espelho, prioridade pela campanha, sorteio do conflito ou novo
+  sorteio geral. Clube novo de mesmas estrelas por sorteio verificável `griffy-clubs/1` (commit-reveal, espelhado em
+  TypeScript com vetores, publicado na Transparência).
+- **Séries** (DP-48): "Sobem/Caem por série" no evento e "Criar próxima edição" com todas as séries encerradas: novo
+  evento em rascunho, mesma configuração, inscritos já movidos; empate na linha de acesso ou rebaixamento vira aviso.
+- Regulamento gerado inclui as regras da final. Liga com clubes definidos pela organização agora sorteia a ordem
+  (antes não podia começar).
+- Testes: domínio (campeões, campeão e vice pelo pódio e fase, melhores N normalizados, desistência e substituto,
+  jogo classificatório, convites, quatro modos de conflito, sorteio de clubes e vetores), TypeScript (vetores e
+  adulteração), integração (final bloqueada até as vagas, R4, desistência desfeita, sorteio de clubes verificável,
+  próxima edição com acesso e rebaixamento).
+
 ## Decisões pendentes
 
 Nenhuma regra competitiva será implementada antes da decisão correspondente. A coluna "Bloqueia" indica a primeira etapa que precisa da resposta.
@@ -480,6 +505,10 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-42 | ~~Distribuição "por plataforma"~~ **Resolvida em 03/12/2026** | **Espalhar por igual**: cada plataforma é dividida entre as chaves, combinável com sorteio ou zigue-zague. | — |
 | DP-43 | ~~Pool compartilhado com chaves de tamanhos diferentes~~ **Resolvida em 03/12/2026** | **Pool da maior chave**: o primeiro sorteio oficial (da chave com mais inscritos) fixa os clubes; as outras sorteiam dentro dele, sem repetir clube na mesma chave. | — |
 | DP-44 | ~~Pool escalonado com faixa sem clubes suficientes~~ **Resolvida em 03/12/2026** | **Desce meia estrela** abaixo da faixa, com a mesma regra de corte por sorteio do DP-03. | — |
+| DP-45 | ~~Ordem dos classificados de cada chave~~ **Resolvida em 03/12/2026** | **Pódio, fase, campanha**: pódio confirmado, depois a fase alcançada no mata-mata, depois a tabela ou a campanha normalizada. | — |
+| DP-46 | ~~Empate em todos os critérios para a final~~ **Resolvida em 03/12/2026** | **Jogo classificatório** (campeonatos normais, UT e Pro Clubs); o organizador registra o vencedor com nota pública. | — |
+| DP-47 | ~~Classificado que já joga outra competição da modalidade (R1)~~ **Resolvida em 03/12/2026** | **A vaga passa ao próximo** da mesma chave, com registro público automático. | — |
+| DP-48 | ~~Divisões entre edições~~ **Resolvida em 03/12/2026** | **Acesso e rebaixamento**: N sobem e N caem por série na próxima edição. | — |
 | DP-29 | ~~Inscrição e premiação~~ **Resolvida em 02/12/2026** | Cada divisão pode ter um **valor de inscrição por jogador**. O total arrecadado (valor × inscritos) é dividido em **50% campeão, 30% vice e 20% administração**; centavos que sobram ficam com a administração. Percentuais fixos no código por enquanto (podem virar configuração depois). Aparece na validação do admin, no regulamento e no site. | — |
 
 ### Técnicas e operacionais

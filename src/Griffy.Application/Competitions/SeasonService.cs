@@ -54,6 +54,11 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock, Particip
     public async Task<SeasonDto> SetRegistrationsAsync(Guid id, Guid divisionId, IReadOnlyList<RegistrationDto> registrations, CancellationToken ct)
     {
         var season = await LoadAsync(id, ct);
+        if (season.Role == CompetitionRole.Final && season.Qualification is not null)
+        {
+            throw new DomainValidationException("registrations", "Os inscritos da final vêm das vagas: use o painel da final (desistência, jogo classificatório, convites).");
+        }
+
         await ApplyRegistrationsAsync(season, divisionId, registrations, ct);
         await db.SaveChangesAsync(ct);
         return ToDto(season);
@@ -359,6 +364,11 @@ public sealed class SeasonService(IAppDbContext db, TimeProvider clock, Particip
             if (entrants.Count < 2)
             {
                 issues.Add(season.Modality == Modality.Clubs ? "Inscreva pelo menos 2 times." : "Inscreva pelo menos 2 participantes.");
+            }
+
+            if (season.Role == CompetitionRole.Final && season.Qualification is not null && !season.QualificationComplete)
+            {
+                issues.Add("Vagas da final ainda não definidas: encerre os campeonatos de origem e resolva empates e desistências.");
             }
 
             if (season.Modality == Modality.Clubs && entrants.Count > 0)

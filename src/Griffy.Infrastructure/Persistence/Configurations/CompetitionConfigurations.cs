@@ -46,6 +46,7 @@ internal sealed class SeasonConfiguration : IEntityTypeConfiguration<Season>
         builder.Property(s => s.EventType).HasDefaultValue(EventType.MultiDay).HasSentinel((EventType)(-1));
         builder.Property(s => s.ScheduleOverrides).AsJson();
         builder.Property(s => s.ClubsRules).AsJson();
+        builder.Property(s => s.Qualification).AsJson();
         builder.Ignore(s => s.Schedule);
         builder.Property(s => s.FrozenConfig).HasColumnType("jsonb");
         builder.Property(s => s.FrozenConfigHash).HasMaxLength(64).IsFixedLength();
@@ -137,6 +138,21 @@ internal sealed class LeagueEventConfiguration : IEntityTypeConfiguration<League
     }
 }
 
+/// <summary>E4: organizer decisions about the slots of a final (declines and qualifier match winners).</summary>
+internal sealed class FinalDecisionConfiguration : IEntityTypeConfiguration<FinalDecision>
+{
+    public void Configure(EntityTypeBuilder<FinalDecision> builder)
+    {
+        builder.ToTable("final_decisions");
+        builder.HasKey(d => d.Id);
+        builder.Property(d => d.PublicNote).HasMaxLength(300).IsRequired();
+        builder.Property(d => d.Tied).AsJson().IsRequired();
+        builder.Ignore(d => d.IsActive);
+        builder.HasIndex(d => d.FinalSeasonId);
+        builder.HasOne<Season>().WithMany().HasForeignKey(d => d.FinalSeasonId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 /// <summary>E3: verifiable distributions between the parallels of an event (same storage rules as the draws).</summary>
 internal sealed class EventDistributionConfiguration : IEntityTypeConfiguration<EventDistribution>
 {
@@ -155,6 +171,7 @@ internal sealed class EventDistributionConfiguration : IEntityTypeConfiguration<
         builder.Ignore(d => d.Result);
         builder.Ignore(d => d.Inputs);
         builder.Ignore(d => d.Platforms);
+        builder.Ignore(d => d.IsClubDraw);
         builder.HasIndex(d => new { d.EventId, d.Status });
         builder.HasOne<LeagueEvent>().WithMany().HasForeignKey(d => d.EventId).OnDelete(DeleteBehavior.Restrict);
     }

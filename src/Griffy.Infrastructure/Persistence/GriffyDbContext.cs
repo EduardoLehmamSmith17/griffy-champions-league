@@ -59,6 +59,8 @@ public sealed class GriffyDbContext(DbContextOptions<GriffyDbContext> options) :
 
     public DbSet<EventDistribution> EventDistributions => Set<EventDistribution>();
 
+    public DbSet<FinalDecision> FinalDecisions => Set<FinalDecision>();
+
     public DbSet<Match> Matches => Set<Match>();
 
     public DbSet<MatchEvidence> MatchEvidence => Set<MatchEvidence>();

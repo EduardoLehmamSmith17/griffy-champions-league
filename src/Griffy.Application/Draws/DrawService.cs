@@ -338,7 +338,10 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutSe
         {
             // Knockout: the draw gives the bracket order. Ultimate Team and Clubs leagues (D13, D14): the draw gives the order of the
             // fixtures ("confrontos"), since there is no club stage to draw.
-            var drawsOrder = config.Format == CompetitionFormat.Knockout || !season.Modality.UsesCatalogClubs();
+            // E4: a league with clubs set by the organizer (the final of an event keeps the finalists' clubs) also
+            // draws the order, otherwise it could never start.
+            var drawsOrder = config.Format == CompetitionFormat.Knockout || !season.Modality.UsesCatalogClubs()
+                || config.ClubAllocation == ClubAllocationMode.Manual;
             var order = drawsOrder ? new[] { entrants.Count } : [];
             pools = [new DrawPool([.. entrants.Values.Select(e => e.Platform).Distinct().Order(StringComparer.Ordinal)], [.. entrants.Values], order)];
         }
@@ -354,7 +357,8 @@ public sealed class DrawService(IAppDbContext db, TimeProvider clock, KnockoutSe
                 : await StarPoolAsync(season, config, entrants.Count, tiered: mode == ClubPoolMode.Tiered, ct);
         }
 
-        if (!config.HasGroups && config.Format != CompetitionFormat.Knockout && season.Modality.UsesCatalogClubs() && clubs is null)
+        if (!config.HasGroups && config.Format != CompetitionFormat.Knockout && season.Modality.UsesCatalogClubs() && clubs is null
+            && config.ClubAllocation != ClubAllocationMode.Manual)
         {
             throw new DomainValidationException("draw", "Nada a sortear nesta divisão: o formato não tem grupos e os clubes são definidos pela organização.");
         }

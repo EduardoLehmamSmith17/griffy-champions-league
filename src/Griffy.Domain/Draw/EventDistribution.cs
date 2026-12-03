@@ -72,6 +72,28 @@ public sealed class EventDistribution
         };
     }
 
+    /// <summary>E4: verifiable draw of new clubs for the finalists in a club conflict (same life cycle, published alike).</summary>
+    public static EventDistribution PrepareClubDraw(Guid eventId, ClubDrawInputs inputs, string seedHex, DateTimeOffset now)
+    {
+        var canonical = GriffyClubDraw.Canonicalize(inputs);
+        var result = GriffyClubDraw.Run(canonical, seedHex);
+        return new EventDistribution
+        {
+            Id = Guid.CreateVersion7(),
+            EventId = eventId,
+            Status = DrawStatus.Committed,
+            Algorithm = GriffyClubDraw.Algorithm,
+            InputsCanonical = canonical,
+            InputsHash = GriffyDraw.InputsHash(canonical),
+            Commitment = GriffyDraw.Commitment(seedHex),
+            Seed = seedHex,
+            ResultJsonText = JsonSerializer.Serialize(result, ResultJson),
+            CreatedAt = now,
+        };
+    }
+
+    public bool IsClubDraw => Algorithm == GriffyClubDraw.Algorithm;
+
     public void Confirm(DateTimeOffset now)
     {
         EnsureCommitted();

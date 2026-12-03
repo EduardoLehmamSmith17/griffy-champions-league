@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203194459_Distributions";
+    public override string LastMigrationId => "20261203202132_Finals";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -366,6 +366,43 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("competition_templates", "griffy");
             });
 
+        modelBuilder.Entity("Griffy.Domain.Competition.FinalDecision", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("FinalSeasonId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Kind")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("ParticipantId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("PublicNote")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
+
+                b.Property<DateTimeOffset?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Tied")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.HasKey("Id");
+
+                b.HasIndex("FinalSeasonId");
+
+                b.ToTable("final_decisions", "griffy");
+            });
+
         modelBuilder.Entity("Griffy.Domain.Competition.LeagueEvent", b =>
             {
                 b.Property<Guid>("Id")
@@ -388,6 +425,12 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(80)
                     .HasColumnType("character varying(80)");
+
+                b.Property<int>("Promotion")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Relegation")
+                    .HasColumnType("integer");
 
                 b.HasKey("Id");
 
@@ -444,6 +487,9 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(2000)
                     .HasColumnType("character varying(2000)");
 
+                b.Property<int?>("DivisionLevel")
+                    .HasColumnType("integer");
+
                 b.Property<string>("Edition")
                     .IsRequired()
                     .HasMaxLength(40)
@@ -492,6 +538,12 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(80)
                     .HasColumnType("character varying(80)");
+
+                b.Property<string>("Qualification")
+                    .HasColumnType("jsonb");
+
+                b.Property<bool>("QualificationComplete")
+                    .HasColumnType("boolean");
 
                 b.Property<int>("Role")
                     .ValueGeneratedOnAdd()
@@ -1370,6 +1422,15 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     });
 
                 b.Navigation("CompatibilityGroups");
+            });
+
+        modelBuilder.Entity("Griffy.Domain.Competition.FinalDecision", b =>
+            {
+                b.HasOne("Griffy.Domain.Competition.Season", null)
+                    .WithMany()
+                    .HasForeignKey("FinalSeasonId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Griffy.Domain.Competition.ParticipationClaim", b =>

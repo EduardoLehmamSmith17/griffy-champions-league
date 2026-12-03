@@ -61,6 +61,40 @@ public sealed class ParticipationGuard(IAppDbContext db, TimeProvider clock)
         }
     }
 
+    /// <summary>
+    /// E4: people of the list that another championship of the modality holds right now (outside <paramref name="exclude"/>),
+    /// with that championship's name. Used before giving a final slot (decided on 03/12/2026: the slot passes on).
+    /// </summary>
+    public async Task<Dictionary<Guid, string>> ActiveElsewhereAsync(Modality modality, IReadOnlyCollection<Guid> people, IReadOnlySet<Guid> exclude, CancellationToken ct)
+    {
+        var result = new Dictionary<Guid, string>();
+        if (people.Count == 0)
+        {
+            return result;
+        }
+
+        var others = (await db.Seasons
+            .Where(s => s.Modality == modality && !s.IsDemo && s.ArchivedAt == null && s.Status != SeasonStatus.Finished)
+            .ToListAsync(ct)).Where(s => !exclude.Contains(s.Id)).ToList();
+        var membersOf = await MembersAsync(others, ct);
+        var wanted = people.ToHashSet();
+        foreach (var other in others)
+        {
+            var overlap = membersOf[other.Id].Where(m => wanted.Contains(m.PersonId)).ToList();
+            if (overlap.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (var person in ParticipationRules.ActivePeople(other, overlap, await EliminatedAsync(other, ct)))
+            {
+                result.TryAdd(person, $"{other.Name} · {other.Edition}");
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>R1/R4/R5: nobody active here may be active in another championship of the same modality.</summary>
     private async Task EnsureNoOtherChampionshipAsync(Season season, IReadOnlySet<Guid> active, CancellationToken ct)
     {

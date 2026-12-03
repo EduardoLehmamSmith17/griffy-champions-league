@@ -48,7 +48,8 @@ public sealed class DistributionService(IAppDbContext db, TimeProvider clock, Se
     public async Task<IReadOnlyList<DistributionDto>> ListAsync(Guid eventId, CancellationToken ct)
     {
         _ = await db.Events.AsNoTracking().FirstOrDefaultAsync(e => e.Id == eventId, ct) ?? throw new NotFoundException("Evento não encontrado.");
-        var list = await db.EventDistributions.AsNoTracking().Where(d => d.EventId == eventId).OrderByDescending(d => d.CreatedAt).ToListAsync(ct);
+        var list = await db.EventDistributions.AsNoTracking()
+            .Where(d => d.EventId == eventId && d.Algorithm == GriffyDistribution.Algorithm).OrderByDescending(d => d.CreatedAt).ToListAsync(ct);
         return list.Select(ToDto).ToList();
     }
 
@@ -65,7 +66,7 @@ public sealed class DistributionService(IAppDbContext db, TimeProvider clock, Se
             throw new DomainValidationException("mode", "Escolha sorteio ou zigue-zague.");
         }
 
-        if (await db.EventDistributions.AnyAsync(d => d.EventId == eventId && d.Status == DrawStatus.Committed, ct))
+        if (await db.EventDistributions.AnyAsync(d => d.EventId == eventId && d.Algorithm == GriffyDistribution.Algorithm && d.Status == DrawStatus.Committed, ct))
         {
             throw new DomainValidationException("distribution", "Já existe uma distribuição preparada. Confirme ou cancele antes de preparar outra.");
         }
@@ -115,7 +116,7 @@ public sealed class DistributionService(IAppDbContext db, TimeProvider clock, Se
     /// <summary>Reveals the seed and writes the registrations of every parallel, all or nothing.</summary>
     public async Task<DistributionDto> ConfirmAsync(Guid eventId, Guid id, CancellationToken ct)
     {
-        var distribution = await db.EventDistributions.FirstOrDefaultAsync(d => d.Id == id && d.EventId == eventId, ct)
+        var distribution = await db.EventDistributions.FirstOrDefaultAsync(d => d.Id == id && d.EventId == eventId && d.Algorithm == GriffyDistribution.Algorithm, ct)
             ?? throw new NotFoundException("Distribuição não encontrada.");
         if (distribution.Status != DrawStatus.Committed)
         {
@@ -159,7 +160,7 @@ public sealed class DistributionService(IAppDbContext db, TimeProvider clock, Se
 
     public async Task<DistributionDto> CancelAsync(Guid eventId, Guid id, string reason, CancellationToken ct)
     {
-        var distribution = await db.EventDistributions.FirstOrDefaultAsync(d => d.Id == id && d.EventId == eventId, ct)
+        var distribution = await db.EventDistributions.FirstOrDefaultAsync(d => d.Id == id && d.EventId == eventId && d.Algorithm == GriffyDistribution.Algorithm, ct)
             ?? throw new NotFoundException("Distribuição não encontrada.");
         distribution.Cancel(reason, clock.GetUtcNow());
         await db.SaveChangesAsync(ct);

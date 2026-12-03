@@ -205,6 +205,52 @@ export async function runDistribution(canonicalInputs: string, seedHex: string):
   return { groups, clubs: [], steps };
 }
 
+/**
+ * New clubs for finalists in a club conflict, algorithm "griffy-clubs/1" (MVP 3, E4, D23).
+ * Mirror of Griffy.Domain.Draw.GriffyClubDraw (C#), checked against test-vectors/clubs/*.json.
+ * For each band of stars (in published order): shuffle the free clubs, shuffle the players, the i-th player gets the i-th club.
+ */
+export const CLUB_DRAW_ALGORITHM = 'griffy-clubs/1';
+
+export const clubDrawInputsSchema = z.object({
+  algorithm: z.string(),
+  eventId: z.string(),
+  event: z.string(),
+  seasonId: z.string(),
+  bands: z.array(
+    z.object({
+      starsTenths: z.number().int(),
+      entrants: z.array(entrantSchema),
+      clubs: z.array(clubSchema),
+    }),
+  ),
+});
+
+export type ClubDrawInputs = z.infer<typeof clubDrawInputsSchema>;
+
+export async function runClubDraw(canonicalInputs: string, seedHex: string): Promise<DrawResult> {
+  const inputs = clubDrawInputsSchema.parse(JSON.parse(canonicalInputs));
+  if (inputs.algorithm !== CLUB_DRAW_ALGORITHM)
+    throw new Error(`Algoritmo não suportado: ${inputs.algorithm}`);
+
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(canonicalInputs)));
+  const rng = await DrawRng.create(seedHex, hash);
+  const clubs: DrawResult['clubs'] = [];
+  const steps: DrawResult['steps'] = [];
+  for (const band of inputs.bands) {
+    if (band.clubs.length < band.entrants.length) throw new Error('Clubes livres insuficientes na faixa.');
+    const shuffledClubs = await rng.shuffle(band.clubs.map((c) => c.id));
+    const shuffledEntrants = await rng.shuffle(band.entrants.map((e) => e.id));
+    shuffledEntrants.forEach((participantId, i) => {
+      const clubId = shuffledClubs[i] ?? '';
+      clubs.push({ participantId, clubId });
+      steps.push({ order: steps.length + 1, kind: 'club', participantId, group: null, clubId });
+    });
+  }
+
+  return { groups: [], clubs, steps };
+}
+
 /** Names of everyone in the published inputs of a draw or a distribution (players and clubs). */
 export function inputNames(canonicalInputs: string): Map<string, string> {
   const map = new Map<string, string>();
@@ -224,8 +270,17 @@ export function inputNames(canonicalInputs: string): Map<string, string> {
   }
 
   const distribution = distributionInputsSchema.safeParse(raw);
-  if (distribution.success)
+  if (distribution.success) {
     for (const bucket of distribution.data.buckets) for (const e of bucket.entrants) map.set(e.id, e.name);
+    return map;
+  }
+
+  const clubDraw = clubDrawInputsSchema.safeParse(raw);
+  if (clubDraw.success)
+    for (const band of clubDraw.data.bands) {
+      for (const e of band.entrants) map.set(e.id, e.name);
+      for (const c of band.clubs) map.set(c.id, c.name);
+    }
   return map;
 }
 
@@ -301,7 +356,9 @@ export async function verifyDraw(draw: {
     recomputed =
       algorithm === DISTRIBUTION_ALGORITHM
         ? await runDistribution(draw.inputsCanonical, draw.seed)
-        : await runDraw(draw.inputsCanonical, draw.seed);
+        : algorithm === CLUB_DRAW_ALGORITHM
+          ? await runClubDraw(draw.inputsCanonical, draw.seed)
+          : await runDraw(draw.inputsCanonical, draw.seed);
   } catch {
     recomputed = null;
   }

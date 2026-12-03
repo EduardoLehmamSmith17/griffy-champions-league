@@ -75,6 +75,7 @@ public static class DependencyInjection
         services.AddScoped<SeasonService>();
         services.AddScoped<EventService>();
         services.AddScoped<DistributionService>();
+        services.AddScoped<FinalService>();
         services.AddScoped<ParticipationGuard>();
         services.AddScoped<DuplicateService>();
         services.AddScoped<DrawService>();

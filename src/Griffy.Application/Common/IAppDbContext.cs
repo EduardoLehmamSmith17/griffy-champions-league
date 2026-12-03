@@ -57,6 +57,8 @@ public interface IAppDbContext
 
     DbSet<EventDistribution> EventDistributions { get; }
 
+    DbSet<FinalDecision> FinalDecisions { get; }
+
     DbSet<Match> Matches { get; }
 
     DbSet<MatchEvidence> MatchEvidence { get; }

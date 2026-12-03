@@ -75,6 +75,11 @@ public static class RegulationText
             b.AppendLine(CultureInfo.InvariantCulture, $"- {line}");
         }
 
+        foreach (var line in FinalLines(season))
+        {
+            b.AppendLine(CultureInfo.InvariantCulture, $"- {line}");
+        }
+
         b.AppendLine(CultureInfo.InvariantCulture, $"- Pontuação: vitória **{r.PointsWin}**, empate **{r.PointsDraw}**, derrota **{r.PointsLoss}**.");
         b.AppendLine(CultureInfo.InvariantCulture, $"- Desempate, nesta ordem: {string.Join(", ", r.TieBreakers.Select(t => TieBreakers[t]))}.");
         b.AppendLine(CultureInfo.InvariantCulture, $"- WO: **{r.WalkoverWinnerGoals} x {r.WalkoverLoserGoals}** para quem compareceu; conta na tabela, nas estatísticas e na carreira.");
@@ -121,6 +126,48 @@ public static class RegulationText
 
         return b.ToString().TrimEnd();
     }
+
+    /// <summary>E4: how the final of an event is filled (slots, ties, declines, club conflicts).</summary>
+    public static IReadOnlyList<string> FinalLines(Season season)
+    {
+        if (season.Role != CompetitionRole.Final || season.Qualification is not { } q)
+        {
+            return [];
+        }
+
+        var lines = new List<string>
+        {
+            $"Final do evento: classificam-se os **{q.PerCompetition}** primeiros de cada campeonato do evento{(q.BestOf > 0 ? $" e os **{q.BestOf}** melhores entre os demais" : string.Empty)}{(q.Invites.Count > 0 ? $", mais **{q.Invites.Count}** convidado(s)" : string.Empty)}.",
+            "Ordem de cada campeonato: pódio confirmado, fase alcançada no mata-mata e depois a tabela ou a campanha.",
+        };
+        if (q.BestOf > 0)
+        {
+            lines.Add($"Melhores entre campeonatos com números diferentes de jogos, nesta ordem: {string.Join(", ", q.Criteria.Select(Criterion))}.");
+        }
+
+        lines.Add("Empate em todos os critérios: decidido em jogo classificatório registrado pela organização.");
+        lines.Add("Quem desiste ou já joga outro campeonato da mesma modalidade passa a vaga ao próximo do mesmo campeonato; tudo fica público.");
+        lines.Add("A vaga garantida já segura o finalista na modalidade até a final acabar.");
+        if (season.Modality.UsesCatalogClubs())
+        {
+            lines.Add(q.ClubConflict switch
+            {
+                ClubConflictRule.Mirror => "Clubes: cada finalista leva o clube da sua competição; clube repetido é permitido (espelho).",
+                ClubConflictRule.CampaignPriority => "Clubes: clube repetido fica com a melhor campanha; os demais recebem clube novo de mesmas estrelas em sorteio verificável.",
+                ClubConflictRule.ConflictDraw => "Clubes: clube repetido vai a sorteio verificável; todos os envolvidos recebem clube novo de mesmas estrelas.",
+                _ => "Clubes: novo sorteio geral para todos os finalistas.",
+            });
+        }
+
+        return lines;
+    }
+
+    private static string Criterion(NormalizedCriterion c) => c switch
+    {
+        NormalizedCriterion.PointsRate => "aproveitamento de pontos",
+        NormalizedCriterion.GoalDifferencePerMatch => "saldo de gols por jogo",
+        _ => "gols marcados por jogo",
+    };
 
     private static string ModalityName(Modality m) => m switch
     {

@@ -40,6 +40,12 @@ Mudanças relevantes para o organizador e para quem joga. Formato inspirado em
   plataforma por plataforma. Publicada na Transparência e conferível no navegador; inscreve todas as chaves de uma vez.
 - **Pool de clubes do evento**: separado, compartilhado (os mesmos clubes em todas as chaves) ou escalonado (cada chave
   na sua faixa de estrelas).
+- **Final do evento** (E4): vagas preenchidas sozinhas quando as chaves encerram (N primeiros, melhores entre chaves
+  por critérios normalizados, convidados). Empate em tudo vira jogo classificatório; desistência ou conflito de R1
+  passa a vaga ao próximo da mesma chave; o finalista fica preso na modalidade até a final (R4). Conflito de clubes
+  com quatro regras e sorteio verificável de clube novo de mesmas estrelas.
+- **Séries com acesso e rebaixamento** (E4): papel Série A–E no evento e "Criar próxima edição" com os jogadores
+  já movidos.
 - **Identidade única** (R6): EA ID, PSN, Xbox e Nintendo pertencem a um só participante; possíveis duplicados
   aparecem em Participantes com o botão "Unificar" (auditado, só para cadastro sem histórico).
 

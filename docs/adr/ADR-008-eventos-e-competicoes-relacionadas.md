@@ -18,11 +18,23 @@ estatísticas, regulamento e sorteio de cada um.
 - **Evento avulso = mesmo id do campeonato.** A migration cria um evento avulso para cada campeonato existente com o
   mesmo id, nome, data de criação e arquivamento; nada mais muda. Todo campeonato novo ganha o seu evento avulso no
   mesmo `SaveChanges` (regra no `GriffyDbContext`, vale para qualquer ponto que cria campeonato).
-- Papel: sozinho no evento → Principal; com outros → Paralela (Final e Divisão chegam no E4). Um evento esvaziado
+- Papel: sozinho no evento → Principal; com outros → Paralela, Divisão (série) ou Final (E4). Um evento esvaziado
   por uma movimentação é removido (nunca guardou dados).
 - Resultados, classificação e estatísticas **continuam por campeonato**; o evento só agrupa (ADR-002 intacto).
 - Tudo atrás da flag `events` (ADR-010): rotas `/api/events` respondem 404 e `events.json` não é publicado com a
   flag desligada.
+
+## Como ficou no E4 (03/12/2026)
+
+- **Final**: uma por evento (`Role = Final`). As regras de classificação (`Season.Qualification`, JSON) dizem
+  quantos de cada chave, quantos melhores entre chaves, os critérios normalizados e a regra de conflito de clubes.
+  As vagas são **derivadas** (resolvedor puro no domínio) das chaves encerradas e das decisões públicas
+  (`final_decisions`: desistência e vencedor de jogo classificatório, revogáveis, nunca apagadas). O serviço grava
+  as vagas preenchidas como inscrições da final (R4) e marca `QualificationComplete`; congelar exige vagas completas.
+- **Séries**: `Role = Division` com `DivisionLevel` (1 = Série A); o evento guarda `Promotion`/`Relegation`. A
+  próxima edição é um evento novo, criado pela mesma clonagem das chaves paralelas, com as inscrições já movidas.
+- O sorteio de clube novo para finalistas em conflito usa a mesma tabela e o mesmo ciclo da distribuição
+  (`event_distributions`, algoritmo `griffy-clubs/1`, ADR-003).
 
 ## Alternativas
 

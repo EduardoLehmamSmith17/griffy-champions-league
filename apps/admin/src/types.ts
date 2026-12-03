@@ -441,6 +441,8 @@ export interface EventCompetition {
   status: SeasonStatus;
   registrations: number;
   isArchived: boolean;
+  /** E4: level of a series (1 = Série A). */
+  level: number | null;
 }
 
 export interface LeagueEvent {
@@ -452,6 +454,81 @@ export interface LeagueEvent {
   createdAt: string;
   competitions: EventCompetition[];
   clubPool: ClubPoolMode;
+  /** E4: how many go up and down between series in the next edition. */
+  promotion: number;
+  relegation: number;
+}
+
+// ---------------------------------------------------------------- Finals (MVP 3, E4)
+
+export type NormalizedCriterion = 'PointsRate' | 'GoalDifferencePerMatch' | 'GoalsForPerMatch';
+
+export const criterionLabels: Record<NormalizedCriterion, string> = {
+  PointsRate: 'Aproveitamento de pontos',
+  GoalDifferencePerMatch: 'Saldo de gols por jogo',
+  GoalsForPerMatch: 'Gols marcados por jogo',
+};
+
+export type ClubConflictRule = 'Mirror' | 'CampaignPriority' | 'ConflictDraw' | 'GeneralRedraw';
+
+export const clubConflictLabels: Record<ClubConflictRule, string> = {
+  Mirror: 'Espelho — cada um leva o clube da sua chave',
+  CampaignPriority: 'Prioridade — melhor campanha fica com o clube; os outros sorteiam',
+  ConflictDraw: 'Sorteio do conflito — todos os envolvidos sorteiam clube novo',
+  GeneralRedraw: 'Novo sorteio geral para todos os finalistas',
+};
+
+export interface QualificationRules {
+  perCompetition: number;
+  bestOf: number;
+  criteria: NormalizedCriterion[];
+  clubConflict: ClubConflictRule;
+  invites: string[];
+}
+
+export interface FinalCandidate {
+  id: string;
+  name: string;
+}
+
+export interface FinalSlot {
+  kind: 'Position' | 'Best' | 'Invite';
+  sourceSeasonId: string | null;
+  source: string | null;
+  number: number;
+  participantId: string | null;
+  name: string | null;
+  substitute: boolean;
+  pending: string | null;
+  tied: FinalCandidate[];
+}
+
+export interface FinalDecision {
+  id: string;
+  kind: 'Decline' | 'PlayoffWinner';
+  participantId: string;
+  name: string;
+  tied: FinalCandidate[];
+  publicNote: string;
+  createdAt: string;
+  isActive: boolean;
+}
+
+export interface EventFinal {
+  seasonId: string;
+  name: string;
+  status: SeasonStatus;
+  rules: QualificationRules;
+  complete: boolean;
+  slots: FinalSlot[];
+  decisions: FinalDecision[];
+  needClub: FinalCandidate[];
+  pendingClubDrawId: string | null;
+}
+
+export interface NextEditionResult {
+  event: LeagueEvent;
+  warnings: string[];
 }
 
 /** E3: how the Real Clubs parallels of an event get their clubs. */

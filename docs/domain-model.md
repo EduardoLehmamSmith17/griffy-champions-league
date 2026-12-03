@@ -226,6 +226,19 @@ Distribuição verificável de jogadores entre as chaves paralelas. Tabela `even
 `SeasonDraw` (compromisso → confirmação ou cancelamento com motivo público). Guarda as entradas canônicas, hash,
 compromisso, semente, resultado e a plataforma escolhida de cada jogador (privada; as entradas publicam só o código).
 
+O mesmo registro guarda o sorteio de clube novo dos finalistas em conflito (algoritmo `griffy-clubs/1`, E4).
+
+### Final e séries (MVP 3, E4)
+`Season.Qualification` (JSON, só no papel `Final`): `PerCompetition`, `BestOf`, `Criteria` (aproveitamento, saldo por
+jogo, gols por jogo, em ordem), `ClubConflict` (`Mirror`, `CampaignPriority`, `ConflictDraw`, `GeneralRedraw`) e
+`Invites`. `QualificationComplete` diz se todas as vagas estão preenchidas (exigido para congelar). As vagas são
+derivadas por `QualificationResolver` das chaves encerradas e das decisões abaixo; vaga preenchida = inscrição na
+final (R4). `Season.DivisionLevel` (1 = Série A) no papel `Division`; `LeagueEvent.Promotion`/`Relegation` (0–16).
+
+### FinalDecision (MVP 3, E4)
+Tabela `final_decisions`: desistência (`Decline`, inclusive a automática da R1) ou vencedor de jogo classificatório
+(`PlayoffWinner`, com os empatados). Nota pública 5–300 caracteres; revogável (`RevokedAt`), nunca apagada.
+
 ### ParticipationClaim (MVP 3, D21, ADR-009)
 Garantia no banco das regras R1–R3 (R9). Tabela `participation_claims`, uma linha por pessoa ativa em cada campeonato.
 

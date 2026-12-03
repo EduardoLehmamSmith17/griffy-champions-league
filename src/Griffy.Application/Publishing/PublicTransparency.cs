@@ -39,6 +39,9 @@ public static class PublicTransparencyBuilder
     /// <summary>Shown in the place of the division for a distribution between parallels.</summary>
     public const string DistributionLabel = "Distribuição entre paralelas";
 
+    /// <summary>E4: new clubs for finalists in a club conflict.</summary>
+    public const string ClubDrawLabel = "Clubes da final (conflito)";
+
     public static async Task<PublicTransparency> BuildAsync(IAppDbContext db, DateTimeOffset now, CancellationToken ct)
     {
         var draws = await db.SeasonDraws.AsNoTracking().Where(d => !d.IsTest).OrderByDescending(d => d.CreatedAt).ToListAsync(ct);
@@ -92,7 +95,7 @@ public static class PublicTransparencyBuilder
                 distribution.Id,
                 leagueEvent.Id,
                 leagueEvent.Name,
-                DistributionLabel,
+                distribution.IsClubDraw ? ClubDrawLabel : DistributionLabel,
                 distribution.Status.ToString(),
                 distribution.Algorithm,
                 distribution.CreatedAt,

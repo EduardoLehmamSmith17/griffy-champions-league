@@ -74,6 +74,22 @@ public sealed class LeagueEvent
     /// <summary>E3: club pool of the Real Clubs parallels.</summary>
     public ClubPoolMode ClubPool { get; private set; }
 
+    /// <summary>E4: how many go up from each series to the one above in the next edition.</summary>
+    public int Promotion { get; private set; }
+
+    /// <summary>E4: how many go down from each series to the one below in the next edition.</summary>
+    public int Relegation { get; private set; }
+
+    public void SetPromotion(int promotion, int relegation)
+    {
+        var v = new Validator();
+        v.Require(promotion is >= 0 and <= 16, "promotion", "Acesso: de 0 a 16 por série.");
+        v.Require(relegation is >= 0 and <= 16, "relegation", "Rebaixamento: de 0 a 16 por série.");
+        v.ThrowIfInvalid();
+        Promotion = promotion;
+        Relegation = relegation;
+    }
+
     public static LeagueEvent Create(string name, string? description, DateTimeOffset now)
     {
         var e = new LeagueEvent { Id = Guid.CreateVersion7(), CreatedAt = now };

@@ -38,7 +38,7 @@ public sealed record ReopenSeasonInput(string PublicReason);
 /// match), the organizer confirms it, and the season becomes read-only. Choosing a different podium, or a format
 /// without a decider (groups only), needs a public reason. Reopening revokes the titles with a public reason.
 /// </summary>
-public sealed class ClosingService(IAppDbContext db, TimeProvider clock)
+public sealed class ClosingService(IAppDbContext db, TimeProvider clock, Griffy.Application.Competitions.FinalService finals)
 {
     public async Task<ClosingProposalDto> ProposalAsync(Guid seasonId, CancellationToken ct)
     {
@@ -154,6 +154,11 @@ public sealed class ClosingService(IAppDbContext db, TimeProvider clock)
         db.TitleRecords.AddRange(records);
         season.Finish(now);
         await db.SaveChangesAsync(ct);
+        if (season.Role == CompetitionRole.Parallel)
+        {
+            await finals.OnCompetitionClosedAsync(season.EventId, ct); // E4: the final of the event takes its qualified players
+        }
+
         return await ProposalAsync(seasonId, ct);
     }
 
@@ -174,6 +179,11 @@ public sealed class ClosingService(IAppDbContext db, TimeProvider clock)
         }
 
         await db.SaveChangesAsync(ct);
+        if (season.Role == CompetitionRole.Parallel)
+        {
+            await finals.OnCompetitionClosedAsync(season.EventId, ct); // the slots of this competition wait again (final not frozen)
+        }
+
         return await ProposalAsync(seasonId, ct);
     }
 }

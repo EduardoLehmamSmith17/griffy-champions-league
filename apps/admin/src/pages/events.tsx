@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, Copy, Pencil, Plus, Unlink } from 'lucide-react';
+import { Archive, ArchiveRestore, CalendarPlus, Copy, Pencil, Plus, Trophy, Unlink } from 'lucide-react';
 import { competitionRoleLabels, eventKindLabels, modalityLabels } from '@griffy/contracts';
 import {
   Badge,
@@ -22,10 +22,14 @@ import {
   clubPoolLabels,
   seasonStatusLabels,
   type ClubPoolMode,
+  type CompetitionRole,
+  type EventCompetition,
   type LeagueEvent,
+  type NextEditionResult,
   type SeasonSummary,
 } from '../types';
 import { DistributionSection } from './distribution';
+import { FinalSection } from './final';
 
 const eventsKey = ['events'] as const;
 
@@ -96,7 +100,9 @@ export function EventsPage({ page }: { page: AdminPage }) {
 function EventCard({ event, seasons }: { event: LeagueEvent; seasons: SeasonSummary[] }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
-  const [adding, setAdding] = useState<'existing' | 'parallel' | null>(null);
+  const [adding, setAdding] = useState<'existing' | 'parallel' | 'final' | null>(null);
+  const hasFinal = event.competitions.some((c) => c.role === 'Final' && !c.isArchived);
+  const series = event.competitions.filter((c) => c.role === 'Division' && !c.isArchived);
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: eventsKey });
     await queryClient.invalidateQueries({ queryKey: ['seasons'] });
@@ -165,14 +171,17 @@ function EventCard({ event, seasons }: { event: LeagueEvent; seasons: SeasonSumm
                 </p>
               </div>
               {event.competitions.length > 1 && !event.isArchived ? (
-                <Button
-                  variant="ghost"
-                  aria-label={`Tirar ${c.name} do evento`}
-                  onClick={() => detach.mutate(c.seasonId)}
-                  disabled={detach.isPending}
-                >
-                  <Unlink aria-hidden="true" className="size-4" /> Tirar do evento
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <RoleSelect event={event} competition={c} />
+                  <Button
+                    variant="ghost"
+                    aria-label={`Tirar ${c.name} do evento`}
+                    onClick={() => detach.mutate(c.seasonId)}
+                    disabled={detach.isPending}
+                  >
+                    <Unlink aria-hidden="true" className="size-4" /> Tirar do evento
+                  </Button>
+                </div>
               ) : null}
             </li>
           ))}
@@ -180,6 +189,8 @@ function EventCard({ event, seasons }: { event: LeagueEvent; seasons: SeasonSumm
       )}
       <ErrorMessage error={detach.error ?? archive.error} />
       {!event.isArchived && event.competitions.length > 1 ? <DistributionSection event={event} /> : null}
+      {!event.isArchived && hasFinal ? <FinalSection event={event} /> : null}
+      {!event.isArchived && series.length > 1 ? <SeriesSection event={event} /> : null}
 
       {!event.isArchived ? (
         <div className="flex flex-wrap gap-2">
@@ -191,6 +202,11 @@ function EventCard({ event, seasons }: { event: LeagueEvent; seasons: SeasonSumm
               <Copy aria-hidden="true" className="size-4" /> Nova chave paralela
             </Button>
           ) : null}
+          {event.competitions.length > 0 && !hasFinal ? (
+            <Button variant="outline" onClick={() => setAdding('final')}>
+              <Trophy aria-hidden="true" className="size-4" /> Nova final
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
@@ -198,7 +214,9 @@ function EventCard({ event, seasons }: { event: LeagueEvent; seasons: SeasonSumm
       {adding === 'existing' ? (
         <AttachForm event={event} seasons={seasons} onClose={() => setAdding(null)} />
       ) : null}
-      {adding === 'parallel' ? <ParallelForm event={event} onClose={() => setAdding(null)} /> : null}
+      {adding === 'parallel' || adding === 'final' ? (
+        <ParallelForm event={event} final={adding === 'final'} onClose={() => setAdding(null)} />
+      ) : null}
     </Card>
   );
 }
@@ -339,16 +357,24 @@ function AttachForm({
   );
 }
 
-function ParallelForm({ event, onClose }: { event: LeagueEvent; onClose: () => void }) {
+function ParallelForm({
+  event,
+  final,
+  onClose,
+}: {
+  event: LeagueEvent;
+  final: boolean;
+  onClose: () => void;
+}) {
   const queryClient = useQueryClient();
-  const sources = event.competitions.filter((c) => !c.isArchived);
+  const sources = event.competitions.filter((c) => !c.isArchived && c.role !== 'Final');
   const [sourceSeasonId, setSource] = useState(sources[0]?.seasonId ?? '');
   const [name, setName] = useState('');
   const [edition, setEdition] = useState(sources[0]?.edition ?? '');
   const create = useMutation({
     meta: { success: 'saved' },
     mutationFn: () =>
-      apiFetch<LeagueEvent>(`/api/events/${event.id}/parallels`, {
+      apiFetch<LeagueEvent>(`/api/events/${event.id}/${final ? 'final' : 'parallels'}`, {
         method: 'POST',
         json: { sourceSeasonId, name, edition },
       }),
@@ -359,7 +385,7 @@ function ParallelForm({ event, onClose }: { event: LeagueEvent; onClose: () => v
     },
   });
   return (
-    <Panel title="Nova chave paralela" onClose={onClose}>
+    <Panel title={final ? 'Nova final' : 'Nova chave paralela'} onClose={onClose}>
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
@@ -377,12 +403,16 @@ function ParallelForm({ event, onClose }: { event: LeagueEvent; onClose: () => v
             ))}
           </Select>
         </Field>
-        <Field label="Nome da nova chave" htmlFor="ev-par-name" error={fieldError(create.error, 'name')}>
+        <Field
+          label={final ? 'Nome da final' : 'Nome da nova chave'}
+          htmlFor="ev-par-name"
+          error={fieldError(create.error, 'name')}
+        >
           <TextInput
             id="ev-par-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Griffy Cup — Chave B"
+            placeholder={final ? 'Griffy Cup — Final' : 'Griffy Cup — Chave B'}
           />
         </Field>
         <Field label="Edição" htmlFor="ev-par-edition" error={fieldError(create.error, 'edition')}>
@@ -391,14 +421,181 @@ function ParallelForm({ event, onClose }: { event: LeagueEvent; onClose: () => v
         <p className="text-xs text-charcoal-400">
           Copia versão do jogo, modalidade, formato, regras, horários e divisões. Participantes, clubes e
           resultados nunca são copiados.
+          {final
+            ? ' Os finalistas entram sozinhos pelas vagas quando as chaves encerram (padrão: o campeão de cada uma).'
+            : ''}
         </p>
         <ErrorMessage error={create.error} />
         <div className="flex justify-end">
           <Button type="submit" disabled={create.isPending || !sourceSeasonId}>
-            Criar chave
+            {final ? 'Criar final' : 'Criar chave'}
           </Button>
         </div>
       </form>
     </Panel>
+  );
+}
+
+const seriesNames = ['Série A', 'Série B', 'Série C', 'Série D', 'Série E'];
+
+/** E4: role of a competition in its event; a series carries its level (Série A = 1). */
+function RoleSelect({ event, competition }: { event: LeagueEvent; competition: EventCompetition }) {
+  const queryClient = useQueryClient();
+  const value = competition.role === 'Division' ? `Division:${competition.level ?? 1}` : competition.role;
+  const save = useMutation({
+    meta: { success: 'saved' },
+    mutationFn: (next: string) => {
+      const [role, level] = next.split(':');
+      return apiFetch<LeagueEvent>(`/api/events/${event.id}/competitions/${competition.seasonId}/role`, {
+        method: 'PUT',
+        json: { role: role as CompetitionRole, level: level ? Number(level) : null },
+      });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: eventsKey });
+      await queryClient.invalidateQueries({ queryKey: ['event-final', event.id] });
+    },
+  });
+  return (
+    <>
+      <Select
+        aria-label={`Papel de ${competition.name}`}
+        value={value}
+        onChange={(e) => save.mutate(e.target.value)}
+        disabled={save.isPending}
+      >
+        {competition.role === 'Main' ? <option value="Main">Principal</option> : null}
+        <option value="Parallel">Chave paralela</option>
+        {seriesNames.map((name, i) => (
+          <option key={name} value={`Division:${i + 1}`}>
+            {name}
+          </option>
+        ))}
+        <option value="Final">Final</option>
+      </Select>
+      <ErrorMessage error={save.error} />
+    </>
+  );
+}
+
+/** E4: promotion and relegation between series, and the next edition of the event with players moved. */
+function SeriesSection({ event }: { event: LeagueEvent }) {
+  const queryClient = useQueryClient();
+  const [promotion, setPromotion] = useState(String(event.promotion));
+  const [relegation, setRelegation] = useState(String(event.relegation));
+  const [name, setName] = useState(event.name);
+  const [edition, setEdition] = useState('');
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const savePromotion = useMutation({
+    meta: { success: 'saved' },
+    mutationFn: () =>
+      apiFetch<LeagueEvent>(`/api/events/${event.id}/promotion`, {
+        method: 'PUT',
+        json: { promotion: Number(promotion), relegation: Number(relegation) },
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: eventsKey }),
+  });
+  const next = useMutation({
+    meta: { success: 'saved' },
+    mutationFn: () =>
+      apiFetch<NextEditionResult>(`/api/events/${event.id}/next-edition`, {
+        method: 'POST',
+        json: { name, edition },
+      }),
+    onSuccess: async (result) => {
+      setWarnings(result.warnings);
+      await queryClient.invalidateQueries({ queryKey: eventsKey });
+      await queryClient.invalidateQueries({ queryKey: ['seasons'] });
+    },
+  });
+  return (
+    <section
+      className="flex flex-col gap-3 rounded-lg border border-charcoal-800 p-3 text-sm"
+      data-testid="series-section"
+    >
+      <p className="font-display font-semibold">Acesso e rebaixamento</p>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          savePromotion.mutate();
+        }}
+        noValidate
+      >
+        <Field
+          label="Sobem por série"
+          htmlFor={`ev-up-${event.id}`}
+          error={fieldError(savePromotion.error, 'promotion')}
+        >
+          <TextInput
+            id={`ev-up-${event.id}`}
+            type="number"
+            min={0}
+            max={16}
+            value={promotion}
+            onChange={(e) => setPromotion(e.target.value)}
+          />
+        </Field>
+        <Field
+          label="Caem por série"
+          htmlFor={`ev-down-${event.id}`}
+          error={fieldError(savePromotion.error, 'relegation')}
+        >
+          <TextInput
+            id={`ev-down-${event.id}`}
+            type="number"
+            min={0}
+            max={16}
+            value={relegation}
+            onChange={(e) => setRelegation(e.target.value)}
+          />
+        </Field>
+        <Button type="submit" variant="outline" disabled={savePromotion.isPending}>
+          Salvar
+        </Button>
+      </form>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          next.mutate();
+        }}
+        noValidate
+      >
+        <Field
+          label="Nome da próxima edição"
+          htmlFor={`ev-next-name-${event.id}`}
+          error={fieldError(next.error, 'name')}
+        >
+          <TextInput id={`ev-next-name-${event.id}`} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field
+          label="Edição"
+          htmlFor={`ev-next-edition-${event.id}`}
+          error={fieldError(next.error, 'edition')}
+        >
+          <TextInput
+            id={`ev-next-edition-${event.id}`}
+            value={edition}
+            onChange={(e) => setEdition(e.target.value)}
+          />
+        </Field>
+        <Button type="submit" disabled={next.isPending}>
+          <CalendarPlus aria-hidden="true" className="size-4" /> Criar próxima edição
+        </Button>
+      </form>
+      <Hint label="Como funciona">
+        Exige todas as séries encerradas. A nova edição nasce em rascunho: confira os inscritos antes de
+        abrir.
+      </Hint>
+      {warnings.length > 0 ? (
+        <ul className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-warning">
+          {warnings.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+      ) : null}
+      <ErrorMessage error={savePromotion.error ?? next.error} />
+    </section>
   );
 }
