@@ -446,7 +446,6 @@ function UltimateTeamRow({
   const base = `/api/participants/${participantId}/ultimate-teams/${versionId}`;
   const [name, setName] = useState(team?.name ?? '');
   const [crest, setCrest] = useState<File | null>(null);
-  const preview = useMemo(() => (crest ? URL.createObjectURL(crest) : null), [crest]);
   const id = `ut-${participantId}-${versionId}`;
 
   const save = useMutation({
@@ -482,7 +481,7 @@ function UltimateTeamRow({
         save.mutate();
       }}
     >
-      <Avatar name={name || '?'} src={preview ?? publicDataUrl(team?.crestPath)} className="size-12" />
+      <Avatar name={name || '?'} src={publicDataUrl(team?.crestPath)} className="size-12" />
       <div className="flex flex-col gap-2">
         <Field
           label={team ? team.gameVersion : 'Nome do time'}
@@ -506,6 +505,10 @@ function UltimateTeamRow({
           className="text-xs text-charcoal-300 file:mr-3 file:rounded-lg file:border-0 file:bg-charcoal-700 file:px-3 file:py-1 file:text-ivory"
           onChange={(e) => setCrest(e.target.files?.[0] ?? null)}
         />
+        {/* No local preview: the crest is shown after the server re-encodes it (safe upload flow). */}
+        {crest ? (
+          <p className="text-xs text-charcoal-400">Escudo escolhido; aparece depois de salvar.</p>
+        ) : null}
         <ErrorMessage error={save.error ?? removeCrest.error ?? remove.error} />
       </div>
       <div className="flex gap-1">
