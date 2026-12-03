@@ -94,6 +94,23 @@ public sealed class PublicFlowsTests(ApiWithDatabase api) : IClassFixture<ApiWit
         (await Pull(client)).ShouldBe(new PullResultDto(0, 1, 0, 0));
     }
 
+    [Fact]
+    public async Task Competitor_link_signs_the_same_kind_the_worker_registers()
+    {
+        // Regression (found with the local Worker): the token said "player" while the Worker registry said
+        // "competitor", so every competitor link was refused with 401.
+        var client = api.Client();
+        var schedule = new ScheduleSettings(ToleranceMinutes: 10, CheckInMinutes: 60, CompetitorResults: true);
+        var season = await Scenarios.SeasonInProgressAsync(api, client, "Assinatura", schedule);
+        var competitor = season.Divisions.Single().Registrations[0].ParticipantId;
+        var created = await api.ReadAsync<InviteCreatedDto>(await client.PostAsJsonAsync("/api/invites",
+            new InviteInput(season.Id, competitor, InviteKind.Competitor), ApiWithDatabase.Json, Ct));
+        var prefix = $"{ApiWithDatabase.SiteUrl}/convite#";
+        created.Link[prefix.Length..].ShouldBe(InviteSigner.Sign("it1", ApiWithDatabase.InviteSecret, created.Invite.Id, "competitor",
+            season.Id, competitor, created.Invite.ExpiresAt.ToUnixTimeSeconds()));
+        api.Inbox.Registered.ShouldContain(r => r.Id == created.Invite.Id && r.Kind == "competitor");
+    }
+
     private async Task<PullResultDto> Pull(HttpClient client) =>
         await api.ReadAsync<PullResultDto>(await client.PostAsync("/api/inbox/pull", null, Ct));
 

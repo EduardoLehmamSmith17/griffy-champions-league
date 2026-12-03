@@ -715,7 +715,7 @@ public sealed class InboxService(
 
     private static RemoteInvite Remote(Invite i, DateTimeOffset? closes) => new(
         i.Id,
-        i.Kind switch { InviteKind.Captain => "captain", InviteKind.Player => "player", _ => "competitor" },
+        InviteSigner.KindClaim(i.Kind),
         i.SeasonId,
         i.TeamId,
         i.ExpiresAt.ToUnixTimeMilliseconds(),

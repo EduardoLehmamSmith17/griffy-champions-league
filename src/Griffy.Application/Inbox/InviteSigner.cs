@@ -38,9 +38,18 @@ public sealed class InviteSigner(InviteOptions options)
         }
 
         var kid = options.CurrentKid!;
-        return Sign(kid, Decode(options.Keys[kid])!, invite.Id, invite.Kind == InviteKind.Captain ? "captain" : "player",
+        return Sign(kid, Decode(options.Keys[kid])!, invite.Id, KindClaim(invite.Kind),
             invite.SeasonId, invite.TeamId, invite.ExpiresAt.ToUnixTimeSeconds());
     }
+
+    /// <summary>The kind in the signed claims must match the kind registered in the Worker (captain, player, competitor).</summary>
+    public static string KindClaim(InviteKind kind) => kind switch
+    {
+        InviteKind.Captain => "captain",
+        InviteKind.Player => "player",
+        InviteKind.Competitor => "competitor",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+    };
 
     public static string Sign(string kid, byte[] secret, Guid invite, string kind, Guid season, Guid team, long expiresAt)
     {
