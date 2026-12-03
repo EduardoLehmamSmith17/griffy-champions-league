@@ -48,11 +48,17 @@ function RootLayout() {
     queryKey: ['brand'],
     queryFn: () => apiFetch<{ logoPath: string | null }>('/api/settings/brand'),
   });
+  const health = useQuery({
+    queryKey: ['health'],
+    queryFn: () => apiFetch<{ status: string; environment?: string }>('/api/health'),
+    retry: false,
+  });
+  const staging = health.data?.environment === 'Staging';
   const logoUrl = publicDataUrl(brand.data?.logoPath);
   useFavicon(logoUrl);
   return (
     <AppShell
-      subtitle="Administração local"
+      subtitle={staging ? 'Ambiente de teste (MVP 2)' : 'Administração local'}
       logoUrl={logoUrl}
       navItems={adminPages}
       renderLink={({ item, className, activeClassName, onNavigate, children }) => (
@@ -68,6 +74,15 @@ function RootLayout() {
       )}
       footer="Somente nesta máquina · API em 127.0.0.1"
     >
+      {staging ? (
+        <p
+          className="mb-4 rounded-lg border border-gold-700/60 bg-charcoal-900 px-3 py-2 text-sm text-gold-300"
+          data-testid="staging-banner"
+          role="status"
+        >
+          Ambiente de teste do MVP 2: banco e site de prévia. Nada aqui vai para o site oficial.
+        </p>
+      ) : null}
       <PublicationFailedBanner />
       <Suspense fallback={<Loading what="página" />}>
         <Outlet />

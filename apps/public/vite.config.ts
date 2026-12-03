@@ -9,7 +9,7 @@ import { vendorChunk } from '../../tools/vite/chunks.ts';
 import { buildHeadersFile, normalizeDataOrigin } from './security-headers.ts';
 
 /** Build only: writes dist/_headers (Cloudflare Pages) with the CSP and security headers. */
-function securityHeaders(dataOrigin: string | undefined): Plugin {
+function securityHeaders(dataOrigin: string | undefined, preview: boolean): Plugin {
   let outDir = 'dist';
   return {
     name: 'griffy-security-headers',
@@ -18,7 +18,7 @@ function securityHeaders(dataOrigin: string | undefined): Plugin {
       outDir = resolve(config.root, config.build.outDir);
     },
     closeBundle() {
-      writeFileSync(join(outDir, '_headers'), buildHeadersFile({ dataOrigin }));
+      writeFileSync(join(outDir, '_headers'), buildHeadersFile({ dataOrigin, preview }));
     },
   };
 }
@@ -32,7 +32,7 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       localPublishedData(resolve(import.meta.dirname, '../..')),
-      securityHeaders(dataOrigin),
+      securityHeaders(dataOrigin, env.PUBLIC_PREVIEW === 'true'),
       openGraphPages(dataOrigin ?? '/data'),
     ],
     define: {

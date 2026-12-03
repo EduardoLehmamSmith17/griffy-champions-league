@@ -17,7 +17,7 @@ import type { AdminPage } from '../navigation';
 function useApiHealth() {
   return useQuery({
     queryKey: ['health'],
-    queryFn: () => apiFetch<{ status: string }>('/api/health'),
+    queryFn: () => apiFetch<{ status: string; environment?: string }>('/api/health'),
     retry: false,
   });
 }

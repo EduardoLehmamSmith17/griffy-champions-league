@@ -8,7 +8,8 @@ public static class SystemEndpoints
     {
         var api = app.MapGroup("/api");
 
-        api.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+        // The environment name lets the admin flag the MVP 2 staging profile (never a secret).
+        api.MapGet("/health", (IHostEnvironment environment) => Results.Ok(new { status = "ok", environment = environment.EnvironmentName }));
 
         api.MapPost("/publication/manifest", async (ManifestPublisher publisher, CancellationToken cancellationToken) =>
         {

@@ -5,6 +5,8 @@
 export interface SecurityHeadersOptions {
   /** Origin of the published JSON/images (R2 public bucket). Undefined = same origin only. */
   dataOrigin?: string | undefined;
+  /** Preview build (branch mvp2, staging data): search engines must not index it. */
+  preview?: boolean | undefined;
 }
 
 export function normalizeDataOrigin(value: string | undefined): string | undefined {
@@ -46,6 +48,7 @@ export function buildHeadersFile(options: SecurityHeadersOptions = {}): string {
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Resource-Policy': 'same-origin',
   };
+  if (options.preview) headers['X-Robots-Tag'] = 'noindex, nofollow';
 
   const lines = ['/*', ...Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`)];
   // Hashed build assets can be cached forever; HTML must always be revalidated.

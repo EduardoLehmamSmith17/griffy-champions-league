@@ -35,6 +35,14 @@ describe('public site security headers (D10)', () => {
     expect(() => normalizeDataOrigin("https://x.com; script-src 'unsafe-inline'")).toThrow();
   });
 
+  it('only the preview build (staging) asks search engines not to index', () => {
+    expect(file).not.toContain('X-Robots-Tag');
+    const preview = buildHeadersFile({ dataOrigin: 'https://data.example.com', preview: true });
+    expect(preview.split('
+
+')[0]).toContain('X-Robots-Tag: noindex, nofollow');
+  });
+
   it('production build ships the _headers file', () => {
     const built = new URL('../dist/_headers', import.meta.url);
     if (!existsSync(built)) return; // unit run before build; CI runs tests after build too
