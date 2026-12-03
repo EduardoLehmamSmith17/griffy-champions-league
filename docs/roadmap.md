@@ -1,7 +1,7 @@
 # Roadmap técnico — Griffy Champions League
 
 > Tarefas pequenas por etapa (prompts da seção 17 do PRD), com dependências. Uma etapa só termina com build, lint e testes verdes e documentação atualizada.
-> Última revisão: 02/12/2026 (MVP 2, M1 e M2).
+> Última revisão: 02/12/2026 (MVP 2, M3 e M4).
 
 ## Estado atual
 
@@ -29,6 +29,7 @@
 | Ajustes de 30/11/2026 (3º pedido do organizador) | Concluídos: modal cortado em notebook pequeno, rolagem vertical nas abas, arquivar participante, regra de queda de conexão (DP-26), derrota dupla no mata-mata (DP-27), mata-mata sem grupos (DP-23) |
 | MVP 2 — M0 (branch `mvp2`) | Concluído em 02/12/2026: branch, D12–D19, ADR-006/007, staging isolado com trava de produção, prévia do Pages. Ver capítulo "MVP 2" |
 | MVP 2 — M1 e M2 (branch `mvp2`) | Concluídos em 02/12/2026: modalidade e competidor genérico; Ultimate Team (time UT por versão, sorteio sem clubes, restrições de elenco, print do elenco por partida). Ver capítulo "MVP 2" |
+| MVP 2 — M3 e M4 (branch `mvp2`) | Concluídos em 02/12/2026: evento longo ou tiro curto, horário por partida, WO pendente com confirmação em um clique, grade automática do tiro curto, calendários `.ics`, mensagem pronta no WhatsApp; Clubs com times, elencos, capitão e vice, prazo de inscrição e página pública do time. Ver capítulo "MVP 2" |
 
 ## MVP 2 (branch `mvp2`)
 
@@ -41,8 +42,8 @@ publica no R2 nem no Pages de produção (D19).
 | M0 | Preparação da branch e dos ambientes (sem funcionalidades) | Concluído em 02/12/2026 |
 | M1 | Modalidade e competidor genérico (ADR-006) | Concluído em 02/12/2026 |
 | M2 | Ultimate Team | Concluído em 02/12/2026 (DP-30 em aberto) |
-| M3 | Tipo de evento, horário marcado e WO pendente | Pendente |
-| M4 | Clubs: times e elencos (cadastro pelo organizador) | Pendente |
+| M3 | Tipo de evento, horário marcado e WO pendente | Concluído em 02/12/2026 |
+| M4 | Clubs: times e elencos (cadastro pelo organizador) | Concluído em 02/12/2026 (DP-31 em aberto) |
 | M5 | Clubs: súmula e estatísticas individuais (opcionais) | Pendente |
 | M6 | Infraestrutura de escrita pública segura (ADR-007; proposta aprovada antes de codificar) | Pendente |
 | M7 | Fluxos de inscrição por link e fila de aprovação | Pendente |
@@ -113,17 +114,77 @@ publica no R2 nem no Pages de produção (D19).
   classificação, com sorteio sem clubes, evidência de elenco e JSON publicado; validações; regressão de Clubes reais).
   Contratos e e2e cobrem o campeonato UT e o perfil com time UT.
 
-### Linha de base (02/12/2026, máquina do organizador, Windows 11)
+### M3 — entregue
 
-| Suíte | Resultado | Tempo |
-|---|---|---|
-| `dotnet build` (Release) | 0 warnings, 0 erros | 24 s |
-| `dotnet format --verify-no-changes` | limpo | — |
-| `dotnet test` (domínio, API, integração com Testcontainers) | 238 aprovados | 2 min 04 s |
-| `pnpm lint` / `format:check` / `typecheck` | 0 problemas | — |
-| `pnpm test` (contracts 43, ui 5, admin 5, public 10) | 63 aprovados | — |
-| `pnpm build` | ok | 15 s |
-| `pnpm test:e2e` (desktop + mobile) | 58 aprovados | 45 s |
+- **Tipo de evento** por campeonato (qualquer modalidade): **Evento longo** (padrão, partidas ao longo de dias) ou
+  **Tiro curto** (tudo no mesmo dia). Parâmetros D16 em "Horários e WO": tolerância (padrão 5 min), duração estimada
+  da partida com a entrada na sala (20 min), intervalo máximo do tiro curto (10 min) e prazo de inscrição no elenco
+  do Clubs (2 h). Entram no snapshot congelado, no regulamento e no site. Campeonatos de Clubes reais em evento longo
+  com os valores padrão continuam com o snapshot e o JSON do MVP 1.
+- **Horário marcado** por partida (Admin → Calendário → "Marcar horário"), sempre em horário de Brasília
+  (`America/Sao_Paulo`) e gravado em UTC. Só partidas sem resultado mudam de horário.
+- **WO pendente**: derivado na leitura, nunca gravado. A partida fica pendente quando o horário mais a tolerância
+  passou **estritamente** (no limite exato ainda não está) e não há resultado. O organizador escolhe quem compareceu
+  e confirma em um clique; o WO entra no histórico com o motivo público "Adversário não compareceu: partida marcada
+  para dd/MM HH:mm, tolerância de N min." e na auditoria, como qualquer resultado.
+- **Grade do tiro curto** (Admin → Calendário, só em tiro curto): início, intervalo (até o máximo do campeonato),
+  jogos simultâneos e um fim opcional. Mostra os horários, o fim previsto e se cabe; "Aplicar horários" só grava
+  quando cabe. Ninguém joga duas partidas no mesmo horário e cada competidor mantém a ordem das rodadas.
+- **Calendários `.ics`** publicados com o site (RFC 5545, textos escapados, linhas dobradas em 75 octetos): por
+  campeonato, por time e por jogador (no Clubs, o jogador recebe os jogos do time). Só existem quando há partida com
+  horário; o site mostra "Adicionar ao calendário" no campeonato, no perfil do jogador e na página do time.
+- **WhatsApp**: botão por partida com mensagem pronta (`wa.me`, sem API paga); o organizador escolhe o grupo.
+- Testes: `ScheduleTests` (fuso de São Paulo, WO pendente nos limites exatos, grade que cabe, que não cabe, outro
+  dia e intervalo acima do máximo), `IcsCalendarTests` (CRLF, UTC, escape contra injeção de linhas, dobra sem
+  quebrar caracteres) e `ClubsTests` (integração: grade, WO pendente pelo endpoint, arquivos `.ics` publicados).
+
+### M4 — entregue
+
+- **Times** (Admin → Times): nome (único), sigla de 2 a 5 letras ou números, escudo pelo upload seguro, cor
+  principal e secundária, plataforma; arquivar em vez de excluir. A plataforma não muda enquanto o time estiver num
+  campeonato congelado em andamento.
+- **Campeonato Clubs**: inscrição de times (a plataforma vem do time), sem clubes do catálogo; o sorteio define
+  grupos ou a ordem dos confrontos, como no UT. Motor, calendário, classificação, artes e publicação usam o time
+  como competidor (ADR-006: o id do competidor é o id do time).
+- **Elencos** (Campeonatos → aba Elencos): jogador, posição, capitão e vice (o novo capitão substitui o anterior).
+  Um jogador só pode estar em um time por campeonato (índice único parcial no banco e regra no domínio). Sair do
+  elenco é um estado (data de saída), nunca exclusão: o histórico de times do jogador fica no perfil.
+- **Parâmetros do elenco** (opcionais; vazio = sem limite): mínimo em campo, elenco mínimo e máximo, goleiro
+  obrigatório, janela de transferências. O congelamento exige, em cada time, capitão, mínimo, máximo e goleiro
+  quando pedidos.
+- **Mudanças de elenco**: livres antes do congelamento; depois, só dentro da janela de transferências quando ela
+  existe; sem janela, continuam permitidas e o prazo de inscrição decide quem joga.
+- **Elegibilidade** (Elencos → "Elegibilidade por partida"): evento longo, inscrito até N horas antes do horário da
+  partida (limite exato vale); tiro curto, até o início do evento (primeira partida da grade); partida sem horário,
+  até o primeiro resultado. Quem saiu antes do início da partida não joga.
+- **Site**: página do time `/times/{id}` (escudo, elenco com capitão, jogos e campanha), time com escudo nos
+  inscritos, jogos e tabelas; quadro "Elencos (Clubs)" no campeonato; times de Clubs no perfil do jogador.
+  `teams.json` só existe quando há campeonato Clubs publicado (nada de demonstração).
+- **Fora da carreira individual (DP-31)**: títulos e números de Clubs não entram na carreira, no Hall da Fama, nas
+  rivalidades, no último campeão nem nos totais por versão e modalidade até a decisão. As estatísticas da temporada
+  do campeonato Clubs continuam publicadas (por time).
+- Testes: `RosterTests` (domínio: sigla e cores, jogador em dois times recusado, saída e nova entrada, pendências do
+  congelamento, janela de transferências no último minuto, elegibilidade nos limites exatos do evento longo e do
+  tiro curto, parâmetros só em Clubs) e `ClubsTests` (integração: campeonato Clubs completo do cadastro dos times à
+  classificação, publicação de `teams.json` e calendários). Contratos (`teams.test.ts`) e e2e (campeonato Clubs com
+  regras, link do calendário e página do time).
+- Corrigido durante o M4 (com teste): o sorteio de Clubs era recusado com "Nada a sortear" e horários com fuso de
+  Brasília não eram aceitos pelo Postgres (agora sempre gravados em UTC).
+
+**Para o organizador:** a migration `EventScheduleAndTeams` é aditiva. Quando a branch `mvp2` do Neon existir (M0-a),
+aplique com `.\tools\migrate-production.ps1 -Target Mvp2`.
+
+### Linha de base (02/12/2026, depois do M4, máquina do organizador, Windows 11)
+
+| Suíte | Resultado |
+|---|---|
+| `dotnet build` (Release) | 0 warnings, 0 erros |
+| `dotnet format --verify-no-changes` | limpo |
+| `dotnet test` (domínio, API, integração com Testcontainers) | 266 aprovados |
+| `pnpm lint` / `format:check` / `typecheck` | 0 problemas |
+| `pnpm test` | aprovados (contracts 49) |
+| `pnpm build` | ok |
+| `pnpm test:e2e` (desktop + mobile) | 64 aprovados |
 
 ## Decisões pendentes
 
@@ -162,6 +223,7 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-26 | ~~Queda de conexão~~ **Resolvida em 30/11/2026** | Até 3 quedas o jogo volta da minutagem em que parou e joga o restante. Na **4ª queda** do mesmo jogador, o jogo é encerrado com **1 x 0** para quem não caiu (aplicado pelo organizador com motivo público). | — |
 | DP-27 | ~~Derrota dupla no mata-mata~~ **Resolvida em 30/11/2026** | Os dois jogadores do confronto são eliminados. A vaga vai para uma **repescagem** entre os 2 melhores perdedores daquela fase (melhor campanha; sem fase de grupos, melhor posição no sorteio), em jogo único; o vencedor segue. Se só houver 1 outro perdedor, ele avança direto. Interpretação registrada a partir da resposta "passam os 2 melhores que perderam" (há uma única vaga aberta). | — |
 | DP-28 | ~~Número ímpar e inscrição tardia~~ **Resolvida em 02/12/2026** | **Nunca há bot.** Pontos corridos e grupos com número ímpar: a cada rodada um jogador folga (método do círculo); os grupos são equilibrados e diferem em no máximo 1 jogador (o grupo maior fica com um a mais). Mata-mata sem fechar 2, 4, 8…: BYE, pelas melhores campanhas quando vem dos grupos (DP-18) ou sorteado no mata-mata direto (DP-23). **Inscrição tardia ou desistência até o primeiro resultado do campeonato**: o organizador reabre as inscrições com motivo público; os sorteios ficam públicos como "substituído", o calendário não jogado é desfeito e um novo sorteio verificável é feito. Depois do primeiro resultado não entra ninguém; a saída vira exclusão com WO nos jogos restantes (DP-24). | — |
+| DP-31 | Clubs na carreira e no Hall da Fama | Campeonatos de Clubs são vencidos por times. O título e os números contam para cada jogador do elenco (carreira individual, Hall da Fama, rivalidades), ficam num histórico só de times, ou os dois? Hoje ficam **fora** da carreira individual, do Hall da Fama, das rivalidades, do último campeão e dos totais por versão e modalidade; só as estatísticas da temporada do campeonato aparecem (por time). | M9 |
 | DP-30 | Hall da Fama e Ultimate Team | Títulos de campeonatos UT entram no mesmo Hall da Fama e nos mesmos rankings históricos de Clubes reais, ou em um ranking separado por modalidade? Hoje entram juntos (como qualquer campeonato principal); `stats.json` já traz os totais por modalidade. | M9 |
 | DP-29 | ~~Inscrição e premiação~~ **Resolvida em 02/12/2026** | Cada divisão pode ter um **valor de inscrição por jogador**. O total arrecadado (valor × inscritos) é dividido em **50% campeão, 30% vice e 20% administração**; centavos que sobram ficam com a administração. Percentuais fixos no código por enquanto (podem virar configuração depois). Aparece na validação do admin, no regulamento e no site. | — |
 

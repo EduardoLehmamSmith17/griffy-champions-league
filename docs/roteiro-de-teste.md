@@ -189,6 +189,38 @@ API recusa iniciar nesses casos.
    tabelas mostram o nome do time UT; o perfil do jogador mostra o time UT e a tabela "Por modalidade".
 8. Regressão: um campeonato de Clubes reais continua igual (clubes, sorteio de clubes, nada de "modalidade" no site).
 
+## 10.2 Horários, WO pendente e tiro curto (MVP 2, M3)
+
+1. Admin → Campeonatos → um campeonato em rascunho → "Tipo de evento" = **Tiro curto**; em "Horários e WO" ajuste a
+   tolerância (ex.: 10) e salve. Congelar, sortear e gerar o calendário.
+2. Admin → Calendário: aparece o quadro "Grade do tiro curto". Escolha o início (ex.: hoje às 14:00), intervalo 10,
+   2 simultâneos e **Ver grade**: confira os horários, o fim previsto e "Cabe no período". Coloque "Terminar até"
+   cedo demais: deve aparecer "Não cabe" e o botão **Aplicar horários** fica desligado. Intervalo acima do máximo
+   deve dar erro. Volte aos valores bons e **Aplicar horários**.
+3. Em uma partida, **Mudar horário** para alguns minutos atrás (passando da tolerância) e salve: aparece
+   **WO pendente**. Clique em "WO para …" do jogador que compareceu: a partida vira WO com o motivo público.
+4. Botão **WhatsApp** de uma partida: abre o WhatsApp com a mensagem pronta (horário de Brasília e tolerância).
+5. Site: o jogo mostra o horário; o campeonato mostra "Evento: Tiro curto", a tolerância e o botão **Adicionar jogos
+   ao calendário** (baixa o `.ics`; importe no Google Agenda ou no celular e confira o horário). O perfil do
+   jogador tem "Meus jogos no calendário".
+
+## 10.3 Clubs: times e elencos (MVP 2, M4)
+
+1. Admin → **Times** → **Novo time**: nome, sigla (ex.: GFC), plataforma, cores e escudo (PNG/JPEG/WebP; SVG deve
+   ser recusado). Crie 4 times. Nome repetido deve dar erro.
+2. Admin → Campeonatos → **Novo campeonato** com Modalidade **Clubs**. Em "Elencos (Clubs)" defina elenco mínimo 2,
+   máximo 3 e goleiro obrigatório; salve. Aba **Inscrições**: marque os 4 times e salve.
+3. Aba **Elencos**: para cada time, adicione um goleiro e um atacante. Tente pôr o mesmo jogador em outro time: deve
+   aparecer "O jogador já está em outro time neste campeonato.". Em **Validação e status**, o congelamento pede
+   "escolha o capitão"; defina o capitão (função) de cada time e congele.
+4. Sorteio e calendário como sempre (sem clubes). Lance resultados: a tabela é por time.
+5. Elencos → "Elegibilidade por partida": um jogador adicionado depois do prazo aparece como fora do prazo naquela
+   partida.
+6. Participantes → editar um jogador do elenco: o quadro "Times em Clubs" mostra o time e a função.
+7. Site: inscritos com escudo do time; clique no time para abrir a página `/times/…` (escudo, sigla, elenco com
+   capitão, jogos, campanha e "Jogos no calendário"). O perfil do jogador mostra o time de Clubs. Carreira, Hall
+   da Fama e rivalidades **não** recebem números de Clubs (DP-31).
+
 ## 11. Publicação
 
 Siga [deploy.md](deploy.md) (Neon, R2, Pages, segredos e proteção na Cloudflare) e a checklist da seção 7 de lá.

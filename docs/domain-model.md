@@ -124,6 +124,30 @@ Time do Ultimate Team do participante numa versão do jogo.
 | Name | string (2–40) | Público |
 | CrestAssetId | Guid? | Upload seguro (mesmo fluxo do escudo de clube); sem escudo, monograma |
 
+### Team (MVP 2, D14)
+Time de Clubs, cadastrado pelo organizador. É o competidor dos campeonatos Clubs (id do time no lugar do
+participante).
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id | Guid | |
+| Name | string (2–40) | Único |
+| ShortName | string | 2 a 5 letras ou números, maiúsculas |
+| PrimaryColor, SecondaryColor | `#RRGGBB` | Secundária opcional |
+| PlatformId | Guid | Plataforma do time; travada com o time num campeonato congelado em andamento |
+| CrestAssetId | Guid? | Upload seguro (PNG/JPEG/WebP regravado) |
+| IsDemo, ArchivedAt | | Arquivar em vez de excluir |
+
+### RosterEntry (MVP 2, D14)
+Jogador no elenco de um time num campeonato.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| SeasonId, TeamId, ParticipantId | | Único ativo por (campeonato, jogador): um time por campeonato |
+| Position | `Goalkeeper` \| `Defender` \| `Midfielder` \| `Forward` | |
+| Role | `Player` \| `Captain` \| `ViceCaptain` | Um capitão e um vice por time |
+| JoinedAt, LeftAt | DateTimeOffset | Sair é um estado; a entrada decide a elegibilidade pelo prazo |
+
 ### PlatformIdentity
 
 | Campo | Tipo | Visibilidade |
@@ -165,14 +189,18 @@ Marca de competição recorrente (ex.: "Griffy Champions League", futura "Copa G
 | Origin | `Native` \| `Imported` | Históricos importados |
 | ClonedFromSeasonId / TemplateId | Guid? | |
 | IsDemo | bool | |
-| Modality | `RealClubs` \| `UltimateTeam` \| `Clubs` | D12/ADR-006. Padrão `RealClubs`; `Clubs` recusado até o M4 |
+| Modality | `RealClubs` \| `UltimateTeam` \| `Clubs` | D12/ADR-006. Padrão `RealClubs` |
 | SquadRules | SquadRules? (jsonb) | D13, só em Ultimate Team: overall máximo, N jogadores acima de um overall, raridade, liga, nacionalidade, texto livre. Vazio = elenco livre |
+| EventType | `MultiDay` \| `ShortTournament` | D16. Evento longo (padrão) ou tiro curto |
+| ScheduleOverrides | ScheduleSettings? (jsonb) | D16: tolerância (5 min), intervalo máximo do tiro curto (10 min), duração da partida (20 min), prazo de elenco (2 h). Só gravado quando difere do padrão |
+| ClubsRules | ClubsRules? (jsonb) | D14, só em Clubs: mínimo em campo, elenco mínimo/máximo, goleiro obrigatório, janela de transferências (null = sem limite) |
 
 Invariantes:
 - Só Clubes reais usa clubes do catálogo: em Ultimate Team a inscrição não leva clube e o sorteio não tem etapa de
   clubes (sorteia grupos ou a ordem dos confrontos).
-- O snapshot congelado de Clubes reais mantém as chaves do MVP 1; as outras modalidades acrescentam `modality` e
-  `squadRules`.
+- O snapshot congelado de Clubes reais em evento longo com horários padrão mantém as chaves do MVP 1; os demais
+  acrescentam `modality`, `squadRules`, `clubsRules`, `eventType` e `schedule`.
+- Em Clubs, o congelamento exige elenco válido em cada time (capitão; mínimo, máximo e goleiro quando pedidos).
 - Ao sair de `Registration`, `RuleSetVersion`, `RegulationVersion` e a estrutura de fases ficam congelados.
 - Alteração pós-congelamento exige `AuditLog` com motivo público.
 
@@ -323,6 +351,10 @@ Implementado no PROMPT 05 (`src/Griffy.Domain/Matches`). Rodada é um número na
 
 Calendário: `FixtureGenerator` usa o motor puro (`RoundRobin`) sobre os grupos do sorteio confirmado ou, em pontos corridos, sobre os inscritos.
 
+
+Horário marcado (MVP 2, D16): `Match.ScheduledAt` (UTC, opcional, só muda sem resultado). **WO pendente** é
+derivado: horário + tolerância já passou (estritamente) e a partida não tem resultado; o organizador confirma em um
+clique e um evento `Walkover` com motivo público é anexado.
 ### ResultEvent (append-only, ADR-002)
 
 | Campo | Notas |

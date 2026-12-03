@@ -12,6 +12,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@griffy/public", "dev"],
       "port": 5174
+    },
+    {
+      "name": "api",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/Griffy.Api", "--launch-profile", "Development"],
+      "port": 5080
     }
   ]
 }

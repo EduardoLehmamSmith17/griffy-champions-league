@@ -45,13 +45,16 @@ O motor (formatos, desempates, classificação), o sorteio verificável (ADR-003
 - Rankings e Hall da Fama precisam de filtro por modalidade (1x1 e Clubs não se misturam sem o organizador pedir).
 - A detalhar no M1: nomes finais dos tipos, índices e o formato do identificador de competidor no JSON público.
 
-## Implementação (M1 e M2)
+## Implementação (M1, M2 e M4)
 
 - Tipos: `Modality` (`RealClubs = 0`, `UltimateTeam = 1`, `Clubs = 2`), `CompetitorKind` e `Competitor` em
   `Griffy.Domain.Competition`. `Modalities.UsesCatalogClubs()` concentra a pergunta "esta modalidade usa clubes do
   catálogo?" (só Clubes reais).
-- Identificador de competidor no JSON público: continua sendo o `participantId` em Clubes reais e Ultimate Team. O
-  formato para times fica para o M4.
+- Identificador de competidor no JSON público: continua sendo o `participantId` em Clubes reais e Ultimate Team. No
+  Clubs (M4) o mesmo campo carrega o **id do time** (`Registration.ParticipantId`, `Match.HomeId/AwayId` e as linhas
+  da classificação), sem chave estrangeira para participantes; `teams.json` publica nome, sigla, escudo e elenco.
+- `Competitors` (Application) resolve nome e imagem de qualquer competidor (jogador ou time), usado por sorteio,
+  calendário, artes, encerramento e publicação.
 - Identidade exibida: `UltimateTeamIndex` resolve (participante, versão) para nome e escudo do time UT e ocupa o
   lugar do clube nos DTOs de partida, nos inscritos publicados e nos chips de jogador.
 - Compatibilidade: `modality` e `squadRules` saem do JSON quando nulos (Clubes reais) e o snapshot congelado de

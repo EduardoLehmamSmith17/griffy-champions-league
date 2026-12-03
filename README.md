@@ -27,7 +27,7 @@ Hub de campeonatos de EA SPORTS FC entre amigos: gestão, sorteios verificáveis
 | Regulamento e operação | Regulamento versionado com as regras do motor preenchidas, exportação em PDF, marca da liga, auditoria de tudo, backup e restauração validada |
 | Segurança e usabilidade | Telas responsivas (celular a monitor grande), foto e escudo em todas as listas, arquivar em vez de excluir (inclusive participantes, que somem das listas e continuam no histórico), limite de requisições na API, CSP restritiva no site, auditoria automática (CodeQL, revisão de dependências, OWASP ZAP, gitleaks), monitor de disponibilidade |
 | Ferramentas | Leitor de placar por foto (beta, OCR local, dentro do lançamento de resultado) |
-| MVP 2 (branch `mvp2`, em desenvolvimento) | Modalidades (Clubes reais e Ultimate Team; Clubs em breve), time UT do jogador por versão com escudo, campeonato UT com sorteio sem clubes, restrições de elenco opcionais no regulamento e print do elenco por partida (privado) |
+| MVP 2 (branch `mvp2`, em desenvolvimento) | Modalidades: Clubes reais, Ultimate Team (time UT por versão com escudo, sorteio sem clubes, restrições de elenco, print do elenco privado) e Clubs (times com escudo e sigla, elencos com capitão e vice, prazo de inscrição e janela de transferências, página pública do time). Evento longo ou tiro curto, horário por partida, WO pendente confirmado em um clique, grade automática do tiro curto, calendários `.ics` e mensagem pronta no WhatsApp |
 
 ## Começando
 
