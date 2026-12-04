@@ -31,6 +31,16 @@ export const publicParticipantSchema = z.strictObject({
   club: clubBadgeSchema.nullable(),
   /** Archived: hidden from the players list, kept for names in history and statistics. */
   archived: z.boolean(),
+  /** D13: Ultimate Team per game version. Absent when the player has none. */
+  ultimateTeams: z
+    .array(
+      z.strictObject({
+        gameVersion: z.string().min(1).max(80),
+        name: z.string().min(1).max(40),
+        crestPath: imagePathSchema.nullable(),
+      }),
+    )
+    .optional(),
 });
 
 export const publicParticipantsSchema = z.strictObject({

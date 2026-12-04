@@ -13,6 +13,7 @@ export const errorMessages = {
   unauthorized: 'Acesso não autorizado. Confira o token local em Configurações.',
   unexpected_error: 'Algo deu errado do nosso lado. Tente novamente em instantes.',
   too_many_requests: 'Muitas solicitações em pouco tempo. Aguarde um minuto e tente de novo.',
+  unavailable: 'Um serviço necessário não respondeu. Confira se ele está ligado e tente de novo.',
   network_error: 'Não foi possível falar com a API local. Verifique se ela está rodando.',
 } as const;
 

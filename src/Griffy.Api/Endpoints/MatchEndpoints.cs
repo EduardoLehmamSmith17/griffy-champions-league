@@ -40,6 +40,16 @@ public static class MatchEndpoints
             await Publication.AfterChangeAsync(http, await s.AntiGameAsync(id, input, ct)));
         app.MapPost("/api/seasons/{seasonId:guid}/exclude", async (Guid seasonId, ExcludeInput input, MatchService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.ExcludeAsync(seasonId, input, ct)));
+        // D16 schedule: kick-off time, one-click pending walkover and the short tournament grid.
+        matches.MapPut("/{id:guid}/schedule", async (Guid id, ScheduleInput input, MatchService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.ScheduleAsync(id, input, ct)));
+        matches.MapPost("/{id:guid}/pending-walkover", async (Guid id, PendingWalkoverInput input, MatchService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.ConfirmPendingWalkoverAsync(id, input, ct)));
+        app.MapPost("/api/seasons/{seasonId:guid}/schedule/grid", async (Guid seasonId, GridInput input, MatchService s, HttpContext http, CancellationToken ct) =>
+        {
+            var plan = await s.GridAsync(seasonId, input, ct);
+            return plan.Applied ? await Publication.AfterChangeAsync(http, plan) : Results.Ok(plan);
+        });
         matches.MapPost("/{id:guid}/void", async (Guid id, VoidInput input, MatchService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.VoidAsync(id, input, ct)));
 
@@ -48,6 +58,16 @@ public static class MatchEndpoints
         {
             await using var stream = CatalogEndpoints.RequireFile(file).OpenReadStream();
             return await s.AddPhotoAsync(id, stream, ct);
+        }).DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(CatalogEndpoints.UploadLimit));
+        matches.MapPost("/{id:guid}/evidence/squad/{participantId:guid}", async (Guid id, Guid participantId, IFormFile? file, MatchService s, CancellationToken ct) =>
+        {
+            await using var stream = CatalogEndpoints.RequireFile(file).OpenReadStream();
+            return await s.AddSquadPhotoAsync(id, participantId, stream, ct);
+        }).DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(CatalogEndpoints.UploadLimit));
+        matches.MapPost("/{id:guid}/evidence/sheet", async (Guid id, IFormFile? file, MatchService s, CancellationToken ct) =>
+        {
+            await using var stream = CatalogEndpoints.RequireFile(file).OpenReadStream();
+            return await s.AddSheetPhotoAsync(id, stream, ct);
         }).DisableAntiforgery().WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(CatalogEndpoints.UploadLimit));
         matches.MapPost("/{id:guid}/evidence/link", (Guid id, EvidenceLinkInput input, MatchService s, CancellationToken ct) => s.AddLinkAsync(id, input, ct));
         app.MapGet("/api/evidence/{evidenceId:guid}/image", async (Guid evidenceId, MatchService s, CancellationToken ct) =>

@@ -16,6 +16,12 @@ import {
   TextArea,
   TextInput,
 } from '@griffy/ui';
+import {
+  clubReference,
+  clubReferenceSource,
+  referenceCountries,
+  referenceShortName,
+} from '../club-reference';
 import { apiFetch, getLocalToken, publicDataUrl, TOKEN_HEADER, uploadFile, fieldError } from '../api';
 import { ErrorMessage, Loading, Panel } from '../components';
 import type { AdminPage } from '../navigation';
@@ -33,13 +39,12 @@ import {
   type Platform,
 } from '../types';
 
-type TabId = 'versions' | 'platforms' | 'clubs' | 'import';
+type TabId = 'versions' | 'platforms';
 
+// Clubs and the CSV import live in "Clubes e times" (tab Clubes reais).
 const tabs = [
   { id: 'versions', label: 'Versões do jogo' },
   { id: 'platforms', label: 'Plataformas' },
-  { id: 'clubs', label: 'Clubes' },
-  { id: 'import', label: 'Importar CSV' },
 ] as const;
 
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
@@ -49,11 +54,9 @@ export function CatalogPage({ page }: { page: AdminPage }) {
   return (
     <>
       <PageHeader eyebrow="Administração" title={page.label} description={page.description} />
-      <Tabs label="Seções do catálogo" tabs={tabs} active={tab} onChange={setTab} />
+      <Tabs label="Seções" tabs={tabs} active={tab} onChange={setTab} />
       {tab === 'versions' ? <VersionsTab /> : null}
       {tab === 'platforms' ? <PlatformsTab /> : null}
-      {tab === 'clubs' ? <ClubsTab /> : null}
-      {tab === 'import' ? <ImportTab /> : null}
     </>
   );
 }
@@ -216,6 +219,12 @@ function VersionForm({
               <div className="flex gap-2">
                 <TextInput
                   aria-label={`Nome do grupo ${index + 1}`}
+                  aria-invalid={
+                    fieldError(save.error, `compatibilityGroups[${index}].name`) ? true : undefined
+                  }
+                  className={
+                    fieldError(save.error, `compatibilityGroups[${index}].name`) ? 'border-danger' : undefined
+                  }
                   value={group.name}
                   onChange={(e) => updateGroup(index, { name: e.target.value })}
                   placeholder="Geração atual"
@@ -247,11 +256,13 @@ function VersionForm({
                     />
                   ))}
               </div>
-              {fieldError(save.error, `compatibilityGroups[${index}].platformIds`) ? (
-                <p role="alert" className="text-xs text-danger">
-                  {fieldError(save.error, `compatibilityGroups[${index}].platformIds`)}
-                </p>
-              ) : null}
+              {(['name', 'platformIds'] as const).map((key) =>
+                fieldError(save.error, `compatibilityGroups[${index}].${key}`) ? (
+                  <p key={key} role="alert" className="text-xs text-danger">
+                    {fieldError(save.error, `compatibilityGroups[${index}].${key}`)}
+                  </p>
+                ) : null,
+              )}
             </div>
           ))}
           <div>
@@ -384,7 +395,7 @@ function PlatformForm({ platform, onClose }: { platform: Platform | null; onClos
 
 // ---------------------------------------------------------------- Clubs
 
-function ClubsTab() {
+export function ClubsTab() {
   const clubs = useClubs();
   const versions = useGameVersions();
   const [versionId, setVersionId] = useState('');
@@ -553,6 +564,22 @@ function ClubForm({
   const crestPreview = useMemo(() => (crest ? URL.createObjectURL(crest) : null), [crest]);
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
+  // New club: country, league and club from the FC 27 reference fill name, sigla, country and league (editable).
+  const [refCountry, setRefCountry] = useState('');
+  const [refLeague, setRefLeague] = useState('');
+  const leagues = clubReference.filter((l) => l.country === refCountry);
+  const refClubs = leagues.find((l) => l.league === refLeague)?.clubs ?? [];
+  const pickClub = (name: string) => {
+    if (!name) return;
+    setForm((f) => ({
+      ...f,
+      name,
+      shortName: referenceShortName(name),
+      country: refCountry,
+      league: refLeague,
+      type: 'Club',
+    }));
+  };
 
   const save = useMutation({
     meta: { success: club ? 'saved' : 'created' },
@@ -642,6 +669,68 @@ function ClubForm({
           </div>
         </div>
 
+        {club ? null : (
+          <fieldset
+            className="grid gap-3 rounded-lg border border-charcoal-700 p-3 sm:grid-cols-3"
+            data-testid="club-reference"
+          >
+            <legend className="px-1 text-sm font-medium">
+              <Hint label="Buscar no catálogo">
+                {`Escolha país, liga e clube: nome, sigla, país e liga vêm preenchidos (pode ajustar). Nomes como aparecem no ${clubReferenceSource}. Estrelas você define abaixo.`}
+              </Hint>
+            </legend>
+            <Field label="País" htmlFor="ref-country">
+              <Select
+                id="ref-country"
+                value={refCountry}
+                onChange={(e) => {
+                  setRefCountry(e.target.value);
+                  setRefLeague('');
+                }}
+              >
+                <option value="">Escolha</option>
+                {referenceCountries.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Liga" htmlFor="ref-league">
+              <Select
+                id="ref-league"
+                value={refLeague}
+                disabled={!refCountry}
+                onChange={(e) => setRefLeague(e.target.value)}
+              >
+                <option value="">Escolha</option>
+                {leagues.map((l) => (
+                  <option key={l.league} value={l.league}>
+                    {l.league}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Clube" htmlFor="ref-club">
+              <Select
+                id="ref-club"
+                value={refClubs.includes(form.name) ? form.name : ''}
+                disabled={!refLeague}
+                onChange={(e) => pickClub(e.target.value)}
+              >
+                <option value="">Escolha</option>
+                {[...refClubs]
+                  .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+                  .map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+              </Select>
+            </Field>
+          </fieldset>
+        )}
+
         <Field label="Nome" htmlFor="club-name" error={fieldError(save.error, 'name')}>
           <TextInput id="club-name" value={form.name} onChange={(e) => set('name', e.target.value)} />
         </Field>
@@ -728,7 +817,7 @@ function ClubForm({
 
 // ---------------------------------------------------------------- CSV import
 
-function ImportTab() {
+export function ImportTab() {
   const queryClient = useQueryClient();
   const versions = useGameVersions();
   const [versionId, setVersionId] = useState('');

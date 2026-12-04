@@ -1,0 +1,20 @@
+{
+  "name": "@griffy/inbox-worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dev:local": "pnpm dlx wrangler@4.170.0 d1 migrations apply griffy-inbox --local && pnpm dlx wrangler@4.170.0 dev --ip 127.0.0.1 --port 8787"
+  },
+  "dependencies": {
+    "@griffy/contracts": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

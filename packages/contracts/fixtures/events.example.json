@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-03T12:00:00+00:00",
+  "events": [
+    {
+      "id": "0193a1b2-0000-7000-8000-000000000001",
+      "name": "Griffy Cup Dezembro",
+      "description": "Duas chaves paralelas de 16 com os mesmos clubes.",
+      "kind": "ParallelIndependent",
+      "competitions": [
+        { "seasonId": "0193a1b2-0000-7000-8000-000000000011", "role": "Parallel", "level": null },
+        { "seasonId": "0193a1b2-0000-7000-8000-000000000012", "role": "Parallel", "level": null }
+      ],
+      "promotion": 0,
+      "relegation": 0,
+      "final": null
+    },
+    {
+      "id": "0193a1b2-0000-7000-8000-000000000002",
+      "name": "Copa do Streamer",
+      "description": null,
+      "kind": "ParallelWithFinal",
+      "competitions": [
+        { "seasonId": "0193a1b2-0000-7000-8000-000000000021", "role": "Parallel", "level": null },
+        { "seasonId": "0193a1b2-0000-7000-8000-000000000022", "role": "Parallel", "level": null },
+        { "seasonId": "0193a1b2-0000-7000-8000-000000000023", "role": "Final", "level": null }
+      ],
+      "promotion": 0,
+      "relegation": 0,
+      "final": {
+        "seasonId": "0193a1b2-0000-7000-8000-000000000023",
+        "complete": false,
+        "slots": [
+          {
+            "kind": "Position",
+            "sourceSeasonId": "0193a1b2-0000-7000-8000-000000000021",
+            "number": 1,
+            "participantId": "0193a1b2-0000-7000-8000-000000000101",
+            "substitute": true,
+            "pending": null,
+            "tied": []
+          },
+          {
+            "kind": "Position",
+            "sourceSeasonId": "0193a1b2-0000-7000-8000-000000000022",
+            "number": 1,
+            "participantId": null,
+            "substitute": false,
+            "pending": "Aguardando o encerramento de Chave B · Dezembro.",
+            "tied": []
+          }
+        ],
+        "decisions": [
+          {
+            "kind": "Decline",
+            "participantId": "0193a1b2-0000-7000-8000-000000000100",
+            "publicNote": "Viagem marcada na data da final.",
+            "createdAt": "2026-12-03T11:00:00+00:00",
+            "revoked": false
+          }
+        ]
+      }
+    }
+  ]
+}

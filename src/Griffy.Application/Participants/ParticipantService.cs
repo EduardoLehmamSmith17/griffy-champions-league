@@ -122,6 +122,8 @@ public sealed class ParticipantService(IAppDbContext db, AssetService assets, Ti
         {
             throw new DomainValidationException("displayName", "Já existe um participante com este nome de exibição.");
         }
+
+        await IdentityRules.EnsureUniqueAsync(db, participant, ct);
     }
 
     private async Task<IReadOnlyList<ParticipantDto>> ToDtosAsync(IReadOnlyList<Participant> participants, CancellationToken ct)

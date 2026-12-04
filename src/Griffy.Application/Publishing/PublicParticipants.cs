@@ -18,7 +18,12 @@ public sealed record PublicParticipant(
     IReadOnlyList<PublicPlatform> Platforms,
     IReadOnlyList<PublicIdentity> Identities,
     PublicClubBadge? Club,
-    bool Archived);
+    bool Archived,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<PublicUltimateTeam>? UltimateTeams = null);
+
+/// <summary>D13: the player's Ultimate Team per game version (left out of the JSON when the player has none).</summary>
+public sealed record PublicUltimateTeam(string GameVersion, string Name, string? CrestPath);
 
 public sealed record PublicPlatform(string Code, string Name);
 

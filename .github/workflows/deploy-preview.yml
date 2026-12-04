@@ -1,0 +1,59 @@
+name: Deploy preview site (MVP 2)
+
+# Deploys apps/public from the mvp2 branch to a Cloudflare Pages *preview* (branch alias mvp2.<project>.pages.dev),
+# reading the staging data (R2 staging bucket). Production (branch main) is never touched. Disabled until the
+# organizer creates the staging resources: set CLOUDFLARE_PREVIEW_ENABLED=true and the items in docs/deploy.md (11).
+on:
+  push:
+    branches: [mvp2]
+    paths:
+      - apps/public/**
+      - packages/**
+      - pnpm-lock.yaml
+      - .github/workflows/deploy-preview.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: ${{ vars.CLOUDFLARE_PREVIEW_ENABLED == 'true' && github.ref == 'refs/heads/mvp2' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Refuse production data
+        # The preview must read the staging bucket, never the production one.
+        run: |
+          if [ -z "$STAGING" ]; then echo "STAGING_DATA_ORIGIN is not set."; exit 1; fi
+          if [ "$STAGING" = "$PRODUCTION" ]; then echo "STAGING_DATA_ORIGIN points to the production data."; exit 1; fi
+        env:
+          STAGING: ${{ vars.STAGING_DATA_ORIGIN }}
+          PRODUCTION: ${{ vars.PUBLIC_DATA_ORIGIN }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build preview site
+        run: pnpm --filter @griffy/public build
+        env:
+          PUBLIC_DATA_ORIGIN: ${{ vars.STAGING_DATA_ORIGIN }}
+          PUBLIC_INBOX_ORIGIN: ${{ vars.STAGING_INBOX_ORIGIN }}
+          PUBLIC_PREVIEW: 'true'
+      # --branch=mvp2 makes a preview deployment; only --branch=main (deploy-public.yml) updates the production site.
+      - name: Deploy preview to Cloudflare Pages
+        run: npx --yes wrangler@4.170.0 pages deploy apps/public/dist --project-name="$PROJECT" --branch=mvp2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}

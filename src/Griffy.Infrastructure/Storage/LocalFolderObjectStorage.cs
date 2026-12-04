@@ -28,6 +28,12 @@ public sealed class LocalFolderObjectStorage : IObjectStorage
         return File.Exists(path) ? await File.ReadAllBytesAsync(path, cancellationToken) : null;
     }
 
+    public Task DeleteAsync(string key, CancellationToken cancellationToken)
+    {
+        File.Delete(ResolvePath(key)); // no error when it does not exist
+        return Task.CompletedTask;
+    }
+
     private string ResolvePath(string key)
     {
         ObjectKey.EnsureValid(key);

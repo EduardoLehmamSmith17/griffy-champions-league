@@ -36,7 +36,10 @@ public static class FixtureGenerator
         }
         else if (config.Format == CompetitionFormat.League)
         {
-            var entrants = division.Registrations.Select(r => r.ParticipantId).OrderBy(id => id).ToList();
+            // Drawn order when the draw defined the fixtures (Ultimate Team, D13); otherwise the canonical order.
+            var entrants = division.Groups.Count > 0
+                ? division.Groups.SelectMany(g => g.ParticipantIds).ToList()
+                : division.Registrations.Select(r => r.ParticipantId).OrderBy(id => id).ToList();
             foreach (var round in RoundRobin.Generate(entrants, config.HomeAndAway))
             {
                 matches.AddRange(round.Pairings.Select(p =>

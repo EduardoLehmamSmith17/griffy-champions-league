@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarPlus, Camera, Link2, Pencil, RotateCcw, Swords, Trophy, UserX } from 'lucide-react';
+import {
+  CalendarPlus,
+  Camera,
+  ClipboardList,
+  Link2,
+  Pencil,
+  RotateCcw,
+  Swords,
+  Trophy,
+  UserX,
+} from 'lucide-react';
 import {
   formatScore,
   matchSections,
@@ -10,6 +20,8 @@ import {
   type PublicBracketTie,
 } from '@griffy/contracts';
 import { ClosingForm, ExcludeForm, ReopenForm } from './closing';
+import { MatchSchedule, ShortTournamentGrid } from './schedule';
+import { IndividualStatsPanel, SheetForm } from './sheets';
 import {
   Avatar,
   Badge,
@@ -31,8 +43,15 @@ import { apiFetch, apiObjectUrl, fieldError, publicDataUrl, uploadFile } from '.
 import { ErrorMessage, Loading, Panel } from '../components';
 import type { AdminPage } from '../navigation';
 import { ScoreReader } from '../ocr/ScoreReader';
-import { useClubs, useParticipants, useSeasons } from '../queries';
-import { seasonStatusLabels, type Match, type MatchSide, type Season, type StandingTable } from '../types';
+import { sheetsKey, useClubs, useParticipants, useSeasons } from '../queries';
+import {
+  seasonStatusLabels,
+  type Match,
+  type MatchSheet,
+  type MatchSide,
+  type Season,
+  type StandingTable,
+} from '../types';
 
 const matchesKey = (seasonId: string) => ['matches', seasonId] as const;
 const standingsKey = (seasonId: string) => ['standings', seasonId] as const;
@@ -93,8 +112,16 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
     queryKey: matchesKey(seasonId),
     queryFn: () => apiFetch<Match[]>(`/api/seasons/${seasonId}/matches`),
   });
-  const [tab, setTab] = useState<'games' | 'table'>('games');
+  const [tab, setTab] = useState<'games' | 'table' | 'individual'>('games');
   const [editing, setEditing] = useState<string | null>(null);
+  const [sheetOf, setSheetOf] = useState<string | null>(null);
+  // D17: match sheets only exist when the Clubs championship turned individual statistics on.
+  const statsOn = season.data?.clubsRules?.individualStats === true;
+  const sheets = useQuery({
+    queryKey: sheetsKey(seasonId),
+    queryFn: () => apiFetch<MatchSheet[]>(`/api/seasons/${seasonId}/sheets`),
+    enabled: statsOn,
+  });
   const [closing, setClosing] = useState<'close' | 'reopen' | 'exclude' | null>(null);
   const knockout = useMutation({
     meta: { success: 'knockoutGenerated' },
@@ -122,6 +149,8 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
 
   const editable = season.data.status === 'InProgress';
   const current = matches.data.find((m) => m.id === editing);
+  const sheetMatch = matches.data.find((m) => m.id === sheetOf);
+  const sheetsByMatch = new Map((sheets.data ?? []).map((s) => [s.matchId, s]));
 
   return (
     <div className="flex flex-col gap-6">
@@ -149,9 +178,19 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
         tabs={[
           { id: 'games', label: 'Jogos' },
           { id: 'table', label: 'Tabela' },
+          ...(statsOn ? [{ id: 'individual' as const, label: 'Destaques' }] : []),
         ]}
       />
       {tab === 'table' ? <Standings season={season.data} matches={matches.data} /> : null}
+      {tab === 'individual' && statsOn ? (
+        <IndividualStatsPanel season={season.data} matches={matches.data} />
+      ) : null}
+      {tab === 'games' &&
+      editable &&
+      season.data.eventType === 'ShortTournament' &&
+      matches.data.some((m) => m.state === 'Scheduled') ? (
+        <ShortTournamentGrid season={season.data} />
+      ) : null}
       {tab === 'games'
         ? season.data.divisions.map((division) => {
             const list = matches.data.filter((m) => m.divisionId === division.id);
@@ -190,7 +229,13 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
                     esses grupos (ou pontos corridos).
                   </p>
                 ) : (
-                  <Rounds matches={list} onEdit={editable ? setEditing : undefined} />
+                  <Rounds
+                    season={season.data}
+                    matches={list}
+                    onEdit={editable ? setEditing : undefined}
+                    sheets={statsOn ? sheetsByMatch : undefined}
+                    onSheet={statsOn && editable ? setSheetOf : undefined}
+                  />
                 )}
               </section>
             );
@@ -215,11 +260,33 @@ function SeasonCalendar({ seasonId }: { seasonId: string }) {
       {current ? (
         <ResultForm key={current.id} seasonId={seasonId} match={current} onClose={() => setEditing(null)} />
       ) : null}
+      {sheetMatch ? (
+        <SheetForm
+          key={sheetMatch.id}
+          season={season.data}
+          match={sheetMatch}
+          sheet={sheetsByMatch.get(sheetMatch.id) ?? null}
+          onClose={() => setSheetOf(null)}
+        />
+      ) : null}
     </div>
   );
 }
 
-function Rounds({ matches, onEdit }: { matches: Match[]; onEdit: ((id: string) => void) | undefined }) {
+function Rounds({
+  season,
+  matches,
+  onEdit,
+  sheets,
+  onSheet,
+}: {
+  season: Season;
+  matches: Match[];
+  onEdit: ((id: string) => void) | undefined;
+  /** D17: sheets by match id (only when individual statistics are on). */
+  sheets?: Map<string, MatchSheet> | undefined;
+  onSheet?: ((id: string) => void) | undefined;
+}) {
   const names = new Map(
     matches.flatMap((m) => [m.home, m.away]).map((side) => [side.participantId, side.name]),
   );
@@ -254,38 +321,58 @@ function Rounds({ matches, onEdit }: { matches: Match[]; onEdit: ((id: string) =
             ) : null}
             <ul className="flex flex-col divide-y divide-charcoal-800">
               {games.map((m) => (
-                <li key={m.id} className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:gap-3">
-                  {m.groupName ? (
-                    <Badge className="self-start md:self-auto">Grupo {m.groupName}</Badge>
-                  ) : null}
-                  {m.legs > 1 ? (
-                    <Badge className="self-start md:self-auto">{m.leg === 1 ? 'Ida' : 'Volta'}</Badge>
-                  ) : null}
-                  <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2">
-                    <Side side={m.home} align="right" />
-                    <span className="min-w-14 text-center font-display text-lg font-bold text-gold-300">
-                      {formatScore({ ...m, homeId: m.home.participantId, state: m.state })}
+                <li key={m.id} className="flex flex-col gap-2 py-3">
+                  <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
+                    {m.groupName ? (
+                      <Badge className="self-start md:self-auto">Grupo {m.groupName}</Badge>
+                    ) : null}
+                    {m.legs > 1 ? (
+                      <Badge className="self-start md:self-auto">{m.leg === 1 ? 'Ida' : 'Volta'}</Badge>
+                    ) : null}
+                    <div className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2">
+                      <Side side={m.home} align="right" />
+                      <span className="min-w-14 text-center font-display text-lg font-bold text-gold-300">
+                        {formatScore({ ...m, homeId: m.home.participantId, state: m.state })}
+                      </span>
+                      <Side side={m.away} align="left" />
+                    </div>
+                    <span className="flex items-center justify-end gap-2">
+                      <Badge className={m.state === 'Scheduled' ? '' : 'border-gold-600 text-gold-300'}>
+                        {matchStateLabels[m.state]}
+                      </Badge>
+                      {m.evidence.length > 0 ? (
+                        <Camera aria-label="Tem evidência" className="size-4 text-charcoal-400" />
+                      ) : null}
+                      {sheets?.get(m.id) ? (
+                        <Badge
+                          className={sheets.get(m.id)?.consistent ? '' : 'border-red-500 text-red-300'}
+                          data-testid="sheet-badge"
+                        >
+                          {sheets.get(m.id)?.consistent ? 'Súmula' : 'Súmula diverge'}
+                        </Badge>
+                      ) : null}
+                      {onSheet && m.state === 'Confirmed' ? (
+                        <Button
+                          variant="ghost"
+                          onClick={() => onSheet(m.id)}
+                          aria-label={`Súmula: ${m.home.name} x ${m.away.name}`}
+                        >
+                          <ClipboardList aria-hidden="true" className="size-4" /> Súmula
+                        </Button>
+                      ) : null}
+                      {onEdit ? (
+                        <Button
+                          variant="ghost"
+                          onClick={() => onEdit(m.id)}
+                          aria-label={`Resultado: ${m.home.name} x ${m.away.name}`}
+                        >
+                          <Pencil aria-hidden="true" className="size-4" />{' '}
+                          {m.state === 'Scheduled' ? 'Lançar' : 'Editar'}
+                        </Button>
+                      ) : null}
                     </span>
-                    <Side side={m.away} align="left" />
                   </div>
-                  <span className="flex items-center justify-end gap-2">
-                    <Badge className={m.state === 'Scheduled' ? '' : 'border-gold-600 text-gold-300'}>
-                      {matchStateLabels[m.state]}
-                    </Badge>
-                    {m.evidence.length > 0 ? (
-                      <Camera aria-label="Tem evidência" className="size-4 text-charcoal-400" />
-                    ) : null}
-                    {onEdit ? (
-                      <Button
-                        variant="ghost"
-                        onClick={() => onEdit(m.id)}
-                        aria-label={`Resultado: ${m.home.name} x ${m.away.name}`}
-                      >
-                        <Pencil aria-hidden="true" className="size-4" />{' '}
-                        {m.state === 'Scheduled' ? 'Lançar' : 'Editar'}
-                      </Button>
-                    ) : null}
-                  </span>
+                  <MatchSchedule season={season} match={m} editable={!!onEdit} />
                 </li>
               ))}
             </ul>
@@ -339,6 +426,10 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
   const [penalty, setPenalty] = useState<Penalty>('antiGame');
   const [photo, setPhoto] = useState<File | null>(null);
   const [link, setLink] = useState('');
+  // D13: Ultimate Team championships keep a private squad screenshot per player (checks the squad rules).
+  const seasons = useSeasons();
+  const ultimateTeam = seasons.data?.find((s) => s.id === seasonId)?.modality === 'UltimateTeam';
+  const [squads, setSquads] = useState<Record<string, File>>({});
   const level = home !== '' && home === away;
   const knockout = match.stage === 'Knockout';
   const decidingLeg = knockout && match.leg === match.legs;
@@ -384,6 +475,8 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
         await apiFetch<Match>(`${base}/void`, { method: 'POST', json: { publicReason: reason } });
       }
       if (photo) await uploadFile<Match>(`${base}/evidence/photo`, photo);
+      for (const [participantId, file] of Object.entries(squads))
+        await uploadFile<Match>(`${base}/evidence/squad/${participantId}`, file);
       if (link.trim())
         await apiFetch<Match>(`${base}/evidence/link`, { method: 'POST', json: { url: link.trim() } });
     },
@@ -567,6 +660,31 @@ function ResultForm({ seasonId, match, onClose }: { seasonId: string; match: Mat
               }}
             />
           ) : null}
+          {ultimateTeam
+            ? [match.home, match.away].map((side) => (
+                <Field
+                  key={side.participantId}
+                  label={`Print do elenco de ${side.name}`}
+                  htmlFor={`r-squad-${side.participantId}`}
+                >
+                  <input
+                    id={`r-squad-${side.participantId}`}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="text-sm text-charcoal-300 file:mr-3 file:rounded-lg file:border-0 file:bg-charcoal-700 file:px-3 file:py-1.5 file:text-ivory"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      setSquads((current) =>
+                        Object.fromEntries([
+                          ...Object.entries(current).filter(([id]) => id !== side.participantId),
+                          ...(file ? [[side.participantId, file] as const] : []),
+                        ]),
+                      );
+                    }}
+                  />
+                </Field>
+              ))
+            : null}
           <Field label="Link da gravação (https)" htmlFor="r-link" error={fieldError(save.error, 'url')}>
             <TextInput
               id="r-link"
@@ -601,7 +719,16 @@ function EvidenceList({ match }: { match: Match }) {
       {match.evidence.map((e) => (
         <li key={e.id} className="text-xs text-charcoal-400">
           {e.isPhoto ? (
-            <EvidencePhoto id={e.id} />
+            <EvidencePhoto
+              id={e.id}
+              alt={
+                e.kind === 'Squad'
+                  ? `Elenco de ${e.participantId === match.home.participantId ? match.home.name : match.away.name}`
+                  : e.kind === 'Sheet'
+                    ? 'Print da súmula'
+                    : 'Evidência do placar'
+              }
+            />
           ) : (
             <a
               href={e.url ?? '#'}
@@ -620,7 +747,7 @@ function EvidenceList({ match }: { match: Match }) {
 }
 
 /** Private photo loaded with the local token (never a public URL). */
-function EvidencePhoto({ id }: { id: string }) {
+function EvidencePhoto({ id, alt }: { id: string; alt: string }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let created: string | null = null;
@@ -636,7 +763,7 @@ function EvidencePhoto({ id }: { id: string }) {
     };
   }, [id]);
   return url ? (
-    <img src={url} alt="Evidência do placar" className="h-24 rounded border border-charcoal-700" />
+    <img src={url} alt={alt} title={alt} className="h-24 rounded border border-charcoal-700" />
   ) : null;
 }
 

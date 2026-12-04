@@ -25,13 +25,39 @@ public interface IAppDbContext
 
     DbSet<Participant> Participants { get; }
 
+    DbSet<UltimateTeam> UltimateTeams { get; }
+
+    DbSet<Griffy.Domain.Teams.Team> Teams { get; }
+
+    DbSet<Griffy.Domain.Teams.RosterEntry> RosterEntries { get; }
+
+    DbSet<Griffy.Domain.Teams.TeamMember> TeamMembers { get; }
+
+    DbSet<Griffy.Domain.Teams.MatchSheet> MatchSheets { get; }
+
+    DbSet<Griffy.Domain.Teams.AllStarSelection> AllStarSelections { get; }
+
+    DbSet<Griffy.Domain.Inbox.Invite> Invites { get; }
+
+    DbSet<Griffy.Domain.Inbox.InboxItem> InboxItems { get; }
+
+    DbSet<Griffy.Domain.Inbox.MatchCheckIn> MatchCheckIns { get; }
+
     DbSet<Asset> Assets { get; }
 
     DbSet<Season> Seasons { get; }
 
+    DbSet<LeagueEvent> Events { get; }
+
+    DbSet<ParticipationClaim> ParticipationClaims { get; }
+
     DbSet<CompetitionTemplate> CompetitionTemplates { get; }
 
     DbSet<SeasonDraw> SeasonDraws { get; }
+
+    DbSet<EventDistribution> EventDistributions { get; }
+
+    DbSet<FinalDecision> FinalDecisions { get; }
 
     DbSet<Match> Matches { get; }
 

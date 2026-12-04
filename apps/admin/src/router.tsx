@@ -4,7 +4,7 @@ import { AppShell, EmptyState, PageHeader, useFavicon } from '@griffy/ui';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch, publicDataUrl } from './api';
 import { Loading, PublicationFailedBanner } from './components';
-import { adminPages, type AdminPage } from './navigation';
+import { adminPages, visibleAdminPages, type AdminPage } from './navigation';
 import { SectionPage, SettingsPage } from './pages/general';
 
 type PageProps = { page: AdminPage };
@@ -24,16 +24,22 @@ const ArtsPage = lazy(() => import('./pages/arts').then((m) => ({ default: m.Art
 const RegulationPage = lazy(() => import('./pages/regulation').then((m) => ({ default: m.RegulationPage })));
 const AuditPage = lazy(() => import('./pages/audit').then((m) => ({ default: m.AuditPage })));
 const BackupsPage = lazy(() => import('./pages/audit').then((m) => ({ default: m.BackupsPage })));
+const ClubsAndTeamsPage = lazy(() => import('./pages/teams').then((m) => ({ default: m.ClubsAndTeamsPage })));
+const InboxPage = lazy(() => import('./pages/inbox').then((m) => ({ default: m.InboxPage })));
+const EventsPage = lazy(() => import('./pages/events').then((m) => ({ default: m.EventsPage })));
 const CalendarPage = lazy(() => import('./pages/calendar').then((m) => ({ default: m.CalendarPage })));
 
 const pages: Record<string, ComponentType<PageProps>> = {
   '/': DashboardPage,
   '/configuracoes': SettingsPage,
   '/participantes': ParticipantsPage,
-  '/versoes-clubes': CatalogPage,
+  '/clubes-e-times': ClubsAndTeamsPage,
+  '/versoes': CatalogPage,
   '/campeonatos': SeasonsPage,
+  '/eventos': EventsPage,
   '/sorteio': DrawPage,
   '/calendario': CalendarPage,
+  '/inscricoes': InboxPage,
   '/regulamento': RegulationPage,
   '/transparencia': AuditPage,
   '/backups': BackupsPage,
@@ -48,13 +54,19 @@ function RootLayout() {
     queryKey: ['brand'],
     queryFn: () => apiFetch<{ logoPath: string | null }>('/api/settings/brand'),
   });
+  const health = useQuery({
+    queryKey: ['health'],
+    queryFn: () => apiFetch<{ status: string; environment?: string }>('/api/health'),
+    retry: false,
+  });
+  const staging = health.data?.environment === 'Staging';
   const logoUrl = publicDataUrl(brand.data?.logoPath);
   useFavicon(logoUrl);
   return (
     <AppShell
-      subtitle="Administração local"
+      subtitle={staging ? 'Ambiente de teste (MVP 2)' : 'Administração local'}
       logoUrl={logoUrl}
-      navItems={adminPages}
+      navItems={visibleAdminPages()}
       renderLink={({ item, className, activeClassName, onNavigate, children }) => (
         <Link
           to={item.to}
@@ -68,6 +80,15 @@ function RootLayout() {
       )}
       footer="Somente nesta máquina · API em 127.0.0.1"
     >
+      {staging ? (
+        <p
+          className="mb-4 rounded-lg border border-gold-700/60 bg-charcoal-900 px-3 py-2 text-sm text-gold-300"
+          data-testid="staging-banner"
+          role="status"
+        >
+          Ambiente de teste do MVP 2: banco e site de prévia. Nada aqui vai para o site oficial.
+        </p>
+      ) : null}
       <PublicationFailedBanner />
       <Suspense fallback={<Loading what="página" />}>
         <Outlet />

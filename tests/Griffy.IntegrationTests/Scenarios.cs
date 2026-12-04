@@ -3,6 +3,7 @@ using Griffy.Application.Catalog;
 using Griffy.Application.Competitions;
 using Griffy.Application.Draws;
 using Griffy.Application.Participants;
+using Griffy.Domain.Competition;
 using Griffy.Domain.Participants;
 
 namespace Griffy.IntegrationTests;
@@ -13,7 +14,7 @@ internal static class Scenarios
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>A season with 6 PS5 players and 8 clubs in FC 27; optionally frozen (status Draw).</summary>
-    public static async Task<SeasonDto> SeasonAsync(ApiWithDatabase api, HttpClient client, string prefix, bool freeze = true)
+    public static async Task<SeasonDto> SeasonAsync(ApiWithDatabase api, HttpClient client, string prefix, bool freeze = true, ScheduleSettings? schedule = null, CompetitionCategory category = CompetitionCategory.Main)
     {
         var platforms = await api.ReadAsync<List<PlatformDto>>(await client.GetAsync("/api/platforms", Ct));
         var ps5 = platforms.Single(p => p.Code == "PS5").Id;
@@ -31,7 +32,7 @@ internal static class Scenarios
         }
 
         var season = await api.ReadAsync<SeasonDto>(await client.PostAsJsonAsync("/api/seasons",
-            new SeasonInput($"{prefix} Liga", "Temporada 1", fc27, null, null, null, false, null, null), ApiWithDatabase.Json, Ct));
+            new SeasonInput($"{prefix} Liga", "Temporada 1", fc27, null, null, null, false, null, null, Category: category, Schedule: schedule), ApiWithDatabase.Json, Ct));
         var division = season.Divisions.Single().Id;
         (await client.PutAsJsonAsync($"/api/seasons/{season.Id}/divisions/{division}/registrations", registrations, ApiWithDatabase.Json, Ct)).EnsureSuccessStatusCode();
         season = await api.ReadAsync<SeasonDto>(await client.PostAsync($"/api/seasons/{season.Id}/open-registration", null, Ct));
@@ -44,9 +45,9 @@ internal static class Scenarios
     }
 
     /// <summary>A season with a confirmed official draw (2 groups of 3, status InProgress).</summary>
-    public static async Task<SeasonDto> SeasonInProgressAsync(ApiWithDatabase api, HttpClient client, string prefix)
+    public static async Task<SeasonDto> SeasonInProgressAsync(ApiWithDatabase api, HttpClient client, string prefix, ScheduleSettings? schedule = null, CompetitionCategory category = CompetitionCategory.Main)
     {
-        var season = await SeasonAsync(api, client, prefix);
+        var season = await SeasonAsync(api, client, prefix, schedule: schedule, category: category);
         var draw = await api.ReadAsync<DrawSummaryDto>(await client.PostAsJsonAsync($"/api/seasons/{season.Id}/draws",
             new PrepareDrawInput(season.Divisions.Single().Id, false), ApiWithDatabase.Json, Ct));
         await api.ReadAsync<DrawSummaryDto>(await client.PostAsync($"/api/draws/{draw.Id}/confirm", null, Ct));

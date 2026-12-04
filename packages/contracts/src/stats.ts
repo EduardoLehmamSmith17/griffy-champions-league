@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { imagePathSchema } from './participants';
+import { modalitySchema } from './seasons';
+import { playerPositionSchema } from './teams';
 
 /**
  * Public statistics (stats.json) and home panel (dashboard.json). Mirror of
@@ -68,12 +70,105 @@ const block = {
   highlights: publicHighlightsSchema,
 };
 
+/**
+ * D17: individual statistics of a Clubs championship (only when the organizer turned them on). Rankings come
+ * from the match sheets that add up to the official score.
+ */
+export const publicIndividualStatsSchema = z.strictObject({
+  players: z.array(
+    z.strictObject({
+      participantId: z.uuid(),
+      teamId: z.uuid(),
+      matches: count,
+      goals: count,
+      assists: count,
+      manOfTheMatch: count,
+    }),
+  ),
+  /** Least conceded: average per match, at least half of the team's played matches. */
+  goalkeepers: z.array(
+    z.strictObject({
+      participantId: z.uuid(),
+      teamId: z.uuid(),
+      matches: z.number().int().min(1),
+      goalsConceded: count,
+      average: z.number().min(0),
+    }),
+  ),
+  /** Team of the championship: suggested by the numbers ("auto") or adjusted by the organizer. */
+  allStars: z.strictObject({
+    source: z.enum(['auto', 'organizer']),
+    players: z.array(z.strictObject({ participantId: z.uuid(), position: playerPositionSchema })).max(11),
+  }),
+});
+export type PublicIndividualStats = z.infer<typeof publicIndividualStatsSchema>;
+
+export const publicClubsCareerSchema = z.strictObject({
+  participantId: z.uuid(),
+  championships: z.number().int().min(1),
+  matches: count,
+  goals: count,
+  assists: count,
+  manOfTheMatch: count,
+});
+export type PublicClubsCareer = z.infer<typeof publicClubsCareerSchema>;
+
+/** E6 (DP-49): one rating change; values rounded to whole points (the full value is recalculable). */
+export const publicRatingChangeSchema = z.strictObject({
+  matchId: z.uuid(),
+  opponentId: z.uuid(),
+  before: z.number().int(),
+  after: z.number().int(),
+});
+
+/** E6: Griffy Rating of one competitor in one category, with every match that moved it (traceability). */
+export const publicRatingSchema = z.strictObject({
+  participantId: z.uuid(),
+  rating: z.number().int(),
+  played: count,
+  wins: count,
+  draws: count,
+  losses: count,
+  history: z.array(publicRatingChangeSchema),
+});
+export type PublicRating = z.infer<typeof publicRatingSchema>;
+
+/**
+ * E6 (D26): consolidated numbers of one category (modality), never mixed with the others: career, per game
+ * version and per event (official championships, no friendlies), plus the Griffy Rating (friendlies and walkovers
+ * count, DP-50). In Pro Clubs the competitor is the team (DP-51).
+ */
+export const publicCategoryStatsSchema = z.strictObject({
+  modality: modalitySchema,
+  career: z.strictObject(block),
+  versions: z.array(z.strictObject({ gameVersion: z.string().min(1).max(80), ...block })),
+  events: z.array(z.strictObject({ eventId: z.uuid(), ...block })),
+  ratings: z.array(publicRatingSchema),
+});
+export type PublicCategoryStats = z.infer<typeof publicCategoryStatsSchema>;
+
 export const publicStatsSchema = z.strictObject({
   schemaVersion: z.literal(STATS_SCHEMA_VERSION),
   generatedAt: datetime,
-  seasons: z.array(z.strictObject({ seasonId: z.uuid(), ...block })),
+  seasons: z.array(
+    z.strictObject({ seasonId: z.uuid(), ...block, individual: publicIndividualStatsSchema.optional() }),
+  ),
   career: z.strictObject(block),
   versions: z.array(z.strictObject({ gameVersion: z.string().min(1).max(80), ...block })),
+  /** D12: totals per modality. Absent while every championship is real clubs. */
+  modalities: z
+    .array(z.strictObject({ modality: z.enum(['RealClubs', 'UltimateTeam', 'Clubs']), ...block }))
+    .optional(),
+  /** D17: individual career across official Clubs championships with individual statistics. */
+  clubsCareer: z.array(publicClubsCareerSchema).optional(),
+  /**
+   * DP-31: Clubs numbers of each player who played (the team's results in the matches the player played) and the sum
+   * with the 1x1 career. Absent while there is no official Clubs championship.
+   */
+  clubsPlayerCareer: z.strictObject(block).optional(),
+  combinedCareer: z.strictObject(block).optional(),
+  /** E6: one entry per category that has official results (absent in files published before E6). */
+  categories: z.array(publicCategoryStatsSchema).optional(),
 });
 
 export const publicDashboardSchema = z.strictObject({

@@ -162,14 +162,20 @@ test('player names with XSS payloads are rendered as text (D10)', async ({ page 
 
 const seasonsFixture = JSON.parse(
   readFileSync(new URL('../../../packages/contracts/fixtures/seasons.example.json', import.meta.url), 'utf8'),
-) as { seasons: { id: string; divisions: { platformMerges: { publicReason: string }[] }[] }[] };
+) as {
+  seasons: ({ id: string; divisions: { platformMerges: { publicReason: string }[] }[] } & Record<
+    string,
+    unknown
+  >)[];
+};
 
-async function serveSeason(page: Page, publicReason: string) {
+async function serveSeason(page: Page, publicReason: string, extra: Record<string, unknown> = {}) {
   const data = structuredClone(seasonsFixture);
   const season = data.seasons[0];
   const merge = season?.divisions[0]?.platformMerges[0];
   if (!season || !merge) throw new Error('seasons fixture changed');
   merge.publicReason = publicReason;
+  Object.assign(season, extra);
   await serveManifest(page, {
     ...manifest('Griffy Champions League'),
     currentSeason: season.id,
@@ -188,6 +194,35 @@ test('current season shows frozen rules, platform exception and entrants', async
   await expect(page.getByTestId('rules-hash')).toHaveText('9f86d081884c7d65');
   await expect(page.getByTestId('entrant-name')).toContainText('Jogador Exemplo');
   await expect(page.getByText('Confronto direto')).toBeVisible();
+});
+
+test('ultimate team season shows the modality and the squad rules (D12, D13)', async ({ page }) => {
+  await serveSeason(page, 'Motivo qualquer de teste.', {
+    modality: 'UltimateTeam',
+    squadRules: {
+      maxSquadOverall: 85,
+      maxPlayersAboveOverall: null,
+      aboveOverall: null,
+      rarity: null,
+      league: null,
+      nationality: null,
+      freeText: null,
+    },
+  });
+  await page.goto('/campeonato');
+  await expect(page.getByText(/Ultimate Team/).first()).toBeVisible();
+  await expect(page.getByTestId('squad-rules')).toContainText('Overall máximo do elenco: 85.');
+});
+
+test('player profile shows the ultimate team per game version', async ({ page }) => {
+  await servePlayers(page, [
+    player('Craque', {
+      ultimateTeams: [{ gameVersion: 'EA SPORTS FC 27', name: 'Craque FC', crestPath: null }],
+    }),
+  ]);
+  await page.goto('/jogadores');
+  await page.getByTestId('player-name').click();
+  await expect(page.getByTestId('ultimate-teams')).toContainText('Craque FC');
 });
 
 test('home shows the current season by name', async ({ page }) => {
@@ -522,4 +557,147 @@ test('long names never overflow the screen and the prize is shown', async ({ pag
   await page.goto('/campeonato');
   await expect(page.getByTestId('prize')).toContainText('R$ 40,00');
   await expect(page.getByTestId('entrant-name').first().getByTitle(long)).toBeVisible();
+});
+
+const teamsFixture = JSON.parse(
+  readFileSync(new URL('../../../packages/contracts/fixtures/teams.example.json', import.meta.url), 'utf8'),
+) as { teams: { id: string; name: string }[] };
+
+test('clubs season shows schedule, squad rules, calendar link and the team page (M3, M4)', async ({
+  page,
+}) => {
+  const data = structuredClone(seasonsFixture);
+  const season = data.seasons[0] as unknown as Record<string, unknown> & {
+    id: string;
+    divisions: { entrants: { participantId: string; club: string | null }[] }[];
+  };
+  const team = teamsFixture.teams[0];
+  if (!team) throw new Error('teams fixture changed');
+  Object.assign(season, {
+    modality: 'Clubs',
+    schedule: {
+      eventType: 'ShortTournament',
+      toleranceMinutes: 10,
+      maxIntervalMinutes: 10,
+      matchMinutes: 20,
+      rosterDeadlineHours: 2,
+    },
+    clubsRules: {
+      minOnField: 5,
+      minRoster: 6,
+      maxRoster: 11,
+      goalkeeperRequired: true,
+      transferWindowStart: null,
+      transferWindowEnd: null,
+    },
+  });
+  const entrant = season.divisions[0]?.entrants[0];
+  if (!entrant) throw new Error('seasons fixture changed');
+  entrant.participantId = team.id;
+  entrant.club = null;
+  await serveManifest(page, {
+    ...manifest('Griffy Champions League'),
+    currentSeason: season.id,
+    files: {
+      seasons: { path: 'seasons.json', sha256: 'b'.repeat(64) },
+      teams: { path: 'teams.json', sha256: 'c'.repeat(64) },
+      [`calendar:season:${season.id}`]: { path: `calendar/season-${season.id}.ics`, sha256: 'd'.repeat(64) },
+    },
+  });
+  await page.route('**/data/seasons.json*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) }),
+  );
+  await page.route('**/data/teams.json*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(teamsFixture) }),
+  );
+
+  await page.goto('/campeonato');
+  await expect(page.getByTestId('event-type')).toContainText('Tiro curto');
+  await expect(page.getByTestId('clubs-rules')).toContainText('Elenco de 6 a 11 jogadores.');
+  await expect(page.getByTestId('clubs-rules')).toContainText('Inscrição no elenco até o início do evento.');
+  await expect(page.getByTestId('calendar-season')).toHaveAttribute(
+    'href',
+    new RegExp(`/calendar/season-${season.id}\\.ics\\?v=d{16}$`),
+  );
+
+  await page.getByTestId('entrant-name').getByText(team.name).click();
+  await expect(page.getByTestId('team-name')).toHaveText(team.name);
+  await expect(page.getByTestId('team-roster')).toContainText('Capitão');
+  await expect(page.getByTestId('team-roster')).toContainText('Goleiro');
+});
+
+test('clubs season with individual statistics shows rankings, team of the championship and career (M5)', async ({
+  page,
+}) => {
+  const data = structuredClone(seasonsFixture);
+  const season = data.seasons[0] as unknown as Record<string, unknown> & {
+    id: string;
+    divisions: { entrants: { participantId: string; club: string | null }[] }[];
+  };
+  const team = teamsFixture.teams[0];
+  const keeper = participantsFixture.participants[0];
+  if (!team || !keeper) throw new Error('fixtures changed');
+  Object.assign(season, {
+    modality: 'Clubs',
+    clubsRules: {
+      minOnField: null,
+      minRoster: null,
+      maxRoster: null,
+      goalkeeperRequired: false,
+      transferWindowStart: null,
+      transferWindowEnd: null,
+      individualStats: true,
+    },
+  });
+  const entrant = season.divisions[0]?.entrants[0];
+  if (!entrant) throw new Error('seasons fixture changed');
+  entrant.participantId = team.id;
+  entrant.club = null;
+  const stats = structuredClone(fixture('stats.example.json')) as Record<string, unknown> & {
+    seasons: Record<string, unknown>[];
+  };
+  const seasonStats = stats.seasons[0];
+  if (!seasonStats) throw new Error('stats fixture changed');
+  seasonStats.individual = {
+    players: [
+      { participantId: keeper.id, teamId: team.id, matches: 2, goals: 3, assists: 1, manOfTheMatch: 2 },
+    ],
+    goalkeepers: [{ participantId: keeper.id, teamId: team.id, matches: 2, goalsConceded: 1, average: 0.5 }],
+    allStars: { source: 'organizer', players: [{ participantId: keeper.id, position: 'Goalkeeper' }] },
+  };
+  stats.clubsCareer = [
+    { participantId: keeper.id, championships: 1, matches: 2, goals: 3, assists: 1, manOfTheMatch: 2 },
+  ];
+  const files = { seasons: data, teams: teamsFixture, stats, participants: participantsFixture };
+  await serveManifest(page, {
+    ...manifest('Griffy Champions League'),
+    currentSeason: season.id,
+    files: Object.fromEntries(
+      Object.keys(files).map((key, i) => [key, { path: `${key}.json`, sha256: String(i).repeat(64) }]),
+    ),
+  });
+  for (const [key, body] of Object.entries(files)) {
+    await page.route(`**/data/${key}.json*`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
+    );
+  }
+
+  await page.goto('/campeonato');
+  await expect(page.getByTestId('clubs-rules')).toContainText('Estatísticas individuais');
+  await expect(page.getByTestId('top-scorers')).toContainText(keeper.displayName);
+  await expect(page.getByTestId('top-scorers')).toContainText('3');
+  await expect(page.getByTestId('best-goalkeeper')).toContainText('0.50');
+  await expect(page.getByTestId('all-stars')).toContainText('Escolhida pela organização');
+  await expect(page.getByTestId('all-stars')).toContainText('Goleiro');
+
+  await page.getByTestId('top-scorers').getByText(keeper.displayName).click();
+  await expect(page.getByTestId('clubs-career')).toContainText('Craque da partida');
+  await expect(page.getByTestId('clubs-career')).toContainText('3');
+});
+
+test('a season without individual statistics shows no individual highlights (D17)', async ({ page }) => {
+  await serveStats(page);
+  await page.goto('/campeonato');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByTestId('individual-highlights')).toHaveCount(0);
 });

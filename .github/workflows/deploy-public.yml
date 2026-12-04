@@ -39,6 +39,8 @@ jobs:
         run: pnpm --filter @griffy/public build
         env:
           PUBLIC_DATA_ORIGIN: ${{ vars.PUBLIC_DATA_ORIGIN }}
+          # MVP 2 (ADR-007): empty = no public write (the CSP allows no Worker and no Turnstile).
+          PUBLIC_INBOX_ORIGIN: ${{ vars.PUBLIC_INBOX_ORIGIN }}
       # wrangler-action installs wrangler with the workspace package manager, and pnpm refuses to add it to the
       # workspace root (ERR_PNPM_ADDING_TO_ROOT). npx runs a pinned wrangler from the npm cache without touching
       # the workspace.

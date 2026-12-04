@@ -14,6 +14,14 @@ if (builder.Environment.IsProduction())
 {
     builder.Configuration.AddUserSecrets(ProductionSecrets.UserSecretsId);
 }
+else if (builder.Environment.IsEnvironment(ReleaseChannel.StagingEnvironment))
+{
+    // MVP 2 staging (Neon branch mvp2, R2 staging bucket): its own secrets store, never the production one.
+    builder.Configuration.AddUserSecrets(ReleaseChannel.StagingSecretsId);
+}
+
+// Preview code (branch mvp2) refuses production before anything connects to the database or to the storage.
+ReleaseChannel.EnsureAllowed(builder.Configuration, builder.Environment);
 
 var localApi = builder.AddLocalSecurity();
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
@@ -45,6 +53,7 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddGriffyInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
 builder.Services.AddHostedService<Griffy.Api.PublicationWorker>();
+builder.Services.AddHostedService<Griffy.Api.RetentionWorker>();
 
 var app = builder.Build();
 
@@ -62,7 +71,10 @@ app.UseLocalSecurity(localApi);
 app.MapSystemEndpoints();
 app.MapCatalogEndpoints();
 app.MapParticipantEndpoints();
+app.MapTeamEndpoints();
+app.MapInboxEndpoints();
 app.MapSeasonEndpoints();
+app.MapEventEndpoints();
 app.MapDrawEndpoints();
 app.MapMatchEndpoints();
 app.MapDashboardEndpoints();

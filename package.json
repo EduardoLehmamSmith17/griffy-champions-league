@@ -19,7 +19,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "pnpm -r --filter !@griffy/e2e test",
-    "test:e2e": "pnpm --filter @griffy/e2e test"
+    "test:e2e": "pnpm --filter @griffy/e2e test",
+    "inbox:local": "pnpm --filter @griffy/inbox-worker dev:local"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

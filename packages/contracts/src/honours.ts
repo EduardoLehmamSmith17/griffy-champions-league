@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { competitionCategorySchema } from './seasons';
+import { competitionCategorySchema, modalitySchema } from './seasons';
 
 /**
  * Hall of Fame (hall-of-fame.json) and rivalries (rivalries.json). Mirror of
@@ -24,26 +24,24 @@ export const rankingKeySchema = z.enum([
   'matches',
 ]);
 
+const rankingSchema = z.strictObject({
+  key: rankingKeySchema,
+  entries: z.array(
+    z.strictObject({
+      position: z.number().int().min(1),
+      participantId: z.uuid(),
+      value: z.number(),
+      tiebreak: z.array(z.number().int()),
+      composition: z.array(z.strictObject({ label: z.string().min(1).max(200), value: z.string().max(20) })),
+    }),
+  ),
+});
+
 export const publicHallOfFameSchema = z.strictObject({
   schemaVersion: z.literal(HALL_OF_FAME_SCHEMA_VERSION),
   generatedAt: datetime,
   rankingMinimumMatches: count,
-  rankings: z.array(
-    z.strictObject({
-      key: rankingKeySchema,
-      entries: z.array(
-        z.strictObject({
-          position: z.number().int().min(1),
-          participantId: z.uuid(),
-          value: z.number(),
-          tiebreak: z.array(z.number().int()),
-          composition: z.array(
-            z.strictObject({ label: z.string().min(1).max(200), value: z.string().max(20) }),
-          ),
-        }),
-      ),
-    }),
-  ),
+  rankings: z.array(rankingSchema),
   podiums: z.array(
     z.strictObject({
       season: z.string().min(1).max(140),
@@ -58,6 +56,8 @@ export const publicHallOfFameSchema = z.strictObject({
       source: z.enum(['Computed', 'Organizer', 'Historical']),
       publicReason: z.string().max(500).nullable(),
       recordedAt: datetime,
+      /** DP-30: modality of the championship (absent in files published before MVP 2 = real clubs). */
+      modality: modalitySchema.optional(),
     }),
   ),
   revoked: z.array(
@@ -70,6 +70,13 @@ export const publicHallOfFameSchema = z.strictObject({
       reason: z.string().max(500),
     }),
   ),
+  /**
+   * DP-30 (03/12/2026): the same rankings per modality; `rankings` above sums every modality (Clubs titles and
+   * numbers count for each player who played, DP-31). Absent while there is only one modality.
+   */
+  byModality: z
+    .array(z.strictObject({ modality: modalitySchema, rankings: z.array(rankingSchema) }))
+    .optional(),
 });
 
 const scoreSchema = z.strictObject({ a: count, b: count });

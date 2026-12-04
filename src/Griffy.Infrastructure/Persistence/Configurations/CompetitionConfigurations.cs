@@ -17,7 +17,7 @@ internal static class JsonValue
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     public static PropertyBuilder<T> AsJson<T>(this PropertyBuilder<T> property)
-        where T : class
+        where T : class?
     {
         var converter = new ValueConverter<T, string>(
             v => JsonSerializer.Serialize(v, Options),
@@ -41,10 +41,21 @@ internal sealed class SeasonConfiguration : IEntityTypeConfiguration<Season>
         builder.Property(s => s.Description).HasMaxLength(2000);
         builder.Property(s => s.TimeZone).HasMaxLength(60).IsRequired();
         builder.Property(s => s.Rules).AsJson().IsRequired();
+        builder.Property(s => s.Modality).HasDefaultValue(Modality.RealClubs).HasSentinel((Modality)(-1));
+        builder.Property(s => s.SquadRules).AsJson();
+        builder.Property(s => s.EventType).HasDefaultValue(EventType.MultiDay).HasSentinel((EventType)(-1));
+        builder.Property(s => s.ScheduleOverrides).AsJson();
+        builder.Property(s => s.ClubsRules).AsJson();
+        builder.Property(s => s.Qualification).AsJson();
+        builder.Ignore(s => s.Schedule);
         builder.Property(s => s.FrozenConfig).HasColumnType("jsonb");
         builder.Property(s => s.FrozenConfigHash).HasMaxLength(64).IsFixedLength();
         builder.HasIndex(s => new { s.Name, s.Edition }).IsUnique();
         builder.HasOne<GameVersion>().WithMany().HasForeignKey(s => s.GameVersionId).OnDelete(DeleteBehavior.Restrict);
+        builder.Ignore(s => s.OwnsItsEvent);
+        builder.Property(s => s.Role).HasDefaultValue(CompetitionRole.Main).HasSentinel((CompetitionRole)(-1));
+        builder.HasIndex(s => s.EventId);
+        builder.HasOne<LeagueEvent>().WithMany().HasForeignKey(s => s.EventId).OnDelete(DeleteBehavior.Restrict);
 
         builder.OwnsMany(s => s.Divisions, division =>
         {
@@ -111,5 +122,71 @@ internal sealed class CompetitionTemplateConfiguration : IEntityTypeConfiguratio
         builder.HasIndex(t => t.Name).IsUnique();
         builder.Property(t => t.Rules).AsJson().IsRequired();
         builder.Property(t => t.Divisions).AsJson().IsRequired();
+    }
+}
+
+internal sealed class LeagueEventConfiguration : IEntityTypeConfiguration<LeagueEvent>
+{
+    public void Configure(EntityTypeBuilder<LeagueEvent> builder)
+    {
+        builder.ToTable("events");
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).ValueGeneratedNever();
+        builder.Property(e => e.Name).HasMaxLength(80).IsRequired();
+        builder.Property(e => e.Description).HasMaxLength(2000);
+        builder.Ignore(e => e.IsArchived);
+    }
+}
+
+/// <summary>E4: organizer decisions about the slots of a final (declines and qualifier match winners).</summary>
+internal sealed class FinalDecisionConfiguration : IEntityTypeConfiguration<FinalDecision>
+{
+    public void Configure(EntityTypeBuilder<FinalDecision> builder)
+    {
+        builder.ToTable("final_decisions");
+        builder.HasKey(d => d.Id);
+        builder.Property(d => d.PublicNote).HasMaxLength(300).IsRequired();
+        builder.Property(d => d.Tied).AsJson().IsRequired();
+        builder.Ignore(d => d.IsActive);
+        builder.HasIndex(d => d.FinalSeasonId);
+        builder.HasOne<Season>().WithMany().HasForeignKey(d => d.FinalSeasonId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>E3: verifiable distributions between the parallels of an event (same storage rules as the draws).</summary>
+internal sealed class EventDistributionConfiguration : IEntityTypeConfiguration<EventDistribution>
+{
+    public void Configure(EntityTypeBuilder<EventDistribution> builder)
+    {
+        builder.ToTable("event_distributions");
+        builder.HasKey(d => d.Id);
+        builder.Property(d => d.Algorithm).HasMaxLength(40).IsRequired();
+        builder.Property(d => d.InputsCanonical).IsRequired();
+        builder.Property(d => d.InputsHash).HasMaxLength(64).IsFixedLength().IsRequired();
+        builder.Property(d => d.Commitment).HasMaxLength(64).IsFixedLength().IsRequired();
+        builder.Property(d => d.Seed).HasMaxLength(64).IsFixedLength().IsRequired();
+        builder.Property(d => d.ResultJsonText).HasColumnName("ResultJson").HasColumnType("text").IsRequired();
+        builder.Property(d => d.PlatformsJson).HasColumnName("Platforms").HasColumnType("text").IsRequired();
+        builder.Property(d => d.CancelReason).HasMaxLength(500);
+        builder.Ignore(d => d.Result);
+        builder.Ignore(d => d.Inputs);
+        builder.Ignore(d => d.Platforms);
+        builder.Ignore(d => d.IsClubDraw);
+        builder.HasIndex(d => new { d.EventId, d.Status });
+        builder.HasOne<LeagueEvent>().WithMany().HasForeignKey(d => d.EventId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>R9 (ADR-009): unique per person and championship (R2/R3) and per person and modality (R1).</summary>
+internal sealed class ParticipationClaimConfiguration : IEntityTypeConfiguration<ParticipationClaim>
+{
+    public void Configure(EntityTypeBuilder<ParticipationClaim> builder)
+    {
+        builder.ToTable("participation_claims");
+        builder.HasKey(c => new { c.PersonId, c.SeasonId });
+        builder.HasIndex(c => new { c.PersonId, c.Modality }).IsUnique().HasDatabaseName(ParticipationClaim.OneActivePerModalityIndex);
+        builder.HasIndex(c => c.SeasonId);
+        builder.HasOne<Griffy.Domain.Participants.Participant>().WithMany().HasForeignKey(c => c.PersonId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Season>().WithMany().HasForeignKey(c => c.SeasonId).OnDelete(DeleteBehavior.Cascade);
     }
 }

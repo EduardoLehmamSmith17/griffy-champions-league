@@ -102,6 +102,26 @@ public sealed class Participant
     }
 
     public void SetPhoto(Guid? assetId) => PhotoAssetId = assetId;
+
+    /// <summary>E8 (LGPD, decided on 03/12/2026): when the person asked to be removed. Results and titles stay.</summary>
+    public DateTimeOffset? AnonymizedAt { get; private set; }
+
+    /// <summary>
+    /// E8 (LGPD): removes every personal datum and keeps the official results, so tables, statistics and titles do not
+    /// change. The name becomes "Participante removido" plus a short code (names are unique).
+    /// </summary>
+    public void Anonymize(DateTimeOffset now)
+    {
+        DisplayName = $"Participante removido {Id.ToString("N")[^6..]}";
+        FullName = null;
+        AdminNotes = null;
+        PhotoAssetId = null;
+        PlatformIds = [];
+        _identities.Clear();
+        Status = ParticipantStatus.Inactive;
+        ArchivedAt ??= now;
+        AnonymizedAt = now;
+    }
 }
 
 public sealed class PlatformIdentity

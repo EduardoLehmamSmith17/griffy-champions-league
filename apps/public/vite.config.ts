@@ -6,10 +6,14 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { localPublishedData } from '../../tools/vite/local-published-data.ts';
 import { openGraphPages } from '../../tools/vite/og-pages.ts';
 import { vendorChunk } from '../../tools/vite/chunks.ts';
-import { buildHeadersFile, normalizeDataOrigin } from './security-headers.ts';
+import { buildHeadersFile, normalizeDataOrigin, normalizeInboxOrigin } from './security-headers.ts';
 
 /** Build only: writes dist/_headers (Cloudflare Pages) with the CSP and security headers. */
-function securityHeaders(dataOrigin: string | undefined): Plugin {
+function securityHeaders(
+  dataOrigin: string | undefined,
+  inboxOrigin: string | undefined,
+  preview: boolean,
+): Plugin {
   let outDir = 'dist';
   return {
     name: 'griffy-security-headers',
@@ -18,7 +22,7 @@ function securityHeaders(dataOrigin: string | undefined): Plugin {
       outDir = resolve(config.root, config.build.outDir);
     },
     closeBundle() {
-      writeFileSync(join(outDir, '_headers'), buildHeadersFile({ dataOrigin }));
+      writeFileSync(join(outDir, '_headers'), buildHeadersFile({ dataOrigin, inboxOrigin, preview }));
     },
   };
 }
@@ -26,13 +30,15 @@ function securityHeaders(dataOrigin: string | undefined): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const dataOrigin = normalizeDataOrigin(env.PUBLIC_DATA_ORIGIN);
+  // MVP 2: the inbox Worker (manifest.publicWrite.inboxUrl must have this same origin).
+  const inboxOrigin = normalizeInboxOrigin(env.PUBLIC_INBOX_ORIGIN);
 
   return {
     plugins: [
       react(),
       tailwindcss(),
       localPublishedData(resolve(import.meta.dirname, '../..')),
-      securityHeaders(dataOrigin),
+      securityHeaders(dataOrigin, inboxOrigin, env.PUBLIC_PREVIEW === 'true'),
       openGraphPages(dataOrigin ?? '/data'),
     ],
     define: {

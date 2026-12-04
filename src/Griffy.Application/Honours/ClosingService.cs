@@ -38,14 +38,14 @@ public sealed record ReopenSeasonInput(string PublicReason);
 /// match), the organizer confirms it, and the season becomes read-only. Choosing a different podium, or a format
 /// without a decider (groups only), needs a public reason. Reopening revokes the titles with a public reason.
 /// </summary>
-public sealed class ClosingService(IAppDbContext db, TimeProvider clock)
+public sealed class ClosingService(IAppDbContext db, TimeProvider clock, Griffy.Application.Competitions.FinalService finals)
 {
     public async Task<ClosingProposalDto> ProposalAsync(Guid seasonId, CancellationToken ct)
     {
         var season = await db.Seasons.AsNoTracking().FirstOrDefaultAsync(s => s.Id == seasonId, ct) ?? throw new NotFoundException("Campeonato não encontrado.");
         var matches = await db.Matches.AsNoTracking().Where(m => m.SeasonId == seasonId).ToListAsync(ct);
         var ids = season.Divisions.SelectMany(d => d.Registrations).Select(r => r.ParticipantId).ToList();
-        var names = await db.Participants.AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.DisplayName, ct);
+        var names = await Competitors.NamesAsync(db, ids, ct);
 
         var penalties = await db.PointPenalties.AsNoTracking().Where(x => x.SeasonId == seasonId && x.RevokedAt == null).ToListAsync(ct);
         var divisions = season.Divisions.OrderBy(d => d.Order).Select(d => Propose(season, d, matches.Where(m => m.DivisionId == d.Id).ToList(), names, MatchService.PenaltiesOf(penalties, d.Id))).ToList();
@@ -154,6 +154,11 @@ public sealed class ClosingService(IAppDbContext db, TimeProvider clock)
         db.TitleRecords.AddRange(records);
         season.Finish(now);
         await db.SaveChangesAsync(ct);
+        if (season.Role == CompetitionRole.Parallel)
+        {
+            await finals.OnCompetitionClosedAsync(season.EventId, ct); // E4: the final of the event takes its qualified players
+        }
+
         return await ProposalAsync(seasonId, ct);
     }
 
@@ -174,6 +179,11 @@ public sealed class ClosingService(IAppDbContext db, TimeProvider clock)
         }
 
         await db.SaveChangesAsync(ct);
+        if (season.Role == CompetitionRole.Parallel)
+        {
+            await finals.OnCompetitionClosedAsync(season.EventId, ct); // the slots of this competition wait again (final not frozen)
+        }
+
         return await ProposalAsync(seasonId, ct);
     }
 }

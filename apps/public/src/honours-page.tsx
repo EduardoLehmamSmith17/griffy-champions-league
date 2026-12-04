@@ -1,4 +1,15 @@
-import { Card, EmptyState, PageHeader, PodiumCard, RankingCard, RivalryCard, RivalryRules } from '@griffy/ui';
+import { useState } from 'react';
+import { modalityLabels, type Modality } from '@griffy/contracts';
+import {
+  Card,
+  EmptyState,
+  PageHeader,
+  PodiumCard,
+  RankingCard,
+  RivalryCard,
+  RivalryRules,
+  Tabs,
+} from '@griffy/ui';
 import { useHallOfFame, usePeople, useRivalries } from './data';
 import type { PublicPage } from './navigation';
 
@@ -18,6 +29,7 @@ function Loading({ page, what }: { page: PublicPage; what: string }) {
 /** Hall of Fame (PRD §11): rankings across every game version, podiums and the public history of revoked titles. */
 export function HallOfFamePage({ page }: { page: PublicPage }) {
   const hall = useHallOfFame();
+  const [tab, setTab] = useState<'all' | Modality>('all');
   const personOf = usePeople();
   const nameOf = (id: string) => personOf(id).name;
   if (hall.isPending) return <Loading page={page} what="Hall da Fama" />;
@@ -50,12 +62,28 @@ export function HallOfFamePage({ page }: { page: PublicPage }) {
       ) : null}
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-xl font-semibold">Rankings históricos</h2>
+        {data.byModality ? (
+          <Tabs
+            label="Modalidade dos rankings"
+            active={tab}
+            onChange={setTab}
+            tabs={[
+              { id: 'all', label: 'Geral' },
+              ...data.byModality.map((m) => ({ id: m.modality, label: modalityLabels[m.modality] })),
+            ]}
+          />
+        ) : null}
         <p className="text-sm text-charcoal-300">
-          Somam todas as versões do jogo. Toque num jogador para ver os campeonatos que compõem o total.
-          Melhor aproveitamento exige pelo menos {data.rankingMinimumMatches} partidas.
+          {tab === 'all' ? 'Somam todas as versões do jogo e todas as modalidades.' : 'Só esta modalidade.'}{' '}
+          No Clubs, título e números contam para cada jogador do elenco que jogou pelo menos uma partida.
+          Toque num jogador para ver os campeonatos que compõem o total. Melhor aproveitamento exige pelo
+          menos {data.rankingMinimumMatches} partidas.
         </p>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {data.rankings.map((r) => (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="rankings">
+          {(tab === 'all'
+            ? data.rankings
+            : (data.byModality?.find((m) => m.modality === tab)?.rankings ?? [])
+          ).map((r) => (
             <RankingCard key={r.key} ranking={r} personOf={personOf} />
           ))}
         </div>

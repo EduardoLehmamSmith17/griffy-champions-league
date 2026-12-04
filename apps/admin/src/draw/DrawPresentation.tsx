@@ -15,6 +15,7 @@ import {
 import { formatStars } from '@griffy/contracts';
 import { Avatar, Button, ClubCrest, Emblem, cn } from '@griffy/ui';
 import { publicDataUrl } from '../api';
+import { usePlatforms } from '../queries';
 import type { DrawPresentation as Presentation } from '../types';
 import { playFanfare, playReveal } from './sounds';
 
@@ -49,6 +50,9 @@ export function DrawPresentation({
   const total = data.steps.length;
   const finished = index >= total;
 
+  const platforms = usePlatforms();
+  // Pools come with platform codes (XBOX_SERIES); the screen shows the names registered in the catalog.
+  const platformLabel = (code: string) => platforms.data?.find((p) => p.code === code)?.name ?? code;
   const entrants = useMemo(() => new Map(data.entrants.map((e) => [e.id, e])), [data.entrants]);
   const clubs = useMemo(() => new Map(data.clubs.map((c) => [c.id, c])), [data.clubs]);
   const clubOf = useMemo(
@@ -124,12 +128,24 @@ export function DrawPresentation({
   });
 
   const start = () => {
+    // Full screen on the organizer's click (browsers only allow it after a gesture).
+    if (!document.fullscreenElement) void root.current?.requestFullscreen?.().catch(() => undefined);
     if (music) void audio.current?.play();
     setPlaying(true);
     next();
   };
 
   const entrant = step ? entrants.get(step.participantId) : undefined;
+  const modality = data.modality ?? 'RealClubs';
+  // Second line of each entrant: UT team (Ultimate Team), captain (Clubs) or the platform (real clubs).
+  const detailOf = (person: Presentation['entrants'][number] | undefined) =>
+    !person
+      ? ''
+      : modality === 'UltimateTeam'
+        ? [person.team ?? 'Sem time UT', person.platform].join(' · ')
+        : modality === 'Clubs'
+          ? [person.team ? `Capitão: ${person.team}` : 'Sem capitão', person.platform].join(' · ')
+          : person.platform;
   const club = step?.clubId ? clubs.get(step.clubId) : undefined;
 
   return (
@@ -157,12 +173,12 @@ export function DrawPresentation({
 
       <header className="relative flex items-center justify-between gap-4 px-6 py-4">
         <div className="flex items-center gap-3">
-          <Emblem title="" form="mark" className="h-10" />
+          <Emblem title="" form="mark" className="h-14" />
           <div className="leading-tight">
-            <p className="font-display text-sm font-bold uppercase tracking-[0.25em] text-gold-300">
+            <p className="font-display text-lg font-bold uppercase tracking-[0.25em] text-gold-300">
               Sorteio oficial
             </p>
-            <p className="text-xs text-charcoal-300">
+            <p className="text-base text-charcoal-300">
               {data.season} · {data.edition} · {data.draw.divisionName}
             </p>
           </div>
@@ -178,20 +194,17 @@ export function DrawPresentation({
       </header>
 
       {/* Everything fits the screen (no vertical scroll on a projector or laptop): content shrinks on short screens. */}
-      <main className="relative grid min-h-0 flex-1 gap-6 overflow-y-auto px-6 pb-4 lg:grid-cols-[1fr_auto] lg:overflow-hidden">
-        <section
-          className="draw-fit flex min-h-0 flex-col items-center justify-center text-center"
-          aria-live="polite"
-        >
+      <main className="relative grid min-h-0 flex-1 gap-8 overflow-y-auto px-8 pb-4 lg:grid-cols-[1fr_auto] lg:overflow-hidden">
+        <section className="flex min-h-0 flex-col items-center justify-center text-center" aria-live="polite">
           {index < 0 ? (
             <div className="animate-reveal flex flex-col items-center gap-6">
-              <Emblem className="h-52 drop-shadow-[0_0_40px_rgba(201,164,92,0.35)]" />
+              <Emblem className="h-[min(30vh,18rem)] drop-shadow-[0_0_40px_rgba(201,164,92,0.35)]" />
               <div>
-                <p className="text-sm uppercase tracking-[0.4em] text-gold-500">{data.gameVersion}</p>
-                <h1 className="mt-2 font-display text-4xl font-bold tracking-tight sm:text-5xl">
+                <p className="text-xl uppercase tracking-[0.4em] text-gold-500">{data.gameVersion}</p>
+                <h1 className="mt-2 font-display text-[clamp(3rem,7vw,7rem)] leading-none font-bold tracking-tight">
                   {data.season}
                 </h1>
-                <p className="mt-2 text-lg text-charcoal-300">
+                <p className="mt-3 text-2xl text-charcoal-300">
                   {data.edition} · {data.draw.divisionName} · {data.entrants.length} participantes
                 </p>
                 <p className="mt-4 break-all font-mono text-xs text-charcoal-400">
@@ -217,8 +230,8 @@ export function DrawPresentation({
           ) : finished ? (
             <div className="animate-reveal flex w-full flex-col items-center gap-4">
               <Emblem className="h-32" />
-              <h2 className="font-display text-4xl font-bold">Composição final</h2>
-              <p className="text-charcoal-300">
+              <h2 className="font-display text-[clamp(2.5rem,5vw,5rem)] font-bold">Composição final</h2>
+              <p className="text-xl text-charcoal-300">
                 Sorteio concluído. A animação não muda o resultado calculado.
               </p>
               {onConfirm && data.draw.status === 'Committed' && !data.draw.isTest ? (
@@ -238,18 +251,25 @@ export function DrawPresentation({
             </div>
           ) : step && entrant ? (
             <div className="flex flex-col items-center gap-6">
-              <p className="text-sm uppercase tracking-[0.35em] text-gold-500">
+              <p className="text-xl uppercase tracking-[0.35em] text-gold-500">
                 {step.kind === 'group' ? 'Sorteio de grupos' : 'Sorteio de clubes'} · {step.order}/{total}
               </p>
               <Pot balls={ballsLeft} shaking={phase === 'shaking'} />
               {phase === 'reveal' ? (
                 <div key={step.order} className="animate-ball-out flex flex-col items-center gap-4">
-                  <div className="animate-glow flex items-center gap-4 rounded-full border-4 border-gold-500 bg-[radial-gradient(circle_at_30%_30%,var(--color-charcoal-600),var(--color-charcoal-950))] p-4">
+                  <div className="animate-glow flex items-center gap-6 rounded-full border-4 border-gold-500 bg-[radial-gradient(circle_at_30%_30%,var(--color-charcoal-600),var(--color-charcoal-950))] p-5">
                     <Avatar
                       name={entrant.name}
                       src={publicDataUrl(entrant.photoPath)}
-                      className="size-28 text-3xl"
+                      className="size-[min(24vh,14rem)] text-6xl"
                     />
+                    {modality !== 'RealClubs' && entrant.team ? (
+                      <Avatar
+                        name={entrant.team}
+                        src={publicDataUrl(entrant.teamImagePath)}
+                        className="size-[min(16vh,9rem)] text-4xl"
+                      />
+                    ) : null}
                     {step.kind === 'club' && club ? (
                       <ClubCrest
                         name={club.name}
@@ -257,28 +277,33 @@ export function DrawPresentation({
                         primaryColor={club.primaryColor}
                         secondaryColor={club.secondaryColor}
                         src={publicDataUrl(club.crestPath)}
-                        className="size-28"
+                        className="size-[min(24vh,14rem)]"
                       />
                     ) : null}
                   </div>
                   <div className="animate-reveal">
-                    <h2 className="font-display text-5xl font-bold tracking-tight" data-testid="reveal-name">
+                    <h2
+                      className="font-display text-[clamp(3rem,7vw,7.5rem)] leading-none font-bold tracking-tight"
+                      data-testid="reveal-name"
+                    >
                       {entrant.name}
                     </h2>
-                    <p className="mt-1 text-charcoal-300">{entrant.platform}</p>
+                    <p className="mt-3 text-[clamp(1.25rem,2.4vw,2.25rem)] text-charcoal-200">
+                      {detailOf(entrant)}
+                    </p>
                     {step.kind === 'group' ? (
-                      <p className="mt-4 font-display text-3xl font-semibold text-gold-300">
+                      <p className="mt-5 font-display text-[clamp(2rem,4.5vw,4.5rem)] font-semibold text-gold-300">
                         Grupo {step.group}
                       </p>
                     ) : club ? (
-                      <p className="mt-4 font-display text-3xl font-semibold text-gold-300">
-                        {club.name} <span className="text-xl">{formatStars(club.starsTenths)}★</span>
+                      <p className="mt-5 font-display text-[clamp(2rem,4.5vw,4.5rem)] font-semibold text-gold-300">
+                        {club.name} <span className="text-[0.6em]">{formatStars(club.starsTenths)}★</span>
                       </p>
                     ) : null}
                   </div>
                 </div>
               ) : (
-                <p className="font-display text-2xl text-charcoal-300">Sorteando…</p>
+                <p className="font-display text-4xl text-charcoal-300">Sorteando…</p>
               )}
             </div>
           ) : null}
@@ -286,18 +311,20 @@ export function DrawPresentation({
 
         <aside
           className={cn(
-            'draw-fit grid min-h-0 content-center gap-3 lg:max-h-full lg:w-[24rem] lg:overflow-y-auto',
-            data.groups.length > 4 ? 'lg:w-[46rem] lg:grid-cols-2' : '',
+            'grid min-h-0 content-center gap-4 lg:max-h-full lg:w-[min(36vw,34rem)] lg:overflow-y-auto',
+            data.groups.length > 4 ? 'lg:w-[min(56vw,60rem)] lg:grid-cols-2' : '',
           )}
           aria-label="Composição"
         >
           {data.groups.map((group) => (
-            <div key={group.name} className="rounded-lg border border-charcoal-700 bg-charcoal-900/80 p-3">
-              <p className="font-display font-semibold text-gold-300">
+            <div key={group.name} className="rounded-xl border border-charcoal-700 bg-charcoal-900/80 p-4">
+              <p className="font-display text-2xl font-semibold text-gold-300">
                 Grupo {group.name}{' '}
-                <span className="text-xs text-charcoal-400">· {group.platforms.join(' + ')}</span>
+                <span className="text-base text-charcoal-400">
+                  · {group.platforms.map(platformLabel).join(' + ')}
+                </span>
               </p>
-              <ul className="mt-2 space-y-1.5 text-sm">
+              <ul className="mt-3 space-y-2 text-lg">
                 {group.participantIds.map((id, i) => {
                   const visible =
                     finished || revealed.some((s) => s.kind === 'group' && s.participantId === id);
@@ -308,18 +335,23 @@ export function DrawPresentation({
                   return (
                     <li
                       key={id}
-                      className={cn('flex items-center gap-2', visible ? 'text-ivory' : 'text-charcoal-600')}
+                      className={cn('flex items-center gap-3', visible ? 'text-ivory' : 'text-charcoal-600')}
                     >
                       {visible && person ? (
                         <Avatar
                           name={person.name}
                           src={publicDataUrl(person.photoPath)}
-                          className="size-7 text-[0.6rem]"
+                          className="size-11 text-sm"
                         />
                       ) : (
-                        <span className="size-7 rounded-full border border-dashed border-charcoal-600" />
+                        <span className="size-11 rounded-full border border-dashed border-charcoal-600" />
                       )}
-                      <span className="flex-1 truncate">{visible ? person?.name : `Posição ${i + 1}`}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{visible ? person?.name : `Posição ${i + 1}`}</span>
+                        {visible && person ? (
+                          <span className="block truncate text-sm text-charcoal-300">{detailOf(person)}</span>
+                        ) : null}
+                      </span>
                       {c ? (
                         <ClubCrest
                           name={c.name}
@@ -327,7 +359,7 @@ export function DrawPresentation({
                           primaryColor={c.primaryColor}
                           secondaryColor={c.secondaryColor}
                           src={publicDataUrl(c.crestPath)}
-                          className="size-7"
+                          className="size-11"
                         />
                       ) : null}
                     </li>
@@ -337,23 +369,26 @@ export function DrawPresentation({
             </div>
           ))}
           {data.groups.length === 0 ? (
-            <div className="rounded-lg border border-charcoal-700 bg-charcoal-900/80 p-3 text-sm">
-              <p className="font-display font-semibold text-gold-300">Clubes</p>
-              <ul className="mt-2 space-y-1.5">
+            <div className="rounded-xl border border-charcoal-700 bg-charcoal-900/80 p-4 text-lg">
+              <p className="font-display text-2xl font-semibold text-gold-300">Clubes</p>
+              <ul className="mt-3 space-y-2">
                 {revealed
                   .filter((s) => s.kind === 'club')
                   .map((s) => {
                     const person = entrants.get(s.participantId);
                     const c = s.clubId ? clubs.get(s.clubId) : undefined;
                     return (
-                      <li key={s.participantId} className="flex items-center gap-2">
+                      <li key={s.participantId} className="flex items-center gap-3">
                         <Avatar
                           name={person?.name ?? '?'}
                           src={publicDataUrl(person?.photoPath)}
-                          className="size-7 text-[0.6rem]"
+                          className="size-11 text-sm"
                         />
-                        <span className="flex-1 truncate">{person?.name}</span>
-                        {c ? <span className="truncate text-xs text-charcoal-300">{c.name}</span> : null}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate">{person?.name}</span>
+                          <span className="block truncate text-sm text-charcoal-300">{detailOf(person)}</span>
+                        </span>
+                        {c ? <span className="truncate text-base text-gold-300">{c.name}</span> : null}
                       </li>
                     );
                   })}
@@ -419,7 +454,7 @@ export function DrawPresentation({
         >
           <Maximize aria-hidden="true" className="size-5" />
         </Button>
-        <span className="ml-2 text-xs text-charcoal-400">
+        <span className="ml-2 text-sm text-charcoal-400">
           {Math.max(0, Math.min(revealedCount, total))}/{total} revelados
         </span>
       </footer>
@@ -431,7 +466,10 @@ export function DrawPresentation({
 function Pot({ balls, shaking }: { balls: number; shaking: boolean }) {
   const shown = Math.min(Math.max(balls, 0), 32);
   return (
-    <div className={cn('relative h-40 w-48', shaking ? 'animate-pot-wobble' : '')} aria-hidden="true">
+    <div
+      className={cn('relative my-6 h-40 w-48 origin-center scale-125', shaking ? 'animate-pot-wobble' : '')}
+      aria-hidden="true"
+    >
       <svg viewBox="0 0 192 160" className="absolute inset-0 size-full">
         <defs>
           <linearGradient id="pot-glass" x1="0" x2="1">

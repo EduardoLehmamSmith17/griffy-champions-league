@@ -13,6 +13,12 @@ public sealed class PublishingOptions
 
     /// <summary>Public site address shown in share captions (e.g. https://griffy.pages.dev). Not a secret.</summary>
     public string? SiteUrl { get; set; }
+
+    /// <summary>MVP 2: public address of the inbox Worker (https). Not a secret.</summary>
+    public string? InboxUrl { get; set; }
+
+    /// <summary>MVP 2: Turnstile site key (public by design; the secret key lives only in the Worker).</summary>
+    public string? TurnstileSiteKey { get; set; }
 }
 
 public sealed class R2Options

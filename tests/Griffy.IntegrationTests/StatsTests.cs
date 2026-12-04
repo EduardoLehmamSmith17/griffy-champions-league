@@ -58,6 +58,50 @@ public sealed class StatsTests(ApiWithDatabase api) : IClassFixture<ApiWithDatab
 
         // Career sums every real championship, so it includes these numbers too.
         Player(stats.GetProperty("career"), home).GetProperty("goalsFor").GetInt32().ShouldBeGreaterThanOrEqualTo(4);
+        // E6: the same official results feed every level of the category (event, version, career) and the rating.
+        var category = stats.GetProperty("categories").EnumerateArray().Single(c => c.GetProperty("modality").GetString() == "RealClubs");
+        var eventBlock = category.GetProperty("events").EnumerateArray().Single(e => e.GetProperty("eventId").GetGuid() == season.Id);
+        eventBlock.GetProperty("highlights").GetProperty("matches").GetInt32().ShouldBe(2);
+        eventBlock.GetProperty("highlights").GetProperty("goals").GetInt32().ShouldBe(5);
+        foreach (var level in new[] { category.GetProperty("career") }.Concat(category.GetProperty("versions").EnumerateArray()).Append(eventBlock))
+        {
+            // Consolidated totals are the sum of the matches: every goal scored is a goal for someone.
+            level.GetProperty("players").EnumerateArray().Sum(p => p.GetProperty("goalsFor").GetInt32())
+                .ShouldBe(level.GetProperty("highlights").GetProperty("goals").GetInt32());
+        }
+
+        var histories = category.GetProperty("ratings").EnumerateArray()
+            .SelectMany(r => r.GetProperty("history").EnumerateArray().Select(h => (Id: r.GetProperty("participantId").GetGuid(), Change: h)))
+            .ToList();
+        histories.ShouldNotContain(h => h.Change.GetProperty("matchId").GetGuid() == voided.Id);
+        histories.Count(h => h.Change.GetProperty("matchId").GetGuid() == walkover.Id).ShouldBe(2);
+        var win = histories.Single(h => h.Id == home && h.Change.GetProperty("matchId").GetGuid() == corrected.Id).Change;
+        win.GetProperty("after").GetInt32().ShouldBeGreaterThan(win.GetProperty("before").GetInt32());
+
+        // The admin sees the same current rating (zigzag "ordenar pelo Griffy Rating"), best first.
+        var ratings = await api.ReadAsync<List<RatingDto>>(await client.GetAsync("/api/ratings/RealClubs", Ct));
+        ratings.Select(r => r.Rating).ShouldBeInOrder(SortDirection.Descending);
+        var published = category.GetProperty("ratings").EnumerateArray().Single(r => r.GetProperty("participantId").GetGuid() == home);
+        ratings.Single(r => r.ParticipantId == home).Rating.ShouldBe(published.GetProperty("rating").GetInt32());
+    }
+
+    [Fact]
+    public async Task Friendlies_move_the_griffy_rating_but_stay_out_of_the_consolidated_numbers()
+    {
+        var client = api.Client();
+        var season = await Scenarios.SeasonInProgressAsync(api, client, "Fri", category: Griffy.Domain.Competition.CompetitionCategory.Friendly);
+        var matches = await api.ReadAsync<List<MatchDto>>(await client.PostAsync(
+            $"/api/seasons/{season.Id}/divisions/{season.Divisions.Single().Id}/fixtures", null, Ct));
+        await api.ReadAsync<MatchDto>(await Post(client, $"/api/matches/{matches[0].Id}/confirm", new ScoreInput(3, 0, null, null, null)));
+
+        var stats = await PublishedAsync("stats.json");
+        var category = stats.GetProperty("categories").EnumerateArray().Single(c => c.GetProperty("modality").GetString() == "RealClubs");
+        category.GetProperty("events").EnumerateArray().ShouldNotContain(e => e.GetProperty("eventId").GetGuid() == season.Id);
+        var rating = category.GetProperty("ratings").EnumerateArray().Single(r => r.GetProperty("participantId").GetGuid() == matches[0].Home.ParticipantId);
+        rating.GetProperty("history").EnumerateArray().Select(h => h.GetProperty("matchId").GetGuid()).ShouldContain(matches[0].Id);
+        rating.GetProperty("rating").GetInt32().ShouldBeGreaterThan(1500);
+        category.GetProperty("career").GetProperty("players").EnumerateArray()
+            .ShouldNotContain(p => p.GetProperty("participantId").GetGuid() == matches[0].Home.ParticipantId);
     }
 
     [Fact]
@@ -119,6 +163,13 @@ public sealed class StatsTests(ApiWithDatabase api) : IClassFixture<ApiWithDatab
         Keys(season.GetProperty("highlights")).ShouldBe(Keys(fixtureSeason.GetProperty("highlights")));
         Keys(season.GetProperty("highlights").GetProperty("topScorer")).ShouldBe(Keys(fixtureSeason.GetProperty("highlights").GetProperty("topScorer")));
         Keys(season.GetProperty("highlights").GetProperty("biggestWin")).ShouldBe(Keys(fixtureSeason.GetProperty("highlights").GetProperty("biggestWin")));
+        var category = stats.GetProperty("categories")[0];
+        var fixtureCategory = fixture.GetProperty("categories")[0];
+        Keys(category).ShouldBe(Keys(fixtureCategory));
+        Keys(category.GetProperty("versions")[0]).ShouldBe(Keys(fixtureCategory.GetProperty("versions")[0]));
+        Keys(category.GetProperty("events")[0]).ShouldBe(Keys(fixtureCategory.GetProperty("events")[0]));
+        Keys(category.GetProperty("ratings")[0]).ShouldBe(Keys(fixtureCategory.GetProperty("ratings")[0]));
+        Keys(category.GetProperty("ratings")[0].GetProperty("history")[0]).ShouldBe(Keys(fixtureCategory.GetProperty("ratings")[0].GetProperty("history")[0]));
 
         var dashboard = await PublishedAsync("dashboard.json");
         var dashboardFixture = JsonElement.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "fixtures", "dashboard.example.json"), Ct));

@@ -76,5 +76,218 @@
       "biggestWin": null
     }
   },
-  "versions": []
+  "versions": [],
+  "categories": [
+    {
+      "modality": "RealClubs",
+      "career": {
+        "players": [
+          {
+            "participantId": "0193a000-0000-7000-8000-0000000000aa",
+            "played": 1,
+            "wins": 1,
+            "draws": 0,
+            "losses": 0,
+            "goalsFor": 2,
+            "goalsAgainst": 1,
+            "goalDifference": 1,
+            "points": 3,
+            "possiblePoints": 3,
+            "pointsPercentage": 100.0,
+            "longestWinStreak": 1,
+            "longestUnbeatenStreak": 1,
+            "longestWinlessStreak": 0,
+            "recentForm": ["Win"],
+            "biggestWin": {
+              "matchId": "0196f3a0-0000-7000-8000-000000000101",
+              "participantId": "0193a000-0000-7000-8000-0000000000aa",
+              "opponentId": "0193a000-0000-7000-8000-0000000000ab",
+              "goalsFor": 2,
+              "goalsAgainst": 1
+            },
+            "biggestLoss": null
+          }
+        ],
+        "highlights": {
+          "matches": 1,
+          "goals": 3,
+          "averageGoals": 3.0,
+          "topScorer": {
+            "participantIds": ["0193a000-0000-7000-8000-0000000000aa"],
+            "value": 2,
+            "played": 1
+          },
+          "bestDefence": {
+            "participantIds": ["0193a000-0000-7000-8000-0000000000aa"],
+            "value": 1,
+            "played": 1
+          },
+          "mostWins": null,
+          "mostPlayed": null,
+          "bestCampaign": null,
+          "longestWinStreak": null,
+          "longestUnbeatenStreak": null,
+          "biggestWin": {
+            "matchId": "0196f3a0-0000-7000-8000-000000000101",
+            "participantId": "0193a000-0000-7000-8000-0000000000aa",
+            "opponentId": "0193a000-0000-7000-8000-0000000000ab",
+            "goalsFor": 2,
+            "goalsAgainst": 1
+          }
+        }
+      },
+      "versions": [
+        {
+          "gameVersion": "EA SPORTS FC 26",
+          "players": [
+            {
+              "participantId": "0193a000-0000-7000-8000-0000000000aa",
+              "played": 1,
+              "wins": 1,
+              "draws": 0,
+              "losses": 0,
+              "goalsFor": 2,
+              "goalsAgainst": 1,
+              "goalDifference": 1,
+              "points": 3,
+              "possiblePoints": 3,
+              "pointsPercentage": 100.0,
+              "longestWinStreak": 1,
+              "longestUnbeatenStreak": 1,
+              "longestWinlessStreak": 0,
+              "recentForm": ["Win"],
+              "biggestWin": {
+                "matchId": "0196f3a0-0000-7000-8000-000000000101",
+                "participantId": "0193a000-0000-7000-8000-0000000000aa",
+                "opponentId": "0193a000-0000-7000-8000-0000000000ab",
+                "goalsFor": 2,
+                "goalsAgainst": 1
+              },
+              "biggestLoss": null
+            }
+          ],
+          "highlights": {
+            "matches": 1,
+            "goals": 3,
+            "averageGoals": 3.0,
+            "topScorer": {
+              "participantIds": ["0193a000-0000-7000-8000-0000000000aa"],
+              "value": 2,
+              "played": 1
+            },
+            "bestDefence": {
+              "participantIds": ["0193a000-0000-7000-8000-0000000000aa"],
+              "value": 1,
+              "played": 1
+            },
+            "mostWins": null,
+            "mostPlayed": null,
+            "bestCampaign": null,
+            "longestWinStreak": null,
+            "longestUnbeatenStreak": null,
+            "biggestWin": {
+              "matchId": "0196f3a0-0000-7000-8000-000000000101",
+              "participantId": "0193a000-0000-7000-8000-0000000000aa",
+              "opponentId": "0193a000-0000-7000-8000-0000000000ab",
+              "goalsFor": 2,
+              "goalsAgainst": 1
+            }
+          }
+        }
+      ],
+      "events": [
+        {
+          "eventId": "0193a1b2-0000-7000-8000-000000000001",
+          "players": [
+            {
+              "participantId": "0193a000-0000-7000-8000-0000000000aa",
+              "played": 1,
+              "wins": 1,
+              "draws": 0,
+              "losses": 0,
+              "goalsFor": 2,
+              "goalsAgainst": 1,
+              "goalDifference": 1,
+              "points": 3,
+              "possiblePoints": 3,
+              "pointsPercentage": 100.0,
+              "longestWinStreak": 1,
+              "longestUnbeatenStreak": 1,
+              "longestWinlessStreak": 0,
+              "recentForm": ["Win"],
+              "biggestWin": {
+                "matchId": "0196f3a0-0000-7000-8000-000000000101",
+                "participantId": "0193a000-0000-7000-8000-0000000000aa",
+                "opponentId": "0193a000-0000-7000-8000-0000000000ab",
+                "goalsFor": 2,
+                "goalsAgainst": 1
+              },
+              "biggestLoss": null
+            }
+          ],
+          "highlights": {
+            "matches": 1,
+            "goals": 3,
+            "averageGoals": 3.0,
+            "topScorer": {
+              "participantIds": ["0193a000-0000-7000-8000-0000000000aa"],
+              "value": 2,
+              "played": 1
+            },
+            "bestDefence": {
+              "participantIds": ["0193a000-0000-7000-8000-0000000000aa"],
+              "value": 1,
+              "played": 1
+            },
+            "mostWins": null,
+            "mostPlayed": null,
+            "bestCampaign": null,
+            "longestWinStreak": null,
+            "longestUnbeatenStreak": null,
+            "biggestWin": {
+              "matchId": "0196f3a0-0000-7000-8000-000000000101",
+              "participantId": "0193a000-0000-7000-8000-0000000000aa",
+              "opponentId": "0193a000-0000-7000-8000-0000000000ab",
+              "goalsFor": 2,
+              "goalsAgainst": 1
+            }
+          }
+        }
+      ],
+      "ratings": [
+        {
+          "participantId": "0193a000-0000-7000-8000-0000000000aa",
+          "rating": 1516,
+          "played": 1,
+          "wins": 1,
+          "draws": 0,
+          "losses": 0,
+          "history": [
+            {
+              "matchId": "0196f3a0-0000-7000-8000-000000000101",
+              "opponentId": "0193a000-0000-7000-8000-0000000000ab",
+              "before": 1500,
+              "after": 1516
+            }
+          ]
+        },
+        {
+          "participantId": "0193a000-0000-7000-8000-0000000000ab",
+          "rating": 1484,
+          "played": 1,
+          "wins": 0,
+          "draws": 0,
+          "losses": 1,
+          "history": [
+            {
+              "matchId": "0196f3a0-0000-7000-8000-000000000101",
+              "opponentId": "0193a000-0000-7000-8000-0000000000aa",
+              "before": 1500,
+              "after": 1484
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

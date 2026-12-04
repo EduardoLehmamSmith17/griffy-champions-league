@@ -4,7 +4,7 @@ import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react
 import { RouterProvider } from '@tanstack/react-router';
 import { successMessages, type SuccessKey } from '@griffy/contracts';
 import { toast, Toaster } from '@griffy/ui';
-import { ApiError } from './api';
+import { ApiError, detectDataUrl } from './api';
 import { router } from './router';
 import './styles.css';
 
@@ -34,6 +34,8 @@ const queryClient = new QueryClient({
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element not found.');
+
+await detectDataUrl();
 
 createRoot(root).render(
   <StrictMode>

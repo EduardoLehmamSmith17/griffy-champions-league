@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using Griffy.Domain.Common;
 using Griffy.Domain.Competition.Engine;
 using Griffy.Domain.Draw;
+using Griffy.Domain.Teams;
 
 namespace Griffy.Domain.Competition;
 
@@ -61,7 +62,8 @@ public sealed record DivisionConfig(
     int? RoundDeadlineDays,
     int? TitleWeight = null,
     IReadOnlyList<Guid>? ClubPool = null,
-    int? EntryFeeCents = null)
+    int? EntryFeeCents = null,
+    int? MaximumStarsTenths = null)
 {
     /// <summary>Highest accepted entry fee: R$ 10.000,00 per player.</summary>
     public const int MaxEntryFeeCents = 1_000_000;
@@ -105,6 +107,8 @@ public sealed record DivisionConfig(
             "Alocação automática ainda não tem regra definida pelo organizador. Use sorteio ou escolha manual.");
         v.Require(Enum.IsDefined(ClubAllocation), $"{prefix}.clubAllocation", "Modo de alocação inválido.");
         v.Require(MinimumStarsTenths is 0 || ClubEdition_IsValidStars(MinimumStarsTenths), $"{prefix}.minimumStars", "Estrelas mínimas inválidas.");
+        v.Require(MaximumStarsTenths is null || (ClubEdition_IsValidStars(MaximumStarsTenths.Value) && MaximumStarsTenths >= MinimumStarsTenths),
+            $"{prefix}.maximumStars", "Estrelas máximas inválidas (no mínimo as estrelas mínimas).");
         v.Require(RoundDeadlineDays is null or >= 1 and <= 60, $"{prefix}.roundDeadlineDays", "Prazo por rodada deve ser de 1 a 60 dias.");
         v.Require(TitleWeight is null or >= 1 and <= 5, $"{prefix}.titleWeight", "Peso do título deve ser de 1 a 5 estrelas.");
         v.Require(EntryFeeCents is null or >= 0 and <= MaxEntryFeeCents, $"{prefix}.entryFee", "Valor da inscrição deve ser de R$ 0 a R$ 10.000.");
@@ -114,7 +118,19 @@ public sealed record DivisionConfig(
 
     /// <summary>Clubs allowed in the draw: the organizer's selection when there is one, otherwise every club with the minimum stars.</summary>
     public bool AllowsClub(Guid clubEditionId, int starsTenths) =>
-        starsTenths >= MinimumStarsTenths && (ClubPool is null || ClubPool.Contains(clubEditionId));
+        starsTenths >= MinimumStarsTenths && starsTenths <= (MaximumStarsTenths ?? 50) && (ClubPool is null || ClubPool.Contains(clubEditionId));
+
+    /// <summary>
+    /// E3 tiered pool: the band starts at the maximum stars and, when it is short of clubs, goes down half a star at a
+    /// time below the minimum (decided on 03/12/2026). Otherwise the minimum is a hard floor (DP-03).
+    /// </summary>
+    public bool AllowsClubInPool(Guid clubEditionId, int starsTenths, bool tiered) =>
+        tiered
+            ? starsTenths <= (MaximumStarsTenths ?? 50) && (ClubPool is null || ClubPool.Contains(clubEditionId))
+            : AllowsClub(clubEditionId, starsTenths);
+
+    /// <summary>Lowest stars the pool may reach (see <see cref="AllowsClubInPool"/>).</summary>
+    public int PoolFloor(bool tiered) => tiered ? 0 : MinimumStarsTenths;
 
     private static bool ClubEdition_IsValidStars(int tenths) => Catalog.ClubEdition.IsValidStars(tenths);
 }
@@ -156,8 +172,28 @@ public sealed class Season
 
     public CompetitionCategory Category { get; private set; }
 
+    /// <summary>D12: real clubs (default and value of every championship created before MVP 2), Ultimate Team or Clubs.</summary>
+    public Modality Modality { get; private set; }
+
+    /// <summary>What the engine ids of this championship are (ADR-006).</summary>
+    public CompetitorKind CompetitorKind => Modality.CompetitorKind();
+
+    /// <summary>D13: optional squad restrictions (Ultimate Team only; null otherwise).</summary>
+    public SquadRules? SquadRules { get; private set; }
+
     /// <summary>When the organizer confirmed the final standings (PRD §11). Finished seasons only change through audited actions.</summary>
     public DateTimeOffset? FinishedAt { get; private set; }
+
+    /// <summary>D16: long (different days) or short tournament (same day). Default of every existing championship: long.</summary>
+    public EventType EventType { get; private set; }
+
+    /// <summary>D16 parameters; null means the defaults (stored only when the organizer changes them).</summary>
+    public ScheduleSettings? ScheduleOverrides { get; private set; }
+
+    public ScheduleSettings Schedule => ScheduleOverrides ?? ScheduleSettings.Default;
+
+    /// <summary>D14 squad parameters, only in Clubs championships.</summary>
+    public ClubsRules? ClubsRules { get; private set; }
 
     /// <summary>Soft delete: archived championships leave every list and the public site, but nothing is erased.</summary>
     public DateTimeOffset? ArchivedAt { get; private set; }
@@ -167,6 +203,30 @@ public sealed class Season
     public ScoringRules Rules { get; private set; } = ScoringRules.Default;
 
     public Guid? ClonedFromSeasonId { get; private set; }
+
+    /// <summary>
+    /// R5 (D21): by default a person eliminated here is free to join another championship of the same modality
+    /// (decided on 03/12/2026); when true, everyone stays held until this championship finishes.
+    /// </summary>
+    public bool KeepActiveUntilFinished { get; private set; }
+
+    /// <summary>D20 (ADR-008): the event of this championship. A standalone event has the same id as the championship.</summary>
+    public Guid EventId { get; private set; }
+
+    /// <summary>D20: role inside the event (Main for a standalone event).</summary>
+    public CompetitionRole Role { get; private set; }
+
+    /// <summary>E4: Série A = 1, B = 2… for a championship with the Division role; null otherwise.</summary>
+    public int? DivisionLevel { get; private set; }
+
+    /// <summary>E4: how this final is fed by the other competitions of its event (Final role only).</summary>
+    public QualificationRules? Qualification { get; private set; }
+
+    /// <summary>E4: every slot of this final is defined (kept by the final service; the final can only be frozen then).</summary>
+    public bool QualificationComplete { get; private set; }
+
+    /// <summary>True when the championship was created with its own standalone event (same id) and still is in it.</summary>
+    public bool OwnsItsEvent => EventId == Id;
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -183,7 +243,8 @@ public sealed class Season
 
     public static Season Create(SeasonData data, DateTimeOffset now, Guid? clonedFrom = null)
     {
-        var season = new Season { Id = Guid.CreateVersion7(), Status = SeasonStatus.Draft, CreatedAt = now, ClonedFromSeasonId = clonedFrom };
+        var season = new Season { Id = Guid.CreateVersion7(), Status = SeasonStatus.Draft, CreatedAt = now, ClonedFromSeasonId = clonedFrom, Role = CompetitionRole.Main };
+        season.EventId = season.Id; // standalone event (created alongside, ADR-008)
         season.Update(data);
         if (season._divisions.Count == 0)
         {
@@ -203,6 +264,15 @@ public sealed class Season
         v.Require(data.StartDate is null || data.EndDate is null || data.EndDate >= data.StartDate, "endDate", "Fim deve ser depois do início.");
         v.Require(data.GameVersionId != Guid.Empty, "gameVersionId", "Escolha a versão do jogo.");
         v.Require(Enum.IsDefined(data.Category), "category", "Categoria inválida.");
+        Modalities.Validate(v, data.Modality);
+        v.Require(data.SquadRules is null || data.SquadRules.IsEmpty || data.Modality == Modality.UltimateTeam, "squadRules",
+            "Restrições de elenco só existem no Ultimate Team.");
+        var squadRules = data.Modality == Modality.UltimateTeam ? data.SquadRules?.Normalize(v) : null;
+        v.Require(Enum.IsDefined(data.EventType), "eventType", "Tipo de evento inválido.");
+        var schedule = data.Schedule?.Normalize(v);
+        v.Require(data.ClubsRules is null || data.ClubsRules == ClubsRules.Default || data.Modality == Modality.Clubs, "clubsRules",
+            "Parâmetros de elenco só existem em Clubs.");
+        var clubsRules = data.Modality == Modality.Clubs ? (data.ClubsRules ?? ClubsRules.Default).Normalize(v) : null;
         data.Rules.Validate();
 
         var divisions = data.Divisions;
@@ -229,6 +299,12 @@ public sealed class Season
         IsDemo = data.IsDemo;
         Category = data.Category;
         Rules = data.Rules;
+        Modality = data.Modality;
+        SquadRules = squadRules;
+        EventType = data.EventType;
+        ClubsRules = clubsRules;
+        ScheduleOverrides = schedule is null || schedule.IsDefault ? null : schedule;
+        KeepActiveUntilFinished = data.KeepActiveUntilFinished;
 
         if (divisions is not null)
         {
@@ -252,6 +328,15 @@ public sealed class Season
             _divisions.Clear();
             _divisions.AddRange(keep);
         }
+
+        if (!Modality.UsesCatalogClubs())
+        {
+            // Ultimate Team and Clubs never receive a catalog club.
+            foreach (var registration in _divisions.SelectMany(d => d.Registrations))
+            {
+                registration.ClearClub();
+            }
+        }
     }
 
     public Division Division(Guid divisionId) =>
@@ -265,6 +350,8 @@ public sealed class Season
         for (var i = 0; i < registrations.Count; i++)
         {
             v.Require(!others.Contains(registrations[i].ParticipantId), $"registrations[{i}].participantId", "Participante já inscrito em outra divisão.");
+            v.Require(registrations[i].ClubEditionId is null || Modality.UsesCatalogClubs(), $"registrations[{i}].clubEditionId",
+                "Nesta modalidade ninguém recebe clube do catálogo.");
         }
 
         v.ThrowIfInvalid();
@@ -277,18 +364,81 @@ public sealed class Season
         Division(divisionId).SetPlatformMerges(merges);
     }
 
-    /// <summary>Only championships that have not started (draft or open registration) can be archived.</summary>
-    public void Archive(DateTimeOffset now)
-    {
-        if (Status is not (SeasonStatus.Draft or SeasonStatus.Registration))
-        {
-            throw new DomainValidationException("status", "Só campeonatos que ainda não começaram (rascunho ou inscrições) podem ser arquivados.");
-        }
-
-        ArchivedAt ??= now;
-    }
+    /// <summary>
+    /// Any championship can be archived (decided on 03/12/2026): it leaves lists, the public site, statistics,
+    /// rivalries, the Hall of Fame and profiles. Nothing is erased; <see cref="Restore"/> brings everything back.
+    /// </summary>
+    public void Archive(DateTimeOffset now) => ArchivedAt ??= now;
 
     public void Restore() => ArchivedAt = null;
+
+    /// <summary>
+    /// D20: places the championship in an event with a role. Grouping is organizational and allowed at any status;
+    /// the event service keeps Main only for a championship that is alone in its event.
+    /// </summary>
+    public void MoveToEvent(Guid eventId, CompetitionRole role)
+    {
+        var v = new Validator();
+        v.Require(eventId != Guid.Empty, "eventId", "Escolha o evento.");
+        v.Require(Enum.IsDefined(role), "role", "Papel inválido.");
+        v.ThrowIfInvalid();
+        EventId = eventId;
+        Role = role;
+        if (role != CompetitionRole.Division)
+        {
+            DivisionLevel = null;
+        }
+
+        if (role != CompetitionRole.Final)
+        {
+            Qualification = null;
+            QualificationComplete = false;
+        }
+    }
+
+    /// <summary>E4: position of a Division championship in the event (1 = top).</summary>
+    public void SetDivisionLevel(int level)
+    {
+        var v = new Validator();
+        v.Require(Role == CompetitionRole.Division, "role", "Só uma série (papel Divisão) tem nível.");
+        v.Require(level is >= 1 and <= 10, "level", "Nível da série: de 1 (Série A) a 10.");
+        v.ThrowIfInvalid();
+        DivisionLevel = level;
+    }
+
+    /// <summary>E4: qualification rules of a final; they cannot change after the final is frozen.</summary>
+    public void SetQualification(QualificationRules rules)
+    {
+        var v = new Validator();
+        v.Require(Role == CompetitionRole.Final, "role", "Só a final tem regras de classificação.");
+        v.Require(Status is SeasonStatus.Draft or SeasonStatus.Registration, "status", "As regras da final não mudam depois de congelada.");
+        rules.Validate(v);
+        v.ThrowIfInvalid();
+        Qualification = rules;
+    }
+
+    public void MarkQualification(bool complete) => QualificationComplete = complete;
+
+    /// <summary>
+    /// E4 (D23): the clubs of a Real Clubs final follow the conflict rule: the finalists bring their clubs (Manual) unless
+    /// everyone draws again (star pool); a mirror allows the same club twice.
+    /// </summary>
+    public void ApplyClubConflictRule(ClubConflictRule rule)
+    {
+        if (!Modality.UsesCatalogClubs())
+        {
+            return;
+        }
+
+        foreach (var division in _divisions)
+        {
+            division.ChangeConfig(division.Config with
+            {
+                ClubAllocation = rule == ClubConflictRule.GeneralRedraw ? ClubAllocationMode.DrawFromStarPool : ClubAllocationMode.Manual,
+                UniqueClubPerDivision = rule != ClubConflictRule.Mirror,
+            });
+        }
+    }
 
     /// <summary>Closing (DP-22 decision): the organizer confirms the podium; afterwards the season is read-only.</summary>
     public void Finish(DateTimeOffset now)
@@ -335,26 +485,22 @@ public sealed class Season
             throw new DomainValidationException("registrations", "Cada divisão precisa de pelo menos 2 inscritos.");
         }
 
-        var snapshot = JsonSerializer.Serialize(
-            new
-            {
-                Id,
-                Name,
-                Edition,
-                GameVersionId,
-                Rules,
-                Divisions = _divisions.OrderBy(d => d.Order).Select(d => new
-                {
-                    d.Id,
-                    d.Name,
-                    d.Order,
-                    d.Config,
-                    Registrations = d.Registrations.OrderBy(r => r.ParticipantId).Select(r => new { r.ParticipantId, r.PlatformId, r.ClubEditionId }),
-                    PlatformMerges = d.PlatformMerges,
-                }),
-            },
-            ConfigJson);
+        var divisions = _divisions.OrderBy(d => d.Order).Select(d => new
+        {
+            d.Id,
+            d.Name,
+            d.Order,
+            d.Config,
+            Registrations = d.Registrations.OrderBy(r => r.ParticipantId).Select(r => new { r.ParticipantId, r.PlatformId, r.ClubEditionId }),
+            PlatformMerges = d.PlatformMerges,
+        }).ToList();
 
+        // A long real clubs championship with default schedule keeps the exact MVP 1 snapshot (same shape, same hash
+        // rules); anything else adds the MVP 2 parameters.
+        object frozen = Modality == Modality.RealClubs && EventType == EventType.MultiDay && ScheduleOverrides is null
+            ? new { Id, Name, Edition, GameVersionId, Rules, Divisions = divisions }
+            : new { Id, Name, Edition, GameVersionId, Modality, SquadRules, ClubsRules, EventType, Schedule, Rules, Divisions = divisions };
+        var snapshot = JsonSerializer.Serialize(frozen, ConfigJson);
         FrozenConfig = snapshot;
         FrozenConfigHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot)));
         FrozenAt = now;
@@ -439,7 +585,13 @@ public sealed record SeasonData(
     bool IsDemo,
     ScoringRules Rules,
     IReadOnlyList<DivisionData>? Divisions,
-    CompetitionCategory Category = CompetitionCategory.Main);
+    CompetitionCategory Category = CompetitionCategory.Main,
+    Modality Modality = Modality.RealClubs,
+    SquadRules? SquadRules = null,
+    EventType EventType = EventType.MultiDay,
+    ScheduleSettings? Schedule = null,
+    ClubsRules? ClubsRules = null,
+    bool KeepActiveUntilFinished = false);
 
 public sealed class Division
 {
@@ -466,6 +618,8 @@ public sealed class Division
     public int Order { get; private set; }
 
     public DivisionConfig Config { get; private set; } = DivisionConfig.Default;
+
+    internal void ChangeConfig(DivisionConfig config) => Config = config;
 
     public IReadOnlyList<Registration> Registrations => _registrations;
 

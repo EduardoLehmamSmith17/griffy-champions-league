@@ -11,7 +11,12 @@
           "participantId": "0193a000-0000-7000-8000-0000000000aa",
           "value": 5,
           "tiebreak": [1, 0, 1],
-          "composition": [{ "label": "Griffy Champions League · Temporada 1 · Divisão única", "value": "5★" }]
+          "composition": [
+            {
+              "label": "Griffy Champions League · Temporada 1 · Divisão única",
+              "value": "5★"
+            }
+          ]
         }
       ]
     }
@@ -29,7 +34,8 @@
       "thirdId": null,
       "source": "Computed",
       "publicReason": null,
-      "recordedAt": "2026-11-30T18:00:00+00:00"
+      "recordedAt": "2026-11-30T18:00:00+00:00",
+      "modality": "RealClubs"
     }
   ],
   "revoked": [

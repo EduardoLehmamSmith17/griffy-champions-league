@@ -1,0 +1,104 @@
+{
+  "name": "zigzag-by-platform",
+  "inputsCanonical": "{\"algorithm\":\"griffy-distribution/1\",\"eventId\":\"00000000-0000-4000-8000-000000000902\",\"event\":\"Copa do Streamer\",\"mode\":\"zigzag\",\"targets\":[{\"id\":\"00000000-0000-4000-8000-000000000500\",\"name\":\"Chave A · Dezembro\"},{\"id\":\"00000000-0000-4000-8000-000000000501\",\"name\":\"Chave B · Dezembro\"},{\"id\":\"00000000-0000-4000-8000-000000000502\",\"name\":\"Chave C · Dezembro\"}],\"buckets\":[{\"platforms\":[\"PS5\"],\"entrants\":[{\"id\":\"00000000-0000-4000-8000-000000000001\",\"name\":\"Jogador 1\",\"platform\":\"PS5\"},{\"id\":\"00000000-0000-4000-8000-000000000002\",\"name\":\"Jogador 2\",\"platform\":\"PS5\"},{\"id\":\"00000000-0000-4000-8000-000000000003\",\"name\":\"Jogador 3\",\"platform\":\"PS5\"},{\"id\":\"00000000-0000-4000-8000-000000000004\",\"name\":\"Jogador 4\",\"platform\":\"PS5\"},{\"id\":\"00000000-0000-4000-8000-000000000005\",\"name\":\"Jogador 5\",\"platform\":\"PS5\"},{\"id\":\"00000000-0000-4000-8000-000000000006\",\"name\":\"Jogador 6\",\"platform\":\"PS5\"},{\"id\":\"00000000-0000-4000-8000-000000000007\",\"name\":\"Jogador 7\",\"platform\":\"PS5\"}]},{\"platforms\":[\"XBOX_SERIES\"],\"entrants\":[{\"id\":\"00000000-0000-4000-8000-000000000008\",\"name\":\"Jogador 8\",\"platform\":\"XBOX_SERIES\"},{\"id\":\"00000000-0000-4000-8000-000000000009\",\"name\":\"Jogador 9\",\"platform\":\"XBOX_SERIES\"}]}]}",
+  "inputsHash": "7cdff387fa2afac67f5f2318681ba09b31cb4bf1aa584ad157b107d7ef3f786b",
+  "seed": "6f1d2a9c4b7e8f00112233445566778899aabbccddeeff00112233445566770f",
+  "commitment": "94f8b1a4464b8d2865fe74ba7b8231d5d0fff755cef8c99e5b01ba112f98bfd2",
+  "expected": {
+    "groups": [
+      {
+        "name": "Chave A · Dezembro",
+        "platforms": [],
+        "participantIds": [
+          "00000000-0000-4000-8000-000000000001",
+          "00000000-0000-4000-8000-000000000006",
+          "00000000-0000-4000-8000-000000000007"
+        ]
+      },
+      {
+        "name": "Chave B · Dezembro",
+        "platforms": [],
+        "participantIds": [
+          "00000000-0000-4000-8000-000000000002",
+          "00000000-0000-4000-8000-000000000005",
+          "00000000-0000-4000-8000-000000000008"
+        ]
+      },
+      {
+        "name": "Chave C · Dezembro",
+        "platforms": [],
+        "participantIds": [
+          "00000000-0000-4000-8000-000000000003",
+          "00000000-0000-4000-8000-000000000004",
+          "00000000-0000-4000-8000-000000000009"
+        ]
+      }
+    ],
+    "clubs": [],
+    "steps": [
+      {
+        "order": 1,
+        "kind": "group",
+        "participantId": "00000000-0000-4000-8000-000000000001",
+        "group": "Chave A · Dezembro",
+        "clubId": null
+      },
+      {
+        "order": 2,
+        "kind": "group",
+        "participantId": "00000000-0000-4000-8000-000000000002",
+        "group": "Chave B · Dezembro",
+        "clubId": null
+      },
+      {
+        "order": 3,
+        "kind": "group",
+        "participantId": "00000000-0000-4000-8000-000000000003",
+        "group": "Chave C · Dezembro",
+        "clubId": null
+      },
+      {
+        "order": 4,
+        "kind": "group",
+        "participantId": "00000000-0000-4000-8000-000000000004",
+        "group": "Chave C · Dezembro",
+        "clubId": null
+      },
+      {
+        "order": 5,
+        "kind": "group",
+        "participantId": "00000000-0000-4000-8000-000000000005",
+        "group": "Chave B · Dezembro",
+        "clubId": null
+      },
+      {
+        "order": 6,
+        "kind": "group",
+        "participantId": "00000000-0000-4000-8000-000000000006",
+        "group": "Chave A · Dezembro",
+        "clubId": null
+      },
+      {
+        "order": 7,
+        "kind": "group",
+        "participantId": "00000000-0000-4000-8000-000000000007",
+        "group": "Chave A · Dezembro",
+        "clubId": null
+      },
+      {
+        "order": 8,
+        "kind": "group",
+        "participantId": "00000000-0000-4000-8000-000000000008",
+        "group": "Chave B · Dezembro",
+        "clubId": null
+      },
+      {
+        "order": 9,
+        "kind": "group",
+        "participantId": "00000000-0000-4000-8000-000000000009",
+        "group": "Chave C · Dezembro",
+        "clubId": null
+      }
+    ]
+  }
+}

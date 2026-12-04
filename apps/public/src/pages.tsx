@@ -3,6 +3,7 @@ import { identityKindLabels, seasonStatusLabels } from '@griffy/contracts';
 import { Avatar, Badge, Card, Emblem, EmptyState, PageHeader } from '@griffy/ui';
 import { DataNotPublishedError, imageUrl, useCurrentSeason, useManifest, useParticipants } from './data';
 import { HomePanel } from './home-panel';
+import { MyHighlights } from './highlights';
 import type { PublicPage } from './navigation';
 
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
@@ -71,6 +72,9 @@ export function HomePage({ page }: { page: PublicPage }) {
               <p className="mt-2 text-sm text-charcoal-300">Nenhum campeonato em andamento.</p>
             )}
           </Card>
+          <div className="sm:col-span-2">
+            <MyHighlights />
+          </div>
           <div className="sm:col-span-2">
             <HomePanel />
           </div>

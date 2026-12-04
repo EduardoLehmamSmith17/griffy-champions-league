@@ -59,6 +59,8 @@ export const publicMatchSchema = z.strictObject({
   tieId: z.string().min(1).max(12).nullable(),
   roundName: z.string().min(1).max(40).nullable(),
   history: z.array(publicResultEventSchema),
+  /** D16: kick-off time. Absent while the organizer has not set it (MVP 1 data never has it). */
+  scheduledAt: datetime.optional(),
 });
 
 export const publicMatchesSchema = z.strictObject({
@@ -152,6 +154,28 @@ export function formatScore(
   const base = `${String(match.homeGoals)} x ${String(match.awayGoals)}`;
   if (!match.shootoutWinnerId) return base;
   return `${base} (pên. ${match.shootoutWinnerId === match.homeId ? 'mandante' : 'visitante'})`;
+}
+
+/** Score without the shoot-out, plus the shoot-out winner on its own line (keeps narrow score columns readable). */
+export function scoreParts(
+  match: Pick<PublicMatch, 'homeGoals' | 'awayGoals' | 'shootoutWinnerId' | 'homeId'> & { state?: string },
+): { score: string; shootout: string | null } {
+  const score = formatScore({ ...match, shootoutWinnerId: null });
+  if (!match.shootoutWinnerId || match.state === 'DoubleDefeat') return { score, shootout: null };
+  return {
+    score,
+    shootout: `Pênaltis: ${match.shootoutWinnerId === match.homeId ? 'mandante' : 'visitante'}`,
+  };
+}
+
+/** "Ida" / "Volta" of a two-legged knockout tie; null for single matches and league rounds. */
+export function legLabel(
+  match: Pick<PublicMatch, 'tieId' | 'leg'>,
+  all: readonly Pick<PublicMatch, 'tieId' | 'leg'>[],
+): 'Ida' | 'Volta' | null {
+  if (!match.tieId) return null;
+  if (match.leg > 1) return 'Volta';
+  return all.some((m) => m.tieId === match.tieId && m.leg > 1) ? 'Ida' : null;
 }
 
 /**

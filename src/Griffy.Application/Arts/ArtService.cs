@@ -2,11 +2,13 @@ using System.Globalization;
 using Griffy.Application.Common;
 using Griffy.Application.Matches;
 using Griffy.Application.Publishing;
+using Griffy.Application.Teams;
 using Griffy.Domain.Common;
 using Griffy.Domain.Competition;
 using Griffy.Domain.Competition.Engine;
 using Griffy.Domain.Draw;
 using Griffy.Domain.Matches;
+using Griffy.Domain.Teams;
 using Microsoft.EntityFrameworkCore;
 
 namespace Griffy.Application.Arts;
@@ -309,6 +311,11 @@ public sealed class ArtService(IAppDbContext db, IObjectStorage storage, IArtRen
     private async Task<ArtCard> ScorersCardAsync(Guid seasonId, ArtFormat format, CancellationToken ct)
     {
         var season = await LoadSeasonAsync(seasonId, ct);
+        if (SheetRules.IsOn(season))
+        {
+            return await IndividualScorersCardAsync(season, format, ct);
+        }
+
         var matches = await db.Matches.AsNoTracking().Where(m => m.SeasonId == seasonId).ToListAsync(ct);
         var players = StatsCalculator.Players(PublicStatsBuilder.ToStatMatches(season, matches, new HashSet<Guid>()))
             .Where(p => p.GoalsFor > 0)
@@ -323,6 +330,30 @@ public sealed class ArtService(IAppDbContext db, IObjectStorage storage, IArtRen
         return new ArtCard("Artilharia", "Artilheiros", $"Gols do placar em partidas oficiais", null, null, null,
             players.Select((p, i) => new ArtRow($"{i + 1}º", people[p.ParticipantId], people[p.ParticipantId].Name,
                 $"{p.GoalsFor} {(p.GoalsFor == 1 ? "gol" : "gols")}", i == 0)).ToList(),
+            Footer(season));
+    }
+
+    /// <summary>
+    /// M9: Clubs with individual statistics (D17): the scorers are players (match sheets), shown with their team crest;
+    /// without statistics the card keeps the team goals.
+    /// </summary>
+    private async Task<ArtCard> IndividualScorersCardAsync(Season season, ArtFormat format, CancellationToken ct)
+    {
+        var data = await IndividualStatsService.LoadAsync(db, season, ct);
+        var scorers = data.Summary.Players.Where(p => p.Goals > 0)
+            .OrderByDescending(p => p.Goals).ThenBy(p => p.Matches).ThenBy(p => p.ParticipantId)
+            .Take(ArtSizes.Rows(format)).ToList();
+        if (scorers.Count == 0)
+        {
+            throw new DomainValidationException("seasonId", "Ainda não há gols nas súmulas deste campeonato.");
+        }
+
+        var people = await PeopleAsync(null, scorers.Select(p => p.ParticipantId).Concat(scorers.Select(p => p.TeamId)), ct);
+        ArtPerson WithTeam(Guid player, Guid team) =>
+            people[player] with { Club = people[team].Name, Crest = people[team].Photo };
+        return new ArtCard("Artilharia", "Artilheiros", "Gols das súmulas aprovadas", null, null, null,
+            scorers.Select((p, i) => new ArtRow($"{i + 1}º", WithTeam(p.ParticipantId, p.TeamId), people[p.ParticipantId].Name,
+                $"{p.Goals} {(p.Goals == 1 ? "gol" : "gols")}", i == 0)).ToList(),
             Footer(season));
     }
 
@@ -388,7 +419,7 @@ public sealed class ArtService(IAppDbContext db, IObjectStorage storage, IArtRen
     private async Task<Dictionary<Guid, string>> NamesAsync(Season season, CancellationToken ct)
     {
         var ids = season.Divisions.SelectMany(d => d.Registrations).Select(r => r.ParticipantId).ToList();
-        return await db.Participants.AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.DisplayName, ct);
+        return await Competitors.NamesAsync(db, ids, ct);
     }
 
     /// <summary>Name, photo and club (of that championship, or the current one) with the image bytes for the renderer.</summary>

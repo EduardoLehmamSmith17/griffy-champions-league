@@ -58,6 +58,42 @@ Este arquivo reúne a visão do produto, as regras iniciais, os requisitos funci
 | D10 | Segurança | Inegociável, mesmo sendo um site entre amigos. Proteção contra DDoS, scripts maliciosos (XSS), uploads perigosos, vazamento de segredos e de dados privados, e ataques à cadeia de dependências. Detalhes na seção 16. |
 | D11 | Testes | Sem inflar a suíte: testes obrigatórios para as funcionalidades principais (motor, sorteio, resultados, publicação) e para todos os controles de segurança. Detalhes na seção 16. |
 
+## Decisões do MVP 2 (D12–D19)
+
+Detalhes, prompts M0–M10 e estratégia de branch no roteiro do MVP 2 (local, fora do git). ADRs: ADR-006 e ADR-007.
+
+| # | Tema | Decisão |
+|--|----------|------------------------------------|
+| D12 | Modalidades | Todo campeonato tem uma modalidade: **Clubes reais** (atual), **Ultimate Team** ou **Clubs (Pro Clubs)**. Rush 5x5 fica reservado para o futuro e reaproveita a estrutura de times. O motor (formatos, sorteio verificável, tabelas, desempates) é o mesmo para todas; muda o competidor e sua identidade. Campeonatos existentes viram "Clubes reais" automaticamente. |
+| D13 | Ultimate Team | O participante tem, por versão do jogo, um time UT opcional (nome e escudo; sem escudo, monograma). Num campeonato UT o organizador escolhe os participantes e o sorteio define grupos e confrontos, sem etapa de clubes. Restrições de elenco opcionais por campeonato (overall máximo do elenco, limite de jogadores acima de certo overall, raridade, liga, nacionalidade, regra livre em texto), verificadas por evidência (print do elenco). |
+| D14 | Clubs (Pro Clubs) | Competidor é um **time**: nome, sigla, escudo, cores, plataforma, capitão e vice. Jogador é o mesmo perfil de participante, vinculado ao time por inscrição em cada campeonato. Parâmetros: mínimo em campo, mínimo e máximo de elenco, goleiro obrigatório, janela de transferências. Um jogador só pode estar em um time por campeonato. Jogador inscrito após um jogo só fica apto para os seguintes. |
+| D15 | Inscrição por links | O organizador gera um **link do capitão** por time; o capitão completa o time e cadastra jogadores ou gera um **link de jogadores**. Links são convites assinados, com validade, escopo (time + campeonato) e revogáveis. Envio protegido por Cloudflare Turnstile e limite de requisições. **Tudo entra numa fila de aprovação**; nada aparece no site ou vale no campeonato antes da aprovação do organizador. Coleta mínima (gamertag/EA ID, nome de exibição, posição, plataforma) e aceite de termos (LGPD). |
+| D16 | Tipo de evento e agenda | **Longo** (jogos em dias diferentes) ou **Tiro curto** (começa e termina no mesmo dia, intervalo máximo de 10 min entre partidas). Toda partida tem horário marcado; tolerância padrão de 5 min, depois a partida vira **WO pendente** e o organizador confirma com um clique. Prazo de inscrição de jogador: até 2h antes de cada jogo do time (longo) ou até o início do evento (tiro curto), ambos configuráveis. Gerador de grade para tiro curto com jogos simultâneos e verificação de viabilidade. |
+| D17 | Estatísticas individuais (Clubs) | **Opcionais por campeonato, desligadas por padrão.** Quando ligadas, o capitão informa escalação, gols, assistências e craque da partida com print da súmula; o organizador aprova. O campeonato funciona 100% sem elas. |
+| D18 | Comunicação | Check-in opcional antes das partidas. Calendário `.ics` por time/participante publicado junto do site. Botões "avisar no WhatsApp" com mensagem pronta. Sem serviços pagos de notificação. |
+| D19 | Isolamento do MVP 2 | Desenvolvimento na branch `mvp2` com ambientes de staging próprios (branch `mvp2` do Neon, bucket R2 de staging, prévia do Pages) e release única para produção ao final (prompt M10). O código da `mvp2` roda no canal de release `preview`: a API recusa o perfil Production e qualquer bucket que não seja de staging. |
+
+> **Ajustes do organizador (03/12/2026, prevalecem sobre D13, D14 e D16):** DP-33 (agenda só com tolerância e intervalo entre partidas, do início de uma ao início da próxima; check-in é opção), DP-34 (time sem campos de cor; o jogador fica ligado ao time no cadastro e o elenco é copiado ao inscrever), DP-35 (arquivado sai de tudo), DP-36 (restrições do UT só com overall máximo e raridade) e DP-57 (final do Pro Clubs com vaga repassada). Detalhes em `docs/roadmap.md`.
+
+## Decisões do MVP 3 (D20–D28)
+
+Regras R1–R9 e etapas E0–E10 resumidas no capítulo "MVP 3" de `docs/roadmap.md` (o roteiro completo fica só na máquina do organizador). ADRs: ADR-008, ADR-009 e ADR-010.
+Decisão de 03/12/2026: o MVP 3 é feito na branch `mvp2` e sai para produção junto com o MVP 2.
+
+| # | Tema | Decisão |
+|--|----------|------------------------------------|
+| D20 | Evento | Novo nível acima do campeonato; tipos: avulso, paralelo independente, paralelo com final, divisões e misto por modalidade. Campeonatos existentes viram eventos avulsos (mesmo id). |
+| D21 | Participação | Regras R1–R9 no motor e no banco. Eliminado fica liberado para outra competição da mesma modalidade (padrão; opção por competição para manter ativo até o encerramento). Em evento misto, uma competição por modalidade. |
+| D22 | Distribuição | Manual, sorteio verificável, zigue-zague por ranking e por plataforma, combináveis. |
+| D23 | Clubes no evento | Pool compartilhado, separado ou escalonado; regra de conflito de clube na final escolhida na criação do evento. |
+| D24 | Finais | Regras de classificação combináveis, desempate normalizado entre competições; classificado que recusa ou toma WO é substituído pelo próximo da mesma competição, com registro público. |
+| D25 | Visibilidade | Hub de eventos, "Ao vivo agora", página do evento e da competição, "seguir" sem login, link pessoal do jogador. |
+| D26 | Consolidado | Níveis partida → carreira, categorias separadas, métricas normalizadas, Griffy Rating por categoria. |
+| D27 | Escala e segurança | Publicação particionada e incremental, monitoramento de limites, ASVS nível 2, LGPD, flags de funcionalidade, deploy independente. |
+| D28 | Parte B | Operação com streamer só após aprovação do admin na web; até lá, administrador único local. |
+
+**Regra de segurança adicional (amplia D10):** a escrita pública de D15 é a única porta de entrada externa do sistema. Ela não acessa o banco de produção diretamente com permissões amplas, não publica nada sozinha e é coberta por testes de segurança dedicados (token adulterado, expirado, revogado, fora de escopo; envio sem Turnstile; excesso de requisições; payloads de XSS; uploads maliciosos).
+
 # 1. Visão e objetivos do produto
 
 A Griffy Champions League será uma plataforma web de administração e acompanhamento de campeonatos entre amigos de EA SPORTS FC, válida para qualquer versão do jogo. O produto deve combinar a organização de uma competição esportiva com a identidade visual de uma transmissão de esports: experiência premium, dados confiáveis, sorteios envolventes, rivalidades, conquistas e conteúdo compartilhável.
@@ -127,9 +163,9 @@ Explorar um emblema original que combine três referências: águia ou coruja co
 ## Fora do MVP — preparar arquitetura, implementar depois
 
 - Login, contas individuais, recuperação de senha e permissões completas para participantes.
-- Portal do participante para confirmar resultados, enviar evidências e gerir perfil.
+- Portal do participante para confirmar resultados, enviar evidências e gerir perfil. *(MVP 2: substituído por links de convite com fila de aprovação, D15, sem contas de participante.)*
 - Múltiplas ligas/organizadores (descartado por D9; não modelar agora).
-- Notificações por e-mail/WhatsApp/push, integrações externas e streaming incorporado.
+- Notificações por e-mail/WhatsApp/push, integrações externas e streaming incorporado. *(MVP 2: só botões de WhatsApp com mensagem pronta e calendário `.ics`, D18.)*
 - Avatar 3D avançado, editor de personagem complexo e recursos sociais extensos.
 - IA autônoma para decisões disciplinares ou alteração de resultados: não permitir.
 
@@ -763,6 +799,10 @@ Instrução geral: manter este documento em `/docs/PRD.md` e enviar ao Claude Co
 
 > Só iniciar com aprovação explícita do organizador. Exigirá reavaliar a arquitetura (API pública e autenticação). Participante nunca altera resultado oficial diretamente.
 
+## MVP 2 — prompts M0–M10
+
+Os prompts do MVP 2 (modalidades, times, inscrição por links e agenda) ficam no roteiro do MVP 2 (local, fora do git), seção 3.
+
 # 18. Critérios de aceite e decisões em aberto
 
 ## Critérios gerais de aceite
@@ -815,3 +855,4 @@ Prioridade máxima: confiabilidade dos resultados e do motor, credibilidade do s
 |----------|----------|------------------------|
 | 1.0 | 27/11/2026 | Consolidação inicial da visão, requisitos, regras-base, arquitetura e prompts por etapa. |
 | 1.1 | 27/11/2026 | Segurança inegociável (D10) e estratégia de testes enxuta (D11). Backend em .NET 11 e política de versões sempre atualizadas. Decisões D1–D9: mesma plataforma na 1ª fase, site público no MVP, stack gratuita, multi-versão do jogo, regras no motor x texto, sorteio verificável, clubes por estrelas e divisões, liga única. Nova arquitetura (admin local, Neon, R2, Pages) e prompts revisados. |
+| 1.2 | 02/12/2026 | MVP 2: decisões D12–D19 (modalidades, Ultimate Team, Clubs, inscrição por links com fila de aprovação, tipo de evento e agenda, estatísticas individuais opcionais, comunicação, isolamento em branch e staging). Prompts M0–M10 no roteiro do MVP 2 (local, fora do git). |

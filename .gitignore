@@ -6,6 +6,8 @@
 *.key
 *.pem
 secrets.json
+.dev.vars
+.dev.vars.*
 
 # Ferramentas locais da máquina (fora do repositório)
 ferramentas/
@@ -27,6 +29,7 @@ coverage/
 playwright-report/
 test-results/
 .vite/
+.wrangler/
 
 # Sistema / editores
 .DS_Store

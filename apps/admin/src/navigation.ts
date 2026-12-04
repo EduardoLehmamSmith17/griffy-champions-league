@@ -6,8 +6,11 @@ import {
   DatabaseBackup,
   Dices,
   Image,
+  Inbox,
+  Layers,
   LayoutDashboard,
   Settings,
+  Shield,
   ShieldCheck,
   Shirt,
   Swords,
@@ -15,10 +18,14 @@ import {
   Users,
 } from 'lucide-react';
 import type { NavItem } from '@griffy/ui';
+import type { FeatureFlag } from '@griffy/contracts';
+import { isFeatureOn } from './api';
 
 export interface AdminPage extends NavItem {
   description: string;
   emptyTitle: string;
+  /** ADR-010: shown only when this feature flag is on. */
+  feature?: FeatureFlag;
 }
 
 export const adminPages = [
@@ -37,10 +44,17 @@ export const adminPages = [
     emptyTitle: 'Nenhum participante cadastrado',
   },
   {
-    to: '/versoes-clubes',
-    label: 'Versões & Clubes',
+    to: '/clubes-e-times',
+    label: 'Clubes e times',
+    icon: Shield,
+    description: 'Clubes reais com estrelas, times de Ultimate Team e times de Pro Clubs com o elenco.',
+    emptyTitle: 'Nenhum time cadastrado',
+  },
+  {
+    to: '/versoes',
+    label: 'Versões',
     icon: Shirt,
-    description: 'Versões do EA SPORTS FC, compatibilidade de plataformas e catálogo de clubes com estrelas.',
+    description: 'Versões do EA SPORTS FC e compatibilidade de plataformas (crossplay).',
     emptyTitle: 'Nenhuma versão do jogo cadastrada',
   },
   {
@@ -49,6 +63,23 @@ export const adminPages = [
     icon: Trophy,
     description: 'Edições, divisões, formatos, regras e congelamento.',
     emptyTitle: 'Nenhum campeonato criado',
+  },
+  {
+    to: '/eventos',
+    label: 'Eventos',
+    icon: Layers,
+    description:
+      'Vários campeonatos no mesmo evento (chaves paralelas, depois finais e divisões). Resultados e tabelas continuam separados por campeonato.',
+    emptyTitle: 'Nenhum evento criado',
+    feature: 'events',
+  },
+  {
+    to: '/inscricoes',
+    label: 'Inscrições',
+    icon: Inbox,
+    description:
+      'Links do capitão e dos participantes e fila de aprovação: nada enviado pelo site vale antes de você aprovar.',
+    emptyTitle: 'Nada na fila',
   },
   {
     to: '/calendario',
@@ -122,3 +153,8 @@ export const adminPages = [
     emptyTitle: 'Nenhum backup registrado',
   },
 ] as const satisfies readonly AdminPage[];
+
+/** Pages of the menu, without the ones whose feature flag is off (read from the API at startup). */
+export function visibleAdminPages(): readonly AdminPage[] {
+  return adminPages.filter((page: AdminPage) => !page.feature || isFeatureOn(page.feature));
+}

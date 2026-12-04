@@ -115,6 +115,70 @@ Pessoa que joga. Não é usuário do sistema (PRD §15: manter possível víncul
 | IsDemo | bool | Nunca publicado se true |
 | ArchivedAt | DateTimeOffset? | Pub como `archived` (o site esconde da lista de jogadores). Arquivado não entra em novas inscrições; jogos, tabelas, estatísticas e títulos já registrados continuam |
 
+### UltimateTeam (MVP 2, D13)
+Time do Ultimate Team do participante numa versão do jogo.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id, ParticipantId, GameVersionId | | Único por (participante, versão) |
+| Name | string (2–40) | Público |
+| CrestAssetId | Guid? | Upload seguro (mesmo fluxo do escudo de clube); sem escudo, monograma |
+
+### Team (MVP 2, D14)
+Time de Clubs, cadastrado pelo organizador. É o competidor dos campeonatos Clubs (id do time no lugar do
+participante).
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id | Guid | |
+| Name | string (2–40) | Único |
+| ShortName | string | 2 a 5 letras ou números, maiúsculas |
+| PrimaryColor, SecondaryColor | `#RRGGBB` | Sem campo na tela desde 03/12/2026: novos times recebem a cor padrão |
+| PlatformId | Guid | Plataforma do time; travada com o time num campeonato congelado em andamento |
+| CrestAssetId | Guid? | Upload seguro (PNG/JPEG/WebP regravado) |
+| IsDemo, ArchivedAt | | Arquivar em vez de excluir |
+
+### TeamMember (MVP 2, DP-34)
+Elenco permanente de um time de Pro Clubs, no cadastro. Inscrever o time num campeonato copia os membros ativos
+(com capitão e vice) para o `RosterEntry` daquele campeonato.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id, TeamId, ParticipantId | | Único ativo por jogador: um time por vez |
+| Position, Role | como no `RosterEntry` | Novo capitão (ou vice) substitui o anterior |
+| JoinedAt, LeftAt | DateTimeOffset | Trocar de time encerra o vínculo anterior; nada é apagado |
+
+### RosterEntry (MVP 2, D14)
+Jogador no elenco de um time num campeonato.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| SeasonId, TeamId, ParticipantId | | Único ativo por (campeonato, jogador): um time por campeonato |
+| Position | `Goalkeeper` \| `Defender` \| `Midfielder` \| `Forward` | |
+| Role | `Player` \| `Captain` \| `ViceCaptain` | Um capitão e um vice por time |
+| JoinedAt, LeftAt | DateTimeOffset | Sair é um estado; a entrada decide a elegibilidade pelo prazo |
+
+### MatchSheet (MVP 2, D17)
+Súmula de uma partida de Clubs, só em campeonato com `ClubsRules.IndividualStats` ligado. Uma por partida
+(tabela `match_sheets`). O placar continua nos eventos de resultado; a súmula só conta enquanto bate com ele.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| MatchId | Guid | Único; só partida com placar confirmado (sem WO, punição ou anulação) |
+| SeasonId | Guid | |
+| Lines | jsonb `SheetLine[]` | `ParticipantId`, `TeamId`, `Goals`, `Assists`, `Goalkeeper`; só jogadores elegíveis do elenco, máx. 11 por time, um goleiro por time |
+| HomeOwnGoals, AwayOwnGoals | int | Gols contra feitos por jogadores de cada lado (contam para o adversário, para ninguém na artilharia) |
+| ManOfTheMatchId | Guid? | Precisa estar escalado |
+| UpdatedAt | DateTimeOffset | |
+
+Invariante: gols dos jogadores + gols contra do adversário = placar oficial de cada lado. Rankings
+(`IndividualStatsCalculator`) são derivados a cada leitura, só das súmulas consistentes.
+
+### AllStarSelection (MVP 2, D17)
+Ajuste do organizador na seleção do campeonato (tabela `all_star_selections`, chave = SeasonId). Sem ela vale a
+sugestão 4-3-3 calculada. `Players`: jsonb `{ ParticipantId, Position }[]`, até 11, um goleiro, só jogadores dos
+elencos do campeonato.
+
 ### PlatformIdentity
 
 | Campo | Tipo | Visibilidade |
@@ -142,6 +206,52 @@ Marca de competição recorrente (ex.: "Griffy Champions League", futura "Copa G
 | Id, Name, Slug | | |
 | Category | `Main` \| `LowerDivision` \| `Cup` \| `Friendly` | Afeta Hall da Fama `⚠ DP-13` |
 
+### LeagueEvent (MVP 3, D20, ADR-008)
+Agrupa campeonatos que acontecem juntos (chaves paralelas, final, divisões, evento misto). Tabela `events`.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| Id | Guid | Evento avulso usa o mesmo id do seu campeonato |
+| Name, Description | | Nome 2–80; descrição opcional |
+| CreatedAt, ArchivedAt | | Arquivar o evento arquiva todos os campeonatos dele |
+
+Tipo (`Standalone`, `ParallelIndependent`, `ParallelWithFinal`, `Divisions`, `MixedModality`) é derivado dos papéis e
+modalidades das competições; nunca gravado. Período e modalidades também são derivados.
+
+`ClubPool` (`Separate`, `Shared` ou `Tiered`; E3): pool de clubes das chaves de Clubes reais. Não muda depois do
+primeiro sorteio oficial do evento. A faixa do escalonado vem de `DivisionConfig.MaximumStarsTenths`.
+
+### EventDistribution (MVP 3, E3)
+Distribuição verificável de jogadores entre as chaves paralelas. Tabela `event_distributions`, mesmo ciclo do
+`SeasonDraw` (compromisso → confirmação ou cancelamento com motivo público). Guarda as entradas canônicas, hash,
+compromisso, semente, resultado e a plataforma escolhida de cada jogador (privada; as entradas publicam só o código).
+
+O mesmo registro guarda o sorteio de clube novo dos finalistas em conflito (algoritmo `griffy-clubs/1`, E4).
+
+### Final e séries (MVP 3, E4)
+`Season.Qualification` (JSON, só no papel `Final`): `PerCompetition`, `BestOf`, `Criteria` (aproveitamento, saldo por
+jogo, gols por jogo, em ordem), `ClubConflict` (`Mirror`, `CampaignPriority`, `ConflictDraw`, `GeneralRedraw`) e
+`Invites`. `QualificationComplete` diz se todas as vagas estão preenchidas (exigido para congelar). As vagas são
+derivadas por `QualificationResolver` das chaves encerradas e das decisões abaixo; vaga preenchida = inscrição na
+final (R4). `Season.DivisionLevel` (1 = Série A) no papel `Division`; `LeagueEvent.Promotion`/`Relegation` (0–16).
+
+### FinalDecision (MVP 3, E4)
+Tabela `final_decisions`: desistência (`Decline`, inclusive a automática da R1) ou vencedor de jogo classificatório
+(`PlayoffWinner`, com os empatados). Nota pública 5–300 caracteres; revogável (`RevokedAt`), nunca apagada.
+
+### ParticipationClaim (MVP 3, D21, ADR-009)
+Garantia no banco das regras R1–R3 (R9). Tabela `participation_claims`, uma linha por pessoa ativa em cada campeonato.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| PersonId, SeasonId | Guid | Chave (pessoa, campeonato) = R2/R3 |
+| Modality | | Índice único (pessoa, modalidade) = R1 |
+| ClaimedAt | datetime | |
+
+Mantida pelo `ParticipationGuard` em todo ponto de entrada (inscrição manual, link, elenco de Pro Clubs, clone,
+restaurar, mudança de modalidade, sorteio). Linhas de campeonatos que deixaram de segurar a pessoa (encerrado,
+arquivado, eliminada) saem quando ela entra em outro campeonato da mesma modalidade.
+
 ### Season (campeonato/edição)
 
 | Campo | Tipo | Notas |
@@ -156,8 +266,21 @@ Marca de competição recorrente (ex.: "Griffy Champions League", futura "Copa G
 | Origin | `Native` \| `Imported` | Históricos importados |
 | ClonedFromSeasonId / TemplateId | Guid? | |
 | IsDemo | bool | |
+| Modality | `RealClubs` \| `UltimateTeam` \| `Clubs` | D12/ADR-006. Padrão `RealClubs` |
+| KeepActiveUntilFinished | bool | R5 (ADR-009): padrão `false` = eliminado fica liberado para outra competição da modalidade |
+| SquadRules | SquadRules? (jsonb) | D13, só em Ultimate Team: overall máximo, N jogadores acima de um overall, raridade, liga, nacionalidade, texto livre. Vazio = elenco livre |
+| EventType | `MultiDay` \| `ShortTournament` | D16. Evento longo (padrão) ou tiro curto |
+| ScheduleOverrides | ScheduleSettings? (jsonb) | D16: tolerância (5 min), intervalo máximo do tiro curto (10 min), duração da partida (20 min), prazo de elenco (2 h). Só gravado quando difere do padrão |
+| ClubsRules | ClubsRules? (jsonb) | D14, só em Clubs: mínimo em campo, elenco mínimo/máximo, goleiro obrigatório, janela de transferências (null = sem limite) |
+| EventId | Guid (FK `events`) | D20: evento do campeonato, obrigatório. Avulso = mesmo id do campeonato |
+| Role | `Main` \| `Parallel` \| `Division` \| `Final` | D20: sozinho no evento = Main; com outros = Parallel (Final e Division no E4) |
 
 Invariantes:
+- Só Clubes reais usa clubes do catálogo: em Ultimate Team a inscrição não leva clube e o sorteio não tem etapa de
+  clubes (sorteia grupos ou a ordem dos confrontos).
+- O snapshot congelado de Clubes reais em evento longo com horários padrão mantém as chaves do MVP 1; os demais
+  acrescentam `modality`, `squadRules`, `clubsRules`, `eventType` e `schedule`.
+- Em Clubs, o congelamento exige elenco válido em cada time (capitão; mínimo, máximo e goleiro quando pedidos).
 - Ao sair de `Registration`, `RuleSetVersion`, `RegulationVersion` e a estrutura de fases ficam congelados.
 - Alteração pós-congelamento exige `AuditLog` com motivo público.
 
@@ -308,6 +431,10 @@ Implementado no PROMPT 05 (`src/Griffy.Domain/Matches`). Rodada é um número na
 
 Calendário: `FixtureGenerator` usa o motor puro (`RoundRobin`) sobre os grupos do sorteio confirmado ou, em pontos corridos, sobre os inscritos.
 
+
+Horário marcado (MVP 2, D16): `Match.ScheduledAt` (UTC, opcional, só muda sem resultado). **WO pendente** é
+derivado: horário + tolerância já passou (estritamente) e a partida não tem resultado; o organizador confirma em um
+clique e um evento `Walkover` com motivo público é anexado.
 ### ResultEvent (append-only, ADR-002)
 
 | Campo | Notas |
@@ -385,6 +512,14 @@ Implementado no PROMPT 06: `StatsCalculator` (motor puro) calcula `PlayerStatist
 | PublicationLog (append-only) | Arquivo, hash, versão, data, sucesso/erro |
 | AuditLog (append-only) | Ação crítica, entidade, antes/depois, motivo público, motivo privado, data |
 | Asset | Arquivos enviados: Id, Kind, ContentType fixo, SHA-256, dimensões, IsPublic |
+
+## 9.1 Escrita pública (MVP 2, ADR-007)
+
+| Entidade | Notas |
+|---|---|
+| Invite | Convite assinado: **capitão** (Clubs: inscrição, dados do time, escudo, link de jogadores, check-in e resultado), **jogador** (só inscrição) ou **participante** (1x1 e Ultimate Team: check-in e resultado). Validade de 1 h a 30 dias, 1 a 100 usos, revogação. `ParentId` liga o link de jogadores ao convite do capitão que o criou (revogar o pai revoga os filhos; o filho nunca dura mais que o pai). `TeamId` é o competidor (time no Clubs, participante nos demais), sem chave estrangeira. O token assinado não é guardado; só o registro |
+| InboxItem | Envio buscado do Worker com o mesmo Id: tipo, convite, dados validados de novo (jsonb), imagem regravada (privada), status Pending/Approved/Rejected, motivo da recusa. Recusado na revalidação fica sem dados e sem imagem. Nunca entra em read model; só a aprovação muda o campeonato. M8: `MatchId` (check-in e resultado), `Automatic` (aplicado sem o organizador: check-in na janela, link de jogadores, placares iguais dos dois lados) e `ReportedAt` (decisão já devolvida ao Worker como recibo) |
+| MatchCheckIn | M8 (D18): presença de um competidor numa partida, feita pelo link dentro da janela (abre `CheckInMinutes` antes do horário e fecha no fim da tolerância). Única por partida e competidor. Só informa o WO pendente; quem confirma o WO é o organizador |
 
 ## 10. Invariantes transversais
 

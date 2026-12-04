@@ -17,7 +17,9 @@ public sealed record PublicHallOfFame(
     int RankingMinimumMatches,
     IReadOnlyList<PublicRanking> Rankings,
     IReadOnlyList<PublicPodium> Podiums,
-    IReadOnlyList<PublicRevokedTitle> Revoked)
+    IReadOnlyList<PublicRevokedTitle> Revoked,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<PublicModalityRankings>? ByModality = null)
 {
     public const int CurrentSchemaVersion = 1;
     public const string Key = "hall-of-fame.json";
@@ -28,6 +30,9 @@ public sealed record PublicRanking(string Key, IReadOnlyList<PublicRankingEntry>
 public sealed record PublicRankingEntry(int Position, Guid ParticipantId, decimal Value, IReadOnlyList<int> Tiebreak, IReadOnlyList<PublicRankingPart> Composition);
 
 public sealed record PublicRankingPart(string Label, string Value);
+
+/// <summary>DP-30 (03/12/2026): the same rankings restricted to one modality (overall rankings sum every modality).</summary>
+public sealed record PublicModalityRankings(string Modality, IReadOnlyList<PublicRanking> Rankings);
 
 public sealed record PublicPodium(
     string Season,
@@ -41,7 +46,9 @@ public sealed record PublicPodium(
     Guid? ThirdId,
     string Source,
     string? PublicReason,
-    DateTimeOffset RecordedAt);
+    DateTimeOffset RecordedAt,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Modality = null);
 
 public sealed record PublicRevokedTitle(string Season, string Division, int Position, Guid ParticipantId, DateTimeOffset RevokedAt, string Reason);
 
@@ -76,43 +83,86 @@ public sealed record PublicRivalry(
 
 public static class PublicHonoursBuilder
 {
-    /// <summary>Official championships that count for history: real, not archived, not drafts, not friendlies (DP-12).</summary>
-    private static async Task<List<Season>> CareerSeasonsAsync(IAppDbContext db, bool includeDemo, CancellationToken ct) =>
+    /// <summary>
+    /// Official championships that count for history: real, not archived, not drafts, not friendlies (DP-12). Clubs
+    /// championships count for the players who played (DP-31, see <see cref="ClubsCredit"/>), except in rivalries,
+    /// which stay between individual competitors.
+    /// </summary>
+    private static async Task<List<Season>> CareerSeasonsAsync(IAppDbContext db, bool includeDemo, bool withClubs, CancellationToken ct) =>
         await db.Seasons.AsNoTracking()
-            .Where(s => (includeDemo || !s.IsDemo) && s.ArchivedAt == null && s.Category != CompetitionCategory.Friendly
+            .Where(s => (includeDemo || !s.IsDemo) && s.ArchivedAt == null && s.Category != CompetitionCategory.Friendly && (withClubs || s.Modality != Modality.Clubs)
                 && (s.Status == SeasonStatus.InProgress || s.Status == SeasonStatus.Finished))
             .ToListAsync(ct);
 
     public static async Task<PublicHallOfFame> BuildHallOfFameAsync(IAppDbContext db, DateTimeOffset now, CancellationToken ct, bool includeDemo = false)
     {
         var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == LeagueSettings.SingletonId, ct) ?? LeagueSettings.Default();
-        var seasons = await CareerSeasonsAsync(db, includeDemo, ct);
-        var demoSeasons = includeDemo ? [] : await db.Seasons.AsNoTracking().Where(s => s.IsDemo || s.ArchivedAt != null).Select(s => s.Id).ToHashSetAsync(ct);
+        var seasons = await CareerSeasonsAsync(db, includeDemo, withClubs: true, ct);
+        var modalities = await db.Seasons.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.Modality, ct);
+        var hidden = await db.Seasons.AsNoTracking()
+            .Where(s => (!includeDemo && s.IsDemo) || s.ArchivedAt != null)
+            .Select(s => s.Id).ToHashSetAsync(ct);
         var demoPeople = includeDemo ? [] : await db.Participants.AsNoTracking().Where(p => p.IsDemo).Select(p => p.Id).ToHashSetAsync(ct);
 
         var titles = (await db.TitleRecords.AsNoTracking().OrderBy(t => t.RecordedAt).ToListAsync(ct))
-            .Where(t => (t.SeasonId is null || !demoSeasons.Contains(t.SeasonId.Value)) && !demoPeople.Contains(t.ParticipantId))
+            .Where(t => (t.SeasonId is null || !hidden.Contains(t.SeasonId.Value)) && !demoPeople.Contains(t.ParticipantId))
             .ToList();
         var active = titles.Where(t => t.IsActive).ToList();
+        Modality ModalityOf(Guid? seasonId) => seasonId is { } id ? modalities.GetValueOrDefault(id, Modality.RealClubs) : Modality.RealClubs;
 
         var seasonIds = seasons.Select(s => s.Id).ToList();
         var matches = await db.Matches.AsNoTracking().Where(m => seasonIds.Contains(m.SeasonId)).ToListAsync(ct);
-        var participations = new List<Participation>();
+        var clubs = await ClubsHistory.LoadAsync(db, seasons, matches, demoPeople, ct);
+        var participations = new List<(Modality Modality, Participation Value)>();
         foreach (var season in seasons)
         {
             var label = $"{season.Name} · {season.Edition}";
+            if (clubs.TryGetValue(season.Id, out var credit))
+            {
+                // DP-31: every player who played gets the team's results in the matches they played.
+                var playerStats = StatsCalculator.Players(credit.PlayerMatches).Where(p => credit.Players.Contains(p.ParticipantId));
+                participations.AddRange(playerStats.Select(p => (season.Modality, new Participation(p.ParticipantId, label, p))));
+                continue;
+            }
+
             var stats = StatsCalculator.Players(PublicStatsBuilder.ToStatMatches(season, matches.Where(m => m.SeasonId == season.Id), demoPeople))
                 .ToDictionary(p => p.ParticipantId);
             participations.AddRange(season.Divisions.SelectMany(d => d.Registrations)
                 .Where(r => !demoPeople.Contains(r.ParticipantId))
-                .Select(r => new Participation(r.ParticipantId, label, stats.GetValueOrDefault(r.ParticipantId))));
+                .Select(r => (season.Modality, new Participation(r.ParticipantId, label, stats.GetValueOrDefault(r.ParticipantId)))));
         }
 
-        var honours = active.Select(t => new Honour(t.ParticipantId, t.SeasonLabel, t.DivisionName, t.Position, t.Weight, t.HadFinal)).ToList();
-        var rankings = HallOfFame.Compute(honours, participations, settings.RankingMinimumMatches)
-            .Select(r => new PublicRanking(r.Key, r.Entries.Select(e => new PublicRankingEntry(
-                e.Position, e.ParticipantId, e.Value, e.Tiebreak, e.Composition.Select(c => new PublicRankingPart(c.SeasonLabel, c.Value)).ToList())).ToList()))
-            .ToList();
+        var honours = new List<(Modality Modality, Honour Value)>();
+        foreach (var t in active)
+        {
+            var honour = new Honour(t.ParticipantId, t.SeasonLabel, t.DivisionName, t.Position, t.Weight, t.HadFinal);
+            var modality = ModalityOf(t.SeasonId);
+            if (modality == Modality.Clubs)
+            {
+                // A team title counts for each player of that squad who played at least one match (DP-31).
+                var appearances = t.SeasonId is { } id && clubs.TryGetValue(id, out var credit) ? credit.Appearances : [];
+                honours.AddRange(ClubsCredit.Honours(honour, appearances).Select(h => (modality, h)));
+            }
+            else
+            {
+                honours.Add((modality, honour));
+            }
+        }
+
+        List<PublicRanking> Rankings(Func<Modality, bool> filter) =>
+            HallOfFame.Compute(
+                    honours.Where(h => filter(h.Modality)).Select(h => h.Value).ToList(),
+                    participations.Where(p => filter(p.Modality)).Select(p => p.Value).ToList(),
+                    settings.RankingMinimumMatches)
+                .Select(r => new PublicRanking(r.Key, r.Entries.Select(e => new PublicRankingEntry(
+                    e.Position, e.ParticipantId, e.Value, e.Tiebreak, e.Composition.Select(c => new PublicRankingPart(c.SeasonLabel, c.Value)).ToList())).ToList()))
+                .ToList();
+
+        // DP-30 (03/12/2026): overall rankings sum every modality; one block per modality when there is more than one.
+        var present = honours.Select(h => h.Modality).Concat(participations.Select(p => p.Modality)).Distinct().Order().ToList();
+        var byModality = present.Count > 1
+            ? present.Select(m => new PublicModalityRankings(m.ToString(), Rankings(x => x == m))).ToList()
+            : null;
 
         var podiums = active
             .GroupBy(t => (t.SeasonLabel, t.DivisionName, t.SeasonId, t.DivisionId))
@@ -123,7 +173,7 @@ public static class PublicHonoursBuilder
                 return new PublicPodium(
                     g.Key.SeasonLabel, g.Key.DivisionName, first.GameVersion, first.Category.ToString(), first.Weight, first.HadFinal,
                     first.ParticipantId, g.FirstOrDefault(t => t.Position == 2)?.ParticipantId, g.FirstOrDefault(t => t.Position == 3)?.ParticipantId,
-                    first.Source.ToString(), first.PublicReason, first.RecordedAt);
+                    first.Source.ToString(), first.PublicReason, first.RecordedAt, ModalityOf(first.SeasonId).ToString());
             })
             .OrderByDescending(p => p.RecordedAt)
             .ToList();
@@ -133,13 +183,13 @@ public static class PublicHonoursBuilder
             .OrderByDescending(t => t.RevokedAt)
             .ToList();
 
-        return new PublicHallOfFame(PublicHallOfFame.CurrentSchemaVersion, now, settings.RankingMinimumMatches, rankings, podiums, revoked);
+        return new PublicHallOfFame(PublicHallOfFame.CurrentSchemaVersion, now, settings.RankingMinimumMatches, Rankings(_ => true), podiums, revoked, byModality);
     }
 
     public static async Task<PublicRivalries> BuildRivalriesAsync(IAppDbContext db, DateTimeOffset now, CancellationToken ct, bool includeDemo = false)
     {
         var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == LeagueSettings.SingletonId, ct) ?? LeagueSettings.Default();
-        var seasons = await CareerSeasonsAsync(db, includeDemo, ct);
+        var seasons = await CareerSeasonsAsync(db, includeDemo, withClubs: false, ct);
         var versions = await db.GameVersions.AsNoTracking().ToDictionaryAsync(v => v.Id, v => v.Name, ct);
         var demoPeople = includeDemo ? [] : await db.Participants.AsNoTracking().Where(p => p.IsDemo).Select(p => p.Id).ToHashSetAsync(ct);
         var bySeason = seasons.ToDictionary(s => s.Id);

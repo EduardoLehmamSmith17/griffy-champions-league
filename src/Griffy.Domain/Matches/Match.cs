@@ -67,6 +67,9 @@ public sealed class Match
 
     public DateOnly? Deadline { get; private set; }
 
+    /// <summary>D16: kick-off time (UTC). Null while the organizer has not set it (long events of MVP 1 use only the deadline).</summary>
+    public DateTimeOffset? ScheduledAt { get; private set; }
+
     /// <summary>Knockout tie this match belongs to (bracket id such as "R1-2"); null outside the knockout.</summary>
     public string? TieId { get; private set; }
 
@@ -94,6 +97,30 @@ public sealed class Match
             Deadline = deadline,
             TieId = tieId,
         };
+    }
+
+    /// <summary>D16: sets or clears the kick-off time. Only matches without a result can be rescheduled.</summary>
+    public void ScheduleAt(DateTimeOffset? at)
+    {
+        Require(State == MatchState.Scheduled, "Só partidas sem resultado podem mudar de horário.");
+        ScheduledAt = at?.ToUniversalTime();
+    }
+
+    /// <summary>
+    /// D16: a match with a set time and no result becomes "WO pendente" once the tolerance is over (strictly after
+    /// kick-off + tolerance). Derived on read, never stored: nothing changes until the organizer confirms it.
+    /// </summary>
+    public bool IsWalkoverPending(DateTimeOffset now, int toleranceMinutes) =>
+        State == MatchState.Scheduled && ScheduledAt is { } at && now > at.AddMinutes(toleranceMinutes);
+
+    /// <summary>D16: one-click confirmation of a pending walkover; the organizer says who showed up.</summary>
+    public ResultEvent ConfirmPendingWalkover(Guid winner, ScoringRules rules, int toleranceMinutes, DateTimeOffset now)
+    {
+        Require(IsWalkoverPending(now, toleranceMinutes), "Esta partida não está com WO pendente.");
+        var local = Competition.LeagueTime.ToLocal(ScheduledAt!.Value);
+        var reason = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"Adversário não compareceu: partida marcada para {local:dd/MM HH':'mm}, tolerância de {toleranceMinutes} min.");
+        return Walkover(winner, rules, reason, now);
     }
 
     /// <summary>The last event that defines the result (a void after it cancels everything).</summary>
@@ -258,6 +285,19 @@ public sealed class ResultEvent
     public DateTimeOffset RecordedAt { get; private set; }
 }
 
+/// <summary>What a piece of evidence proves.</summary>
+public enum EvidenceKind
+{
+    /// <summary>The score (DP-09).</summary>
+    Result = 0,
+
+    /// <summary>D13: the Ultimate Team squad of one player, checked against the squad restrictions.</summary>
+    Squad = 1,
+
+    /// <summary>D17: print of the Clubs match sheet (lineups, goals, assists and man of the match).</summary>
+    Sheet = 2,
+}
+
 /// <summary>Private evidence of a result (DP-09): score photo stored privately, or a link to the recording.</summary>
 public sealed class MatchEvidence
 {
@@ -273,13 +313,35 @@ public sealed class MatchEvidence
 
     public byte[]? Image { get; private set; }
 
+    public EvidenceKind Kind { get; private set; }
+
+    /// <summary>Whose squad the evidence shows (squad evidence only).</summary>
+    public Guid? ParticipantId { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
-    /// <summary>DP-09: photos are kept for one year.</summary>
+    /// <summary>DP-09 upper bound; DP-53 (E8): deleted 180 days after the championship ends (RetentionService).</summary>
     public DateTimeOffset ExpiresAt { get; private set; }
 
     public static MatchEvidence Photo(Guid matchId, byte[] webp, DateTimeOffset now) =>
         new() { Id = Guid.CreateVersion7(), MatchId = matchId, Image = webp, CreatedAt = now, ExpiresAt = now.AddYears(1) };
+
+    /// <summary>D13: private screenshot of one player's Ultimate Team squad for this match.</summary>
+    public static MatchEvidence SquadPhoto(Guid matchId, Guid participantId, byte[] webp, DateTimeOffset now) =>
+        new()
+        {
+            Id = Guid.CreateVersion7(),
+            MatchId = matchId,
+            Image = webp,
+            Kind = EvidenceKind.Squad,
+            ParticipantId = participantId,
+            CreatedAt = now,
+            ExpiresAt = now.AddYears(1),
+        };
+
+    /// <summary>D17: private print of the Clubs match sheet.</summary>
+    public static MatchEvidence SheetPhoto(Guid matchId, byte[] webp, DateTimeOffset now) =>
+        new() { Id = Guid.CreateVersion7(), MatchId = matchId, Image = webp, Kind = EvidenceKind.Sheet, CreatedAt = now, ExpiresAt = now.AddYears(1) };
 
     public static MatchEvidence Link(Guid matchId, string url, DateTimeOffset now)
     {

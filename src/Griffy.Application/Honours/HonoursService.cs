@@ -9,7 +9,10 @@ namespace Griffy.Application.Honours;
 public sealed record SettingsDto(int RivalryMinimumMatches, int RankingMinimumMatches);
 
 /// <summary>Brand. LogoPath is read-only here (the logo has its own upload endpoint).</summary>
-public sealed record BrandDto(string LeagueName, string? Tagline, string? Instagram = null, string? LogoPath = null);
+public sealed record BrandDto(string LeagueName, string? Tagline, string? Instagram = null, string? LogoPath = null, string? ContactEmail = null);
+
+/// <summary>E8: words flagged in names (warning only, decided on 03/12/2026).</summary>
+public sealed record FlaggedTermsDto(IReadOnlyList<string> Terms);
 
 public sealed record HistoricalImportRequest(string Csv, string Source);
 
@@ -46,6 +49,7 @@ public sealed class HonoursService(IAppDbContext db, TimeProvider clock, Griffy.
     {
         var s = await LoadSettingsAsync(ct);
         s.UpdateBrand(input.LeagueName, input.Tagline, input.Instagram);
+        s.UpdateContact(input.ContactEmail);
         await db.SaveChangesAsync(ct);
         return await ToDtoAsync(s, ct);
     }
@@ -69,7 +73,17 @@ public sealed class HonoursService(IAppDbContext db, TimeProvider clock, Griffy.
     }
 
     private async Task<BrandDto> ToDtoAsync(LeagueSettings s, CancellationToken ct) =>
-        new(s.LeagueName, s.Tagline, s.Instagram, await LogoKeyAsync(db, s.LogoAssetId, ct));
+        new(s.LeagueName, s.Tagline, s.Instagram, await LogoKeyAsync(db, s.LogoAssetId, ct), s.ContactEmail);
+
+    public async Task<FlaggedTermsDto> FlaggedTermsAsync(CancellationToken ct) => new((await LoadSettingsAsync(ct)).FlaggedTerms);
+
+    public async Task<FlaggedTermsDto> UpdateFlaggedTermsAsync(FlaggedTermsDto input, CancellationToken ct)
+    {
+        var s = await LoadSettingsAsync(ct);
+        s.SetFlaggedTerms(input.Terms ?? []);
+        await db.SaveChangesAsync(ct);
+        return new FlaggedTermsDto(s.FlaggedTerms);
+    }
 
     /// <summary>Storage key of the league logo (also its public path), or null.</summary>
     public static async Task<string?> LogoKeyAsync(IAppDbContext db, Guid? assetId, CancellationToken ct) =>

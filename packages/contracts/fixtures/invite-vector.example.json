@@ -1,0 +1,12 @@
+{
+  "material": "griffy-invite-test-vector-key-01",
+  "claims": {
+    "kid": "t1",
+    "inv": "0193a000-0000-7000-8000-0000000000f1",
+    "kind": "captain",
+    "season": "0193a000-0000-7000-8000-0000000000c1",
+    "team": "0193a000-0000-7000-8000-0000000000e1",
+    "exp": 4102444800
+  },
+  "signed": "v1.eyJraWQiOiJ0MSIsImludiI6IjAxOTNhMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDBmMSIsImtpbmQiOiJjYXB0YWluIiwic2Vhc29uIjoiMDE5M2EwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMGMxIiwidGVhbSI6IjAxOTNhMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDBlMSIsImV4cCI6NDEwMjQ0NDgwMH0.Ndbj6RNTtyaUM9zXW5Y2yxf2lfYw8Nzd7GlhJzTPnL0"
+}

@@ -36,6 +36,12 @@ public sealed record PublicDraw(
 
 public static class PublicTransparencyBuilder
 {
+    /// <summary>Shown in the place of the division for a distribution between parallels.</summary>
+    public const string DistributionLabel = "Distribuição entre paralelas";
+
+    /// <summary>E4: new clubs for finalists in a club conflict.</summary>
+    public const string ClubDrawLabel = "Clubes da final (conflito)";
+
     public static async Task<PublicTransparency> BuildAsync(IAppDbContext db, DateTimeOffset now, CancellationToken ct)
     {
         var draws = await db.SeasonDraws.AsNoTracking().Where(d => !d.IsTest).OrderByDescending(d => d.CreatedAt).ToListAsync(ct);
@@ -71,6 +77,39 @@ public static class PublicTransparencyBuilder
                 draw.CancelReason));
         }
 
+        // E3: distributions between parallels use the same public shape (algorithm griffy-distribution/1); the "season"
+        // is the event and each result group is one competition. Events with any demo competition stay out.
+        var distributions = await db.EventDistributions.AsNoTracking().OrderByDescending(d => d.CreatedAt).ToListAsync(ct);
+        var eventIds = distributions.Select(d => d.EventId).Distinct().ToList();
+        var events = await db.Events.AsNoTracking().Where(e => eventIds.Contains(e.Id) && e.ArchivedAt == null).ToDictionaryAsync(e => e.Id, ct);
+        var demoEvents = (await db.Seasons.AsNoTracking().Where(s => eventIds.Contains(s.EventId) && s.IsDemo).Select(s => s.EventId).ToListAsync(ct)).ToHashSet();
+        foreach (var distribution in distributions)
+        {
+            if (!events.TryGetValue(distribution.EventId, out var leagueEvent) || demoEvents.Contains(leagueEvent.Id))
+            {
+                continue;
+            }
+
+            var confirmed = distribution.Status == DrawStatus.Confirmed;
+            list.Add(new PublicDraw(
+                distribution.Id,
+                leagueEvent.Id,
+                leagueEvent.Name,
+                distribution.IsClubDraw ? ClubDrawLabel : DistributionLabel,
+                distribution.Status.ToString(),
+                distribution.Algorithm,
+                distribution.CreatedAt,
+                distribution.InputsCanonical,
+                distribution.InputsHash,
+                distribution.Commitment,
+                distribution.ConfirmedAt,
+                confirmed ? distribution.Seed : null,
+                confirmed ? JsonElement.Parse(distribution.ResultJsonText) : null,
+                distribution.CancelledAt,
+                distribution.CancelReason));
+        }
+
+        list.Sort((a, b) => b.CreatedAt.CompareTo(a.CreatedAt));
         return new PublicTransparency(PublicTransparency.CurrentSchemaVersion, now, list);
     }
 }

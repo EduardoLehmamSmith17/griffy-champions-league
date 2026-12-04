@@ -1,5 +1,6 @@
 using Griffy.Domain.Competition;
 using Griffy.Domain.Competition.Engine;
+using Griffy.Domain.Teams;
 
 namespace Griffy.Application.Competitions;
 
@@ -13,7 +14,11 @@ public sealed record SeasonSummaryDto(
     bool IsDemo,
     int Registrations,
     DateTimeOffset? FrozenAt,
-    bool IsArchived);
+    bool IsArchived,
+    Modality Modality = Modality.RealClubs,
+    EventType EventType = EventType.MultiDay,
+    Guid EventId = default,
+    CompetitionRole Role = CompetitionRole.Main);
 
 public sealed record RegistrationDto(Guid ParticipantId, Guid PlatformId, Guid? ClubEditionId);
 
@@ -43,7 +48,15 @@ public sealed record SeasonDto(
     string? FrozenConfigHash,
     Guid? ClonedFromSeasonId,
     CompetitionCategory Category,
-    DateTimeOffset? FinishedAt);
+    DateTimeOffset? FinishedAt,
+    Modality Modality = Modality.RealClubs,
+    SquadRules? SquadRules = null,
+    EventType EventType = EventType.MultiDay,
+    ScheduleSettings? Schedule = null,
+    ClubsRules? ClubsRules = null,
+    Guid EventId = default,
+    CompetitionRole Role = CompetitionRole.Main,
+    bool KeepActiveUntilFinished = false);
 
 public sealed record DivisionInput(Guid? Id, string Name, DivisionConfig Config);
 
@@ -57,11 +70,18 @@ public sealed record SeasonInput(
     bool IsDemo,
     ScoringRules? Rules,
     IReadOnlyList<DivisionInput>? Divisions,
-    CompetitionCategory Category = CompetitionCategory.Main)
+    CompetitionCategory Category = CompetitionCategory.Main,
+    Modality Modality = Modality.RealClubs,
+    SquadRules? SquadRules = null,
+    EventType EventType = EventType.MultiDay,
+    ScheduleSettings? Schedule = null,
+    ClubsRules? ClubsRules = null,
+    bool KeepActiveUntilFinished = false)
 {
     public SeasonData ToData(ScoringRules fallbackRules) => new(
         Name, Edition, GameVersionId, Description, StartDate, EndDate, IsDemo, Rules ?? fallbackRules,
-        Divisions?.Select(d => new DivisionData(d.Id, d.Name, d.Config)).ToList(), Category);
+        Divisions?.Select(d => new DivisionData(d.Id, d.Name, d.Config)).ToList(), Category, Modality, SquadRules, EventType, Schedule, ClubsRules,
+        KeepActiveUntilFinished);
 }
 
 public sealed record CloneInput(string Name, string Edition, Guid? GameVersionId, bool IncludeRegistrations);

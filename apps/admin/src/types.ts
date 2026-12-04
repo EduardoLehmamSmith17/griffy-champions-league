@@ -110,6 +110,16 @@ export interface Participant {
   isArchived: boolean;
 }
 
+/** D13: the player's Ultimate Team in one game version (optional, one per version). */
+export interface UltimateTeam {
+  id: string;
+  participantId: string;
+  gameVersionId: string;
+  gameVersion: string;
+  name: string;
+  crestPath: string | null;
+}
+
 /** Shared with the public site: see packages/contracts/src/format.ts. */
 export { formatStars, starOptions } from '@griffy/contracts';
 
@@ -120,6 +130,201 @@ export type SeasonStatus = 'Draft' | 'Registration' | 'Draw' | 'InProgress' | 'F
 export type CompetitionFormat = 'League' | 'Groups' | 'Knockout' | 'GroupsThenKnockout';
 export type PlatformPolicy = 'SamePlatform' | 'CompatiblePlatforms' | 'Free';
 export type ClubAllocationMode = 'DrawFromStarPool' | 'AutomaticByStars' | 'Manual';
+/** D12. Clubs (Pro Clubs) arrives with teams in a later stage. */
+export type Modality = 'RealClubs' | 'UltimateTeam' | 'Clubs';
+
+/** D16: long event (days) or short tournament (one day). */
+export type EventType = 'MultiDay' | 'ShortTournament';
+
+export const eventTypeLabels: Record<EventType, string> = {
+  MultiDay: 'Evento longo',
+  ShortTournament: 'Tiro curto',
+};
+
+/** D16: schedule parameters (defaults: 5 min tolerance, 10 min max interval, 20 min match, 2 h roster deadline). */
+export interface ScheduleSettings {
+  toleranceMinutes: number;
+  maxIntervalMinutes: number;
+  matchMinutes: number;
+  rosterDeadlineHours: number;
+  /** D18: check-in opens this many minutes before kick-off (0 = no check-in). */
+  checkInMinutes: number;
+  /** D18: captains/participants send results through their link. */
+  competitorResults: boolean;
+}
+
+export const defaultSchedule: ScheduleSettings = {
+  toleranceMinutes: 5,
+  maxIntervalMinutes: 10,
+  matchMinutes: 20,
+  rosterDeadlineHours: 2,
+  checkInMinutes: 0,
+  competitorResults: false,
+};
+
+/** D14: squad parameters of a Clubs championship (null means no limit). */
+export interface ClubsRules {
+  minOnField: number | null;
+  minRoster: number | null;
+  maxRoster: number | null;
+  goalkeeperRequired: boolean;
+  transferWindowStart: string | null;
+  transferWindowEnd: string | null;
+  /** D17: match sheets and individual rankings (off by default). */
+  individualStats: boolean;
+}
+
+export const defaultClubsRules: ClubsRules = {
+  minOnField: null,
+  minRoster: null,
+  maxRoster: null,
+  goalkeeperRequired: false,
+  transferWindowStart: null,
+  transferWindowEnd: null,
+  individualStats: false,
+};
+
+/** D14: a Clubs team (registered by the organizer). */
+export interface Team {
+  id: string;
+  name: string;
+  shortName: string;
+  primaryColor: string;
+  secondaryColor: string | null;
+  platformId: string;
+  crestPath: string | null;
+  isDemo: boolean;
+  isArchived: boolean;
+}
+
+export type PlayerPosition = 'Goalkeeper' | 'Defender' | 'Midfielder' | 'Forward';
+export type RosterRole = 'Player' | 'Captain' | 'ViceCaptain';
+
+/** Permanent Pro Clubs squad: the player is linked to one team at a time in the register. */
+export interface TeamMember {
+  id: string;
+  teamId: string;
+  participantId: string;
+  name: string;
+  photoPath: string | null;
+  position: PlayerPosition;
+  role: RosterRole;
+  joinedAt: string;
+}
+
+export interface RosterEntry {
+  id: string;
+  teamId: string;
+  participantId: string;
+  name: string;
+  photoPath: string | null;
+  position: PlayerPosition;
+  role: RosterRole;
+  joinedAt: string;
+  leftAt: string | null;
+}
+
+/** D17: one player in the lineup of a match sheet. */
+export interface SheetLine {
+  participantId: string;
+  teamId: string;
+  goals: number;
+  assists: number;
+  goalkeeper: boolean;
+}
+
+export interface MatchSheet {
+  matchId: string;
+  lines: SheetLine[];
+  homeOwnGoals: number;
+  awayOwnGoals: number;
+  manOfTheMatchId: string | null;
+  updatedAt: string;
+  /** False when the score changed after the sheet: it stays out of the rankings until fixed. */
+  consistent: boolean;
+}
+
+export interface IndividualPlayer {
+  participantId: string;
+  name: string;
+  teamId: string;
+  team: string;
+  matches: number;
+  goals: number;
+  assists: number;
+  manOfTheMatch: number;
+}
+
+export interface GoalkeeperRank {
+  participantId: string;
+  name: string;
+  teamId: string;
+  team: string;
+  matches: number;
+  goalsConceded: number;
+  average: number;
+}
+
+export interface AllStar {
+  participantId: string;
+  name: string;
+  position: PlayerPosition;
+}
+
+export interface IndividualStats {
+  enabled: boolean;
+  players: IndividualPlayer[];
+  goalkeepers: GoalkeeperRank[];
+  suggestion: AllStar[];
+  /** The organizer's adjustment; null while the suggestion is used. */
+  selection: AllStar[] | null;
+  inconsistentMatchIds: string[];
+}
+
+export interface MatchEligibility {
+  matchId: string;
+  teamId: string;
+  eligible: string[];
+  notEligible: string[];
+}
+
+export interface TeamHistory {
+  seasonId: string;
+  season: string;
+  teamId: string;
+  team: string;
+  role: RosterRole;
+  joinedAt: string;
+  leftAt: string | null;
+}
+
+export interface GridMatch {
+  id: string;
+  home: string;
+  away: string;
+  round: number;
+  groupName: string | null;
+}
+
+export interface GridPlan {
+  slots: { number: number; start: string; end: string; matches: GridMatch[] }[];
+  end: string;
+  fits: boolean;
+  issues: string[];
+  matchMinutes: number;
+  applied: boolean;
+}
+
+/** D13: optional squad restrictions of an Ultimate Team championship. */
+export interface SquadRules {
+  maxSquadOverall?: number | null;
+  maxPlayersAboveOverall?: number | null;
+  aboveOverall?: number | null;
+  rarity?: string | null;
+  league?: string | null;
+  nationality?: string | null;
+  freeText?: string | null;
+}
 
 export interface ScoringRules {
   pointsWin: number;
@@ -153,6 +358,8 @@ export interface DivisionConfig {
   clubPool?: string[] | null;
   /** Entry fee per player, in cents (prize: champion 50%, runner-up 30%, administration 20%). */
   entryFeeCents?: number | null;
+  /** E3 tiered pool: highest stars of this competition's band; null = 5★. */
+  maximumStarsTenths?: number | null;
 }
 
 export interface Registration {
@@ -192,6 +399,13 @@ export interface Season {
   clonedFromSeasonId: string | null;
   category: CompetitionCategory;
   finishedAt: string | null;
+  modality: Modality;
+  squadRules: SquadRules | null;
+  eventType: EventType;
+  schedule: ScheduleSettings;
+  clubsRules: ClubsRules | null;
+  /** R5 (D21): when true, an eliminated player stays held here until the championship finishes. */
+  keepActiveUntilFinished: boolean;
 }
 
 export interface SeasonSummary {
@@ -205,6 +419,159 @@ export interface SeasonSummary {
   registrations: number;
   frozenAt: string | null;
   isArchived: boolean;
+  modality: Modality;
+  eventType: EventType;
+  /** MVP 3 (D20): event of the championship (a standalone event has the championship's id). */
+  eventId: string;
+  role: CompetitionRole;
+}
+
+// ---------------------------------------------------------------- Events (MVP 3, D20)
+
+export type CompetitionRole = 'Main' | 'Parallel' | 'Division' | 'Final';
+export type EventKind =
+  'Standalone' | 'ParallelIndependent' | 'ParallelWithFinal' | 'Divisions' | 'MixedModality';
+
+export interface EventCompetition {
+  seasonId: string;
+  name: string;
+  edition: string;
+  role: CompetitionRole;
+  modality: Modality;
+  status: SeasonStatus;
+  registrations: number;
+  isArchived: boolean;
+  /** E4: level of a series (1 = Série A). */
+  level: number | null;
+}
+
+export interface LeagueEvent {
+  id: string;
+  name: string;
+  description: string | null;
+  kind: EventKind;
+  isArchived: boolean;
+  createdAt: string;
+  competitions: EventCompetition[];
+  clubPool: ClubPoolMode;
+  /** E4: how many go up and down between series in the next edition. */
+  promotion: number;
+  relegation: number;
+}
+
+// ---------------------------------------------------------------- Finals (MVP 3, E4)
+
+export type NormalizedCriterion =
+  'PointsRate' | 'GoalDifferencePerMatch' | 'GoalsForPerMatch' | 'GriffyRating';
+
+export const criterionLabels: Record<NormalizedCriterion, string> = {
+  PointsRate: 'Aproveitamento de pontos',
+  GoalDifferencePerMatch: 'Saldo de gols por jogo',
+  GoalsForPerMatch: 'Gols marcados por jogo',
+  GriffyRating: 'Griffy Rating da categoria',
+};
+
+/** E6 (DP-52): current Griffy Rating of a competitor in one category (absent = 1500, no matches yet). */
+export interface Rating {
+  participantId: string;
+  rating: number;
+  played: number;
+}
+
+export type ClubConflictRule = 'Mirror' | 'CampaignPriority' | 'ConflictDraw' | 'GeneralRedraw';
+
+export const clubConflictLabels: Record<ClubConflictRule, string> = {
+  Mirror: 'Espelho — cada um leva o clube da sua chave',
+  CampaignPriority: 'Prioridade — melhor campanha fica com o clube; os outros sorteiam',
+  ConflictDraw: 'Sorteio do conflito — todos os envolvidos sorteiam clube novo',
+  GeneralRedraw: 'Novo sorteio geral para todos os finalistas',
+};
+
+export interface QualificationRules {
+  perCompetition: number;
+  bestOf: number;
+  criteria: NormalizedCriterion[];
+  clubConflict: ClubConflictRule;
+  invites: string[];
+}
+
+export interface FinalCandidate {
+  id: string;
+  name: string;
+}
+
+export interface FinalSlot {
+  kind: 'Position' | 'Best' | 'Invite';
+  sourceSeasonId: string | null;
+  source: string | null;
+  number: number;
+  participantId: string | null;
+  name: string | null;
+  substitute: boolean;
+  pending: string | null;
+  tied: FinalCandidate[];
+}
+
+export interface FinalDecision {
+  id: string;
+  kind: 'Decline' | 'PlayoffWinner';
+  participantId: string;
+  name: string;
+  tied: FinalCandidate[];
+  publicNote: string;
+  createdAt: string;
+  isActive: boolean;
+}
+
+export interface EventFinal {
+  seasonId: string;
+  name: string;
+  status: SeasonStatus;
+  rules: QualificationRules;
+  complete: boolean;
+  slots: FinalSlot[];
+  decisions: FinalDecision[];
+  needClub: FinalCandidate[];
+  pendingClubDrawId: string | null;
+}
+
+export interface NextEditionResult {
+  event: LeagueEvent;
+  warnings: string[];
+}
+
+/** E3: how the Real Clubs parallels of an event get their clubs. */
+export type ClubPoolMode = 'Separate' | 'Shared' | 'Tiered';
+
+export const clubPoolLabels: Record<ClubPoolMode, string> = {
+  Separate: 'Separado — cada chave monta o próprio pool',
+  Shared: 'Compartilhado — os mesmos clubes em todas as chaves',
+  Tiered: 'Escalonado — cada chave na sua faixa de estrelas',
+};
+
+export type DistributionMode = 'random' | 'zigzag';
+
+export interface DistributionMember {
+  id: string;
+  name: string;
+  platform: string;
+}
+
+/** E3: verifiable distribution of players between the parallels of an event. */
+export interface Distribution {
+  id: string;
+  eventId: string;
+  status: 'Committed' | 'Confirmed' | 'Cancelled' | 'Superseded';
+  mode: DistributionMode;
+  byPlatform: boolean;
+  players: number;
+  commitment: string;
+  inputsHash: string;
+  createdAt: string;
+  confirmedAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  targets: { seasonId: string; name: string; members: DistributionMember[] }[];
 }
 
 export interface Prize {
@@ -281,7 +648,15 @@ export interface DrawPresentation {
   season: string;
   edition: string;
   gameVersion: string;
-  entrants: { id: string; name: string; platform: string; photoPath: string | null }[];
+  /** UT: team = the player's UT team and its crest. Clubs: team = the captain's name and photo. */
+  entrants: {
+    id: string;
+    name: string;
+    platform: string;
+    photoPath: string | null;
+    team?: string | null;
+    teamImagePath?: string | null;
+  }[];
   clubs: {
     id: string;
     name: string;
@@ -300,6 +675,7 @@ export interface DrawPresentation {
     clubId: string | null;
   }[];
   seed: string | null;
+  modality?: Modality;
 }
 
 export const drawStatusAdminLabels: Record<DrawStatus, string> = {
@@ -339,6 +715,9 @@ export interface Evidence {
   url: string | null;
   createdAt: string;
   expiresAt: string;
+  /** Squad: D13 screenshot of one player's Ultimate Team squad. */
+  kind: 'Result' | 'Squad' | 'Sheet';
+  participantId: string | null;
 }
 
 export interface Match {
@@ -360,6 +739,12 @@ export interface Match {
   tieId: string | null;
   roundName: string | null;
   legs: number;
+  /** D16: kick-off (UTC instant); null when the match has no set time. */
+  scheduledAt: string | null;
+  /** D16: past kick-off + tolerance without a result; the organizer confirms the walkover. */
+  walkoverPending: boolean;
+  /** D18: competitors that checked in (team or participant ids). */
+  checkedIn?: string[] | null;
 }
 
 export interface ClosingCandidate {
@@ -472,4 +857,60 @@ export interface Announcement {
   isActive: boolean;
   isArchived: boolean;
   createdAt: string;
+}
+
+/** ADR-007 / D15: signed link of a team (captain, players) or of a 1x1 participant (competitor). */
+export type InviteKind = 'Captain' | 'Player' | 'Competitor';
+
+export interface Invite {
+  id: string;
+  kind: InviteKind;
+  seasonId: string;
+  teamId: string;
+  team: string;
+  createdAt: string;
+  expiresAt: string;
+  maxUses: number;
+  revokedAt: string | null;
+  active: boolean;
+  fromCaptain: boolean;
+  received: number;
+}
+
+export interface InviteCreated {
+  invite: Invite;
+  link: string;
+}
+
+export type SubmissionKind =
+  'PlayerRegistration' | 'TeamCrest' | 'TeamProfile' | 'CheckIn' | 'MatchResult' | 'PlayerInvite';
+
+export type InboxStatus = 'Pending' | 'Approved' | 'Rejected';
+
+export type ResultAgreement = 'OneSide' | 'Agree' | 'Diverge';
+
+export interface InboxItem {
+  id: string;
+  kind: SubmissionKind;
+  inviteId: string;
+  teamId: string;
+  team: string;
+  status: InboxStatus;
+  reason: string | null;
+  payload: Record<string, unknown>;
+  hasImage: boolean;
+  submittedAt: string;
+  pulledAt: string;
+  decidedAt: string | null;
+  automatic: boolean;
+  match: string | null;
+  agreement: ResultAgreement | null;
+  warnings: string[] | null;
+}
+
+export interface PullResult {
+  received: number;
+  refused: number;
+  alreadyHere: number;
+  applied: number;
 }

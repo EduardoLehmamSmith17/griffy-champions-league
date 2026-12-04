@@ -35,7 +35,9 @@ public sealed record PublicMatch(
     Guid? WalkoverWinnerId,
     string? TieId,
     string? RoundName,
-    IReadOnlyList<PublicResultEvent> History);
+    IReadOnlyList<PublicResultEvent> History,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DateTimeOffset? ScheduledAt = null);
 
 public sealed record PublicResultEvent(int Sequence, string Type, int? HomeGoals, int? AwayGoals, Guid? ShootoutWinnerId, string? PublicReason, DateTimeOffset RecordedAt);
 
@@ -87,7 +89,8 @@ public static class PublicResultsBuilder
                 m.Id, m.SeasonId, m.DivisionId, m.Stage.ToString(), m.GroupName, m.Round, m.Leg, m.Deadline, m.HomeId, m.AwayId,
                 m.State.ToString(), official?.HomeGoals, official?.AwayGoals, official?.ShootoutWinnerId, official?.WalkoverWinnerId,
                 m.TieId, ties.GetValueOrDefault((m.DivisionId, m.TieId ?? string.Empty))?.RoundName,
-                m.Events.Select(e => new PublicResultEvent(e.Sequence, e.Type.ToString(), e.HomeGoals, e.AwayGoals, e.ShootoutWinnerId, e.PublicReason, e.RecordedAt)).ToList());
+                m.Events.Select(e => new PublicResultEvent(e.Sequence, e.Type.ToString(), e.HomeGoals, e.AwayGoals, e.ShootoutWinnerId, e.PublicReason, e.RecordedAt)).ToList(),
+                m.ScheduledAt);
         }).ToList();
 
         var penalties = await db.PointPenalties.AsNoTracking().Where(x => seasonIds.Contains(x.SeasonId)).ToListAsync(ct);

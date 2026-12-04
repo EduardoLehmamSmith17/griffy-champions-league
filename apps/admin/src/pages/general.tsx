@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, CircleAlert, Upload } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, Field, PageHeader, TextInput } from '@griffy/ui';
+import { Badge, Button, Card, EmptyState, Field, PageHeader, TextArea, TextInput } from '@griffy/ui';
 import {
   apiFetch,
   fieldError,
@@ -13,11 +13,12 @@ import {
 } from '../api';
 import { ErrorMessage } from '../components';
 import type { AdminPage } from '../navigation';
+import { useFlaggedTerms } from '../queries';
 
 function useApiHealth() {
   return useQuery({
     queryKey: ['health'],
-    queryFn: () => apiFetch<{ status: string }>('/api/health'),
+    queryFn: () => apiFetch<{ status: string; environment?: string }>('/api/health'),
     retry: false,
   });
 }
@@ -60,6 +61,7 @@ export function SettingsPage({ page }: { page: AdminPage }) {
       <PageHeader eyebrow="Administração" title={page.label} description={page.description} />
       <div className="grid gap-4 lg:grid-cols-2">
         <BrandCard />
+        <FlaggedTermsCard />
         <Card>
           <h2 className="font-display text-lg font-semibold">Token local da API</h2>
           {isTokenAutomatic() ? (
@@ -134,6 +136,7 @@ interface Brand {
   tagline: string | null;
   instagram: string | null;
   logoPath: string | null;
+  contactEmail: string | null;
 }
 
 /**
@@ -151,7 +154,13 @@ function BrandCard() {
     );
   return (
     <BrandForm
-      key={[brand.data.leagueName, brand.data.tagline, brand.data.instagram, brand.data.logoPath].join('|')}
+      key={[
+        brand.data.leagueName,
+        brand.data.tagline,
+        brand.data.instagram,
+        brand.data.logoPath,
+        brand.data.contactEmail,
+      ].join('|')}
       initial={brand.data}
     />
   );
@@ -161,12 +170,18 @@ function BrandForm({ initial }: { initial: Brand }) {
   const [leagueName, setLeagueName] = useState(initial.leagueName);
   const [tagline, setTagline] = useState(initial.tagline ?? '');
   const [instagram, setInstagram] = useState(initial.instagram ?? '');
+  const [contactEmail, setContactEmail] = useState(initial.contactEmail ?? '');
   const save = useMutation({
     meta: { success: 'saved' },
     mutationFn: () =>
       apiFetch<Brand>('/api/settings/brand', {
         method: 'PUT',
-        json: { leagueName, tagline: tagline.trim() || null, instagram: instagram.trim() || null },
+        json: {
+          leagueName,
+          tagline: tagline.trim() || null,
+          instagram: instagram.trim() || null,
+          contactEmail: contactEmail.trim() || null,
+        },
       }),
   });
   const logo = useMutation({
@@ -260,10 +275,70 @@ function BrandForm({ initial }: { initial: Brand }) {
             onChange={(e) => setInstagram(e.target.value)}
           />
         </Field>
+        <Field
+          label="E-mail para pedidos de dados (opcional)"
+          htmlFor="brand-email"
+          hint="Fica público na página Privacidade do site, junto com o Instagram (LGPD: exportar ou excluir dados)."
+          error={fieldError(save.error, 'contactEmail')}
+        >
+          <TextInput
+            id="brand-email"
+            type="email"
+            maxLength={254}
+            value={contactEmail}
+            onChange={(e) => setContactEmail(e.target.value)}
+          />
+        </Field>
         <ErrorMessage error={save.error} />
         <div>
           <Button type="submit" disabled={save.isPending}>
             Salvar marca
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+/** E8: words flagged in names (offensive). Only a warning in Participantes and in the queue; nothing is refused. */
+function FlaggedTermsCard() {
+  const terms = useFlaggedTerms();
+  if (!terms.data) return <ErrorMessage error={terms.error} />;
+  return <FlaggedTermsForm key={terms.data.join('|')} initial={terms.data} />;
+}
+
+function FlaggedTermsForm({ initial }: { initial: string[] }) {
+  const queryClient = useQueryClient();
+  const [text, setText] = useState(initial.join('\n'));
+  const save = useMutation({
+    meta: { success: 'saved' },
+    mutationFn: () =>
+      apiFetch<{ terms: string[] }>('/api/settings/flagged-terms', {
+        method: 'PUT',
+        json: { terms: text.split('\n') },
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['flagged-terms'] }),
+  });
+  return (
+    <Card>
+      <h2 className="font-display text-lg font-semibold">Nomes sinalizados</h2>
+      <p className="mt-1 text-sm text-charcoal-300">
+        Uma palavra por linha. Nomes de jogadores, times e envios da fila que contêm uma delas aparecem com um
+        aviso (acentos, maiúsculas e trocas como 4 por A são ignorados). Nada é recusado automaticamente.
+      </p>
+      <form
+        className="mt-3 flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <Field label="Palavras" htmlFor="flagged-terms" error={fieldError(save.error, 'flaggedTerms')}>
+          <TextArea id="flagged-terms" rows={5} value={text} onChange={(e) => setText(e.target.value)} />
+        </Field>
+        <div>
+          <Button type="submit" disabled={save.isPending}>
+            Salvar lista
           </Button>
         </div>
       </form>

@@ -20,6 +20,53 @@ export const competitionCategorySchema = z.enum(['Main', 'Cup', 'Friendly']);
 export const formatSchema = z.enum(['League', 'Groups', 'Knockout', 'GroupsThenKnockout']);
 export const platformPolicySchema = z.enum(['SamePlatform', 'CompatiblePlatforms', 'Free']);
 export const clubAllocationSchema = z.enum(['DrawFromStarPool', 'AutomaticByStars', 'Manual']);
+/** D12. Absent in the JSON for real clubs (MVP 1 shape), so older sites keep reading the data. */
+export const modalitySchema = z.enum(['RealClubs', 'UltimateTeam', 'Clubs']);
+export type Modality = z.infer<typeof modalitySchema>;
+
+const overall = z.number().int().min(40).max(99);
+/** D13: optional squad restrictions of an Ultimate Team championship (checked by squad screenshots). */
+export const squadRulesSchema = z.strictObject({
+  maxSquadOverall: overall.nullable(),
+  maxPlayersAboveOverall: z.number().int().min(0).max(23).nullable(),
+  aboveOverall: overall.nullable(),
+  rarity: z.string().min(1).max(120).nullable(),
+  league: z.string().min(1).max(120).nullable(),
+  nationality: z.string().min(1).max(120).nullable(),
+  freeText: z.string().min(1).max(1000).nullable(),
+});
+export type SquadRules = z.infer<typeof squadRulesSchema>;
+
+/** D16. Absent for long real clubs championships with the default schedule (MVP 1 shape). */
+export const eventTypeSchema = z.enum(['MultiDay', 'ShortTournament']);
+export type EventType = z.infer<typeof eventTypeSchema>;
+
+export const publicScheduleSchema = z.strictObject({
+  eventType: eventTypeSchema,
+  toleranceMinutes: z.number().int().min(0).max(120),
+  maxIntervalMinutes: z.number().int().min(0).max(60),
+  matchMinutes: z.number().int().min(5).max(180),
+  rosterDeadlineHours: z.number().int().min(0).max(168),
+  /** D18: check-in opens this many minutes before kick-off (absent = no check-in). */
+  checkInMinutes: z.number().int().min(5).max(240).optional(),
+  /** D18: captains/participants send results through their link (absent = only the organizer). */
+  competitorResults: z.literal(true).optional(),
+});
+export type PublicSchedule = z.infer<typeof publicScheduleSchema>;
+
+const squadSize = z.number().int().min(1).max(40);
+/** D14: squad parameters of a Clubs championship (null means no limit). */
+export const clubsRulesSchema = z.strictObject({
+  minOnField: z.number().int().min(1).max(11).nullable(),
+  minRoster: squadSize.nullable(),
+  maxRoster: squadSize.nullable(),
+  goalkeeperRequired: z.boolean(),
+  transferWindowStart: z.iso.date().nullable(),
+  transferWindowEnd: z.iso.date().nullable(),
+  /** D17: present (true) only when the championship publishes individual statistics. */
+  individualStats: z.literal(true).optional(),
+});
+export type ClubsRules = z.infer<typeof clubsRulesSchema>;
 
 export const publicSeasonSchema = z.strictObject({
   id: z.uuid(),
@@ -105,6 +152,10 @@ export const publicSeasonSchema = z.strictObject({
         .optional(),
     }),
   ),
+  modality: z.enum(['UltimateTeam', 'Clubs']).optional(),
+  squadRules: squadRulesSchema.optional(),
+  schedule: publicScheduleSchema.optional(),
+  clubsRules: clubsRulesSchema.optional(),
 });
 
 export const publicSeasonsSchema = z.strictObject({
@@ -118,6 +169,74 @@ export type PublicSeasons = z.infer<typeof publicSeasonsSchema>;
 
 export function parseSeasons(data: unknown): PublicSeasons {
   return publicSeasonsSchema.parse(data);
+}
+
+/** Modality of a published championship: real clubs when the field is absent. */
+export function seasonModality(season: { modality?: Modality | undefined }): Modality {
+  return season.modality ?? 'RealClubs';
+}
+
+export const modalityLabels: Record<Modality, string> = {
+  RealClubs: 'Clubes reais',
+  UltimateTeam: 'Ultimate Team',
+  Clubs: 'Clubs (Pro Clubs)',
+};
+
+/** D13: squad restrictions in plain words (same lines as the regulation). Empty rules mean a free squad. */
+export function squadRuleLines(rules: SquadRules | undefined | null): string[] {
+  if (!rules) return ['Elenco livre: sem restrições de overall, raridade, liga ou nacionalidade.'];
+  const lines: string[] = [];
+  if (rules.maxSquadOverall != null)
+    lines.push(`Overall máximo do elenco: ${String(rules.maxSquadOverall)}.`);
+  if (rules.maxPlayersAboveOverall != null && rules.aboveOverall != null)
+    lines.push(
+      `No máximo ${String(rules.maxPlayersAboveOverall)} jogador(es) com overall acima de ${String(rules.aboveOverall)}.`,
+    );
+  if (rules.rarity) lines.push(`Raridade: ${rules.rarity}.`);
+  if (rules.league) lines.push(`Liga: ${rules.league}.`);
+  if (rules.nationality) lines.push(`Nacionalidade: ${rules.nationality}.`);
+  if (rules.freeText) lines.push(rules.freeText);
+  return lines.length > 0 ? lines : squadRuleLines(null);
+}
+
+export const eventTypeLabels: Record<EventType, string> = {
+  MultiDay: 'Evento longo',
+  ShortTournament: 'Tiro curto',
+};
+
+/** D16: the schedule of a season; long event with default values when absent. */
+export function seasonSchedule(season: { schedule?: PublicSchedule | undefined }): PublicSchedule {
+  return (
+    season.schedule ?? {
+      eventType: 'MultiDay',
+      toleranceMinutes: 5,
+      maxIntervalMinutes: 10,
+      matchMinutes: 20,
+      rosterDeadlineHours: 2,
+    }
+  );
+}
+
+const brDate = (iso: string) => iso.split('-').reverse().join('/');
+
+/** D14: squad parameters in plain words (same lines as the regulation). */
+export function clubsRuleLines(rules: ClubsRules | undefined | null): string[] {
+  if (!rules) return [];
+  const lines: string[] = [];
+  if (rules.minOnField != null) lines.push(`Mínimo em campo: ${String(rules.minOnField)} jogadores.`);
+  if (rules.minRoster != null && rules.maxRoster != null)
+    lines.push(`Elenco de ${String(rules.minRoster)} a ${String(rules.maxRoster)} jogadores.`);
+  else if (rules.minRoster != null) lines.push(`Elenco mínimo: ${String(rules.minRoster)} jogadores.`);
+  else if (rules.maxRoster != null) lines.push(`Elenco máximo: ${String(rules.maxRoster)} jogadores.`);
+  if (rules.goalkeeperRequired) lines.push('Goleiro obrigatório no elenco.');
+  if (rules.transferWindowStart && rules.transferWindowEnd)
+    lines.push(
+      `Janela de transferências: ${brDate(rules.transferWindowStart)} a ${brDate(rules.transferWindowEnd)}.`,
+    );
+  lines.push('Cada jogador defende um único time por campeonato.');
+  if (rules.individualStats)
+    lines.push('Estatísticas individuais: súmula com escalação, gols, assistências e craque da partida.');
+  return lines;
 }
 
 export const tieBreakerLabels: Record<z.infer<typeof tieBreakerSchema>, string> = {
