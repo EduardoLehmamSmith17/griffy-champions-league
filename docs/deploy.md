@@ -199,6 +199,21 @@ errado, na ordem:
    de novo para regravar os JSONs no formato antigo.
 5. Registre o que aconteceu em `docs/roadmap.md` e abra uma correção com teste antes de tentar de novo.
 
+### 8.2 Plano de rollback do MVP 3 (eventos, finais, rankings, LGPD)
+
+O MVP 3 vai junto com o MVP 2 e fica atrás da flag `Features:Events` (ADR-010, desligada por padrão em
+`appsettings.json`). Se algo der errado depois de ligar a flag, na ordem:
+
+1. **Desligar a flag** (o mais rápido): `Features:Events = false` nos user-secrets do perfil Production, reinicie a
+   API e publique de novo. O site deixa de mostrar Eventos, Ao vivo e Rankings e o `events.json` deixa de ser
+   publicado; tabelas, jogos, Hall da Fama e perfis continuam como no MVP 2.
+2. **Banco**: as migrations do MVP 3 (`Events` até `PrivacyAndRetention`) só acrescentam tabelas e colunas. A única
+   escrita em dados existentes é a de `Events`, que cria um evento avulso para cada campeonato (mesmo id) e não muda
+   resultados. **Não** reverta migration em produção; com a flag desligada nada disso aparece.
+3. **Retenção (E8)**: o `RetentionWorker` apaga provas 180 dias após o fim do campeonato e roda ao iniciar a API.
+   Antes do primeiro start em produção, confirme o backup do passo 13.2.1; arquivos apagados só voltam pelo backup.
+4. **Site e API**: mesmo caminho do 8.1 (deploy anterior do Pages e commit anterior da `main`).
+
 ## 9. Limites do plano gratuito (plano de uso)
 
 Confira os valores atuais nos painéis; os números abaixo são a referência usada no planejamento.
@@ -376,7 +391,7 @@ espera a sua confirmação explícita.
 
 1. Neon → *Branches* → apague a branch `mvp2` antiga e crie de novo a partir da principal (dados de hoje).
 2. Atualize `ConnectionStrings:Postgres` do Staging com o host novo, se ele mudou.
-3. Na branch `mvp2`: `.	ools\migrate-production.ps1 -Target Mvp2` (palavra `MIGRAR-MVP2`). Todas as migrations do
+3. Na branch `mvp2`: `.\tools\migrate-production.ps1 -Target Mvp2` (palavra `MIGRAR-MVP2`). Todas as migrations do
    MVP 2 são aditivas, mais a remoção da chave estrangeira `FK_invites_teams_TeamId` (convites de participante).
 4. Rode a API no perfil Staging e confira, campeonato por campeonato, que tabelas, jogos, Hall da Fama e perfis
    antigos estão idênticos aos do site de produção (todos viram "Clubes reais").
@@ -385,7 +400,7 @@ espera a sua confirmação explícita.
 6. Siga o [roteiro de teste](roteiro-de-teste.md), seções 10 a 10.8.
 
 **Teste de restauração (a cada release, E8):** baixe o dump mais recente do bucket `griffy-backups` e rode
-`.	oolsestore.ps1 -File <arquivo>` numa base local; confira que a contagem de participantes e partidas bate com o
+`.\tools\restore.ps1 -File <arquivo>` numa base local; confira que a contagem de participantes e partidas bate com o
 admin antes de seguir.
 
 ### 13.2 Release (só depois do ensaio ok e da sua confirmação, nesta ordem)
@@ -394,7 +409,7 @@ admin antes de seguir.
 2. Na `mvp2`, volte `Release:Channel` para `stable` (e ajuste o teste
    `Repository_defaults_to_the_preview_channel_on_the_mvp2_branch`). Marque o PR `mvp2 → main` como pronto, espere o
    CI verde e faça o merge.
-3. Migrations em produção: `.	ools\migrate-production.ps1` (perfil Production, na `main`).
+3. Migrations em produção: `.\tools\migrate-production.ps1` (perfil Production, na `main`).
 4. Worker e Turnstile: seção 12 (passos 1 a 10).
 5. Publique pelo admin (perfil Production) e confira o site: início, campeonato, Hall da Fama, um perfil e `/convite`
    com um link de teste.

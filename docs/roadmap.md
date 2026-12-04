@@ -362,7 +362,7 @@ produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo f
 | E7 | Escala do site público | Concluído em 03/12/2026 (DP-T08); teste de carga roda no staging, no E10 |
 | E8 | Segurança e LGPD | Concluído em 03/12/2026 (DP-53 a DP-56) |
 | E9 | Integração com o MVP 2 | Concluído em 03/12/2026: categoria = modalidade; evento misto UT + Pro Clubs e inscrição por link com R1–R9 testados |
-| E10 | Ensaio de release e publicação (junto com o M10) | Próximo |
+| E10 | Ensaio de release e publicação (junto com o M10) | Ensaio local concluído em 03/12/2026 (suíte verde, migrations do zero, revisão de segurança sem achados, rollback 8.2); passos de produção aguardam o organizador |
 | B0–B6 | Parte B (admin na web, moderadores) | Aguardando aprovação explícita |
 
 ### Regras de participação (R1–R9, implementação no E2)
