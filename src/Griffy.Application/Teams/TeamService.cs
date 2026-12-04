@@ -248,7 +248,11 @@ public sealed class TeamService(IAppDbContext db, AssetService assets, TimeProvi
     /// Registration of teams in a Clubs championship (decided on 03/12/2026): each newly registered team brings its
     /// current permanent squad, with captain and vice. Teams that already have a squad there are left alone.
     /// </summary>
-    public async Task SeedRostersAsync(Guid seasonId, CancellationToken ct)
+    /// <param name="substituteTeams">
+    /// DP-57: teams that reached a final through a slot passed on to them. Their players who already play another
+    /// Pro Clubs championship are allowed in both (exempt from R1 in this one).
+    /// </param>
+    public async Task SeedRostersAsync(Guid seasonId, CancellationToken ct, IReadOnlySet<Guid>? substituteTeams = null)
     {
         var season = await db.Seasons.AsNoTracking().FirstOrDefaultAsync(s => s.Id == seasonId, ct);
         if (season is null || season.Modality != Modality.Clubs || season.Status is SeasonStatus.Finished or SeasonStatus.Archived)
@@ -261,12 +265,24 @@ public sealed class TeamService(IAppDbContext db, AssetService assets, TimeProvi
         var entries = await db.RosterEntries.Where(e => e.SeasonId == seasonId).ToListAsync(ct);
         var members = await db.TeamMembers.AsNoTracking().Where(m => teamIds.Contains(m.TeamId) && m.LeftAt == null).ToListAsync(ct);
         var now = clock.GetUtcNow();
+        var seeded = new List<RosterEntry>();
         foreach (var teamId in teamIds)
         {
             foreach (var entry in TeamMembership.SeedRoster(season, rules, entries, teamId, members.Where(m => m.TeamId == teamId).ToList(), now))
             {
                 db.RosterEntries.Add(entry);
                 entries.Add(entry);
+                seeded.Add(entry);
+            }
+        }
+
+        var fromSubstitutes = seeded.Where(e => substituteTeams?.Contains(e.TeamId) == true).ToList();
+        if (fromSubstitutes.Count > 0)
+        {
+            var elsewhere = await guard.ActiveElsewhereAsync(season.Modality, fromSubstitutes.Select(e => e.ParticipantId).ToList(), new HashSet<Guid> { season.Id }, ct);
+            foreach (var entry in fromSubstitutes.Where(e => elsewhere.ContainsKey(e.ParticipantId)))
+            {
+                entry.ExemptFromParticipationRules();
             }
         }
 

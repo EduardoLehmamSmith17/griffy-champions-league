@@ -152,8 +152,9 @@ public sealed class ParticipationGuard(IAppDbContext db, TimeProvider clock)
             var competitors = season.Divisions.SelectMany(d => d.Registrations).Select(r => r.ParticipantId).ToHashSet();
             if (season.Modality == Modality.Clubs)
             {
+                // DP-57: an exempt entry (substitute team of a final) never holds the player under R1.
                 result[season.Id].AddRange(db.RosterEntries.Local
-                    .Where(e => e.SeasonId == season.Id && e.LeftAt == null && competitors.Contains(e.TeamId))
+                    .Where(e => e.SeasonId == season.Id && e.LeftAt == null && !e.ParticipationExempt && competitors.Contains(e.TeamId))
                     .Select(e => new SeasonMember(e.ParticipantId, e.TeamId)));
             }
             else

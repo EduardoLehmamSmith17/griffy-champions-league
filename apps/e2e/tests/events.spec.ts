@@ -144,11 +144,13 @@ test('navigates event → competition → match and back', async ({ page, isMobi
   await page.getByRole('link', { name: 'Griffy Cup Dezembro' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Griffy Cup Dezembro' })).toBeVisible();
   await expect(page.getByTestId('event-numbers')).toContainText('Gols');
+  await expect(page.getByTestId('event-rankings').getByRole('link')).toHaveCount(1);
   await checkPage(page);
 
   await page.getByTestId('event-competition').getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Griffy Champions League · Temporada 1');
   await checkPage(page);
+  await expect(page.getByTestId('competition-links')).toContainText('Regulamento deste campeonato');
   await page.getByTestId('game').first().getByRole('link', { name: '2 x 1' }).click();
 
   await expect(page.getByTestId('match-score')).toHaveText('2 x 1');

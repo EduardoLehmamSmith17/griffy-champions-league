@@ -109,6 +109,24 @@ export function CompetitionPage() {
         before={<Breadcrumb event={eventOf(events.data?.events ?? [], season.id)} season={season} />}
         actions={<FollowButton kind="seasons" id={season.id} name={season.name} />}
       />
+      <nav
+        aria-label="Mais deste campeonato"
+        className="mt-4 flex flex-wrap gap-3 text-sm"
+        data-testid="competition-links"
+      >
+        <a
+          href={`/regulamento?campeonato=${encodeURIComponent(season.id)}`}
+          className="text-gold-300 hover:underline"
+        >
+          Regulamento deste campeonato
+        </a>
+        <Link to="/transparencia" className="text-gold-300 hover:underline">
+          Transparência (sorteios e correções)
+        </Link>
+        <Link to="/rankings" className="text-gold-300 hover:underline">
+          Rankings
+        </Link>
+      </nav>
       {games.length > 0 ? (
         <section className="mt-6" aria-labelledby="competition-games">
           <h2 id="competition-games" className="mb-3 font-display text-2xl font-semibold">

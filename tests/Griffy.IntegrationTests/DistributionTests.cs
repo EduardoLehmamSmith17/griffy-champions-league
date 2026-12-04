@@ -133,9 +133,43 @@ public sealed class DistributionTests(ApiWithDatabase api) : IClassFixture<ApiWi
         assigned.Count(s => s == 40).ShouldBe(4);
     }
 
-    private async Task<(Guid Event, Guid A, Guid B)> EventWithParallelsAsync(HttpClient client, string prefix, ClubPoolMode pool = ClubPoolMode.Separate)
+    [Fact]
+    public async Task Ultimate_Team_parallels_are_distributed_with_the_same_rules()
     {
-        var first = await SeasonAsync(client, $"{prefix} Chave A");
+        // E9: the distribution works per modality; Ultimate Team needs a UT team for the version, like a manual registration.
+        var client = api.Client();
+        var (cup, a, b) = await EventWithParallelsAsync(client, "Dst6", modality: Modality.UltimateTeam);
+        var players = await PlayersAsync(client, "Dst6", 4);
+        var fc27 = (await api.ReadAsync<List<GameVersionDto>>(await client.GetAsync("/api/game-versions", Ct))).Single(v => v.ShortName == "FC 27").Id;
+
+        var withoutTeam = await client.PostAsJsonAsync($"/api/events/{cup}/distributions",
+            new DistributionInput(GriffyDistribution.ZigZag, false, [.. players.Select(p => new DistributionEntry(p, null))]), ApiWithDatabase.Json, Ct);
+        if (withoutTeam.IsSuccessStatusCode)
+        {
+            var draft = await api.ReadAsync<DistributionDto>(withoutTeam);
+            (await client.PostAsync($"/api/events/{cup}/distributions/{draft.Id}/confirm", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            (await client.PostAsJsonAsync($"/api/events/{cup}/distributions/{draft.Id}/cancel", new { reason = "Faltava time UT." }, ApiWithDatabase.Json, Ct)).EnsureSuccessStatusCode();
+        }
+
+        (await RegistrationsAsync(client, a)).ShouldBeEmpty(); // all or nothing
+
+        for (var i = 0; i < players.Count; i++)
+        {
+            (await client.PutAsJsonAsync($"/api/participants/{players[i]}/ultimate-teams/{fc27}", new UltimateTeamInput($"Dst6 UT {i + 1}"), ApiWithDatabase.Json, Ct))
+                .EnsureSuccessStatusCode();
+        }
+
+        var prepared = await api.ReadAsync<DistributionDto>(await client.PostAsJsonAsync($"/api/events/{cup}/distributions",
+            new DistributionInput(GriffyDistribution.ZigZag, false, [.. players.Select(p => new DistributionEntry(p, null))]), ApiWithDatabase.Json, Ct));
+        (await client.PostAsync($"/api/events/{cup}/distributions/{prepared.Id}/confirm", null, Ct)).EnsureSuccessStatusCode();
+        (await RegistrationsAsync(client, a)).Select(r => r.ParticipantId).ShouldBe([players[0], players[3]]);
+        (await RegistrationsAsync(client, b)).Select(r => r.ParticipantId).ShouldBe([players[1], players[2]]);
+        (await RegistrationsAsync(client, a)).ShouldAllBe(r => r.ClubEditionId == null); // no catalog clubs in UT
+    }
+
+    private async Task<(Guid Event, Guid A, Guid B)> EventWithParallelsAsync(HttpClient client, string prefix, ClubPoolMode pool = ClubPoolMode.Separate, Modality modality = Modality.RealClubs)
+    {
+        var first = await SeasonAsync(client, $"{prefix} Chave A", modality);
         var cup = await api.ReadAsync<EventDto>(await client.PostAsJsonAsync("/api/events", new EventInput($"{prefix} Cup", null, pool), ApiWithDatabase.Json, Ct));
         cup.ClubPool.ShouldBe(pool);
         (await client.PostAsJsonAsync($"/api/events/{cup.Id}/competitions", new AttachInput(first.Id), ApiWithDatabase.Json, Ct)).EnsureSuccessStatusCode();
@@ -144,11 +178,11 @@ public sealed class DistributionTests(ApiWithDatabase api) : IClassFixture<ApiWi
         return (cup.Id, first.Id, both.Competitions.Single(c => c.SeasonId != first.Id).SeasonId);
     }
 
-    private async Task<SeasonDto> SeasonAsync(HttpClient client, string name)
+    private async Task<SeasonDto> SeasonAsync(HttpClient client, string name, Modality modality = Modality.RealClubs)
     {
         var fc27 = (await api.ReadAsync<List<GameVersionDto>>(await client.GetAsync("/api/game-versions", Ct))).Single(v => v.ShortName == "FC 27").Id;
         return await api.ReadAsync<SeasonDto>(await client.PostAsJsonAsync("/api/seasons",
-            new SeasonInput(name, "Temporada 1", fc27, null, null, null, false, null, null), ApiWithDatabase.Json, Ct));
+            new SeasonInput(name, "Temporada 1", fc27, null, null, null, false, null, null, Modality: modality), ApiWithDatabase.Json, Ct));
     }
 
     private async Task<Guid> Ps5Async(HttpClient client) =>

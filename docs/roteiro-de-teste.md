@@ -286,6 +286,30 @@ Sem o Worker na Cloudflare, teste pelos testes automáticos e pela tela do admin
 4. Regulamento de um campeonato com check-in e resultado pelo link explica a janela e a regra dos placares iguais.
 5. Artes: no Clubs com estatísticas, a artilharia mostra os jogadores (gols da súmula) com o escudo do time.
 
+## 10.9 Eventos, regras e rankings (MVP 3, flag `Features:Events`)
+
+A flag vem ligada no perfil Development. Use só participantes de teste.
+
+1. **Eventos** (Admin → Eventos): crie um evento, anexe dois campeonatos (viram paralelas) e clone uma paralela. Crie
+   outro evento com um campeonato de Ultimate Team e um de Pro Clubs: o tipo vira "Misto por modalidade".
+2. **R1 e R3**: a mesma pessoa em dois campeonatos da mesma modalidade é recusada com "R1"; em UT e Pro Clubs ao mesmo
+   tempo é aceita; o mesmo jogador em dois times do mesmo Pro Clubs é recusado com "R3". Filtre a lista de
+   campeonatos por modalidade.
+3. **Identidade (R6)**: dois cadastros com o mesmo PSN são recusados; em Participantes, unifique um duplicado.
+4. **Distribuição**: no evento com paralelas, distribua por sorteio e por zigue-zague ("ordenar pelo Griffy Rating").
+   Confira o sorteio na Transparência do site. No UT, quem não tem time UT na versão impede a confirmação.
+5. **Final**: encerre as paralelas e confira as vagas automáticas; recuse um classificado e veja a vaga passar ao
+   próximo, com registro público. No Pro Clubs, se a vaga repassada cair num time com jogador ativo em outro
+   campeonato de Pro Clubs, ele joga os dois (DP-57).
+6. **Site**: Eventos (filtros), Ao vivo, página do evento (links "Rankings do evento"), competição (links de
+   regulamento, transparência e rankings) e partida; "Seguir" um jogador e ver o próximo jogo no início; Rankings
+   (categoria, métrica, nível e a fórmula do Griffy Rating).
+7. **Limites gratuitos**: cartão no Painel do admin.
+8. **LGPD** (Admin → Configurações e Participantes): e-mail de contato e nomes sinalizados; exporte e remova os dados
+   de um participante de teste; confira a página Privacidade do site.
+9. **Links**: um convite de jogador do Pro Clubs para quem já joga outro Pro Clubs ativo é recusado na aprovação
+   (R1). Na súmula pelo link, o craque da partida precisa ser de um dos dois times do jogo.
+
 ## 11. Publicação
 
 Siga [deploy.md](deploy.md) (Neon, R2, Pages, segredos e proteção na Cloudflare) e a checklist da seção 7 de lá.

@@ -59,6 +59,11 @@ Mudanças relevantes para o organizador e para quem joga. Formato inspirado em
   provas apagadas 180 dias após o fim do campeonato e lista de nomes sinalizados.
 - **Eventos mistos** (E9): Ultimate Team e Pro Clubs no mesmo evento; a mesma pessoa joga um campeonato de cada
   modalidade, e a inscrição por link segue as mesmas regras R1–R9 das telas do admin.
+- **Final do Pro Clubs com vaga repassada** (DP-57): o jogador que já joga outro Pro Clubs pode jogar os dois.
+- **Atalhos no site**: a página da competição leva ao regulamento dela, à transparência e aos rankings; a do evento
+  abre os rankings do evento por categoria. Lista de campeonatos do admin com filtro por modalidade.
+- **Correções**: o formulário do capitão no site não pede mais cores do time (DP-34); na súmula enviada pelo link,
+  o craque da partida precisa ser de um dos dois times do jogo.
 - **Identidade única** (R6): EA ID, PSN, Xbox e Nintendo pertencem a um só participante; possíveis duplicados
   aparecem em Participantes com o botão "Unificar" (auditado, só para cadastro sem histórico).
 

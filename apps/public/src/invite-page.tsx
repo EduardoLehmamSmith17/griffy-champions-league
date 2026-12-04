@@ -532,8 +532,9 @@ function PlayerLinkForm({ scope }: { scope: Scope }) {
 function TeamProfileForm({ scope, team }: { scope: Scope; team: PublicTeam | null }) {
   const [name, setName] = useState(team?.name ?? '');
   const [shortName, setShortName] = useState(team?.shortName ?? '');
-  const [primary, setPrimary] = useState(team?.primaryColor ?? '#C9A227');
-  const [secondary, setSecondary] = useState(team?.secondaryColor ?? '');
+  // DP-34 (03/12/2026): teams have no color fields to fill; the current colors travel unchanged.
+  const primary = team?.primaryColor ?? '#C9A227';
+  const secondary = team?.secondaryColor ?? null;
   const send = useSend<null>(scope, (turnstileToken) =>
     sendSubmission(scope.inboxUrl, scope.token, turnstileToken, {
       kind: 'TeamProfile',
@@ -565,29 +566,6 @@ function TeamProfileForm({ scope, team }: { scope: Scope; team: PublicTeam | nul
           value={shortName}
           onChange={(e) => setShortName(e.target.value.toUpperCase())}
         />
-      </Field>
-      <Field label="Cor principal" htmlFor="team-primary">
-        <TextInput
-          id="team-primary"
-          type="color"
-          value={primary}
-          onChange={(e) => setPrimary(e.target.value)}
-        />
-      </Field>
-      <Field label="Cor secundária" htmlFor="team-secondary" hint="Opcional">
-        <div className="flex items-center gap-2">
-          <TextInput
-            id="team-secondary"
-            type="color"
-            value={secondary || '#FFFFFF'}
-            onChange={(e) => setSecondary(e.target.value)}
-          />
-          {secondary ? (
-            <Button variant="ghost" onClick={() => setSecondary('')}>
-              Sem
-            </Button>
-          ) : null}
-        </div>
       </Field>
       <div className="flex flex-col gap-2 sm:col-span-2">
         <Button type="submit" disabled={send.isPending}>

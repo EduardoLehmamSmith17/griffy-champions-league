@@ -153,10 +153,16 @@ export function RankingsPage({ page }: { page: PublicPage }) {
   const matches = useMatches();
   const hall = useHallOfFame();
   const nameOf = useNames();
-  const [modality, setModality] = useState<Modality | ''>('');
-  const [level, setLevel] = useState<Level>('career');
-  const [key, setKey] = useState('');
-  const [metric, setMetric] = useState<Metric>('griffyRating');
+  // An event page links here with ?evento=<id>&categoria=<modality>: open that event's ranking. Unknown values
+  // simply match nothing and fall back to the defaults below.
+  const [initial] = useState(() => new URLSearchParams(window.location.search));
+  const fromEvent = initial.get('evento');
+  const [modality, setModality] = useState<Modality | ''>(
+    (Object.keys(modalityLabels) as Modality[]).find((m) => m === initial.get('categoria')) ?? '',
+  );
+  const [level, setLevel] = useState<Level>(fromEvent ? 'event' : 'career');
+  const [key, setKey] = useState(fromEvent ?? '');
+  const [metric, setMetric] = useState<Metric>(fromEvent ? 'points' : 'griffyRating');
 
   const categories = stats.data?.categories ?? [];
   if (stats.isPending) {

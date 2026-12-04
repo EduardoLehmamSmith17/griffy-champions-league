@@ -248,7 +248,10 @@ public sealed class FinalService(IAppDbContext db, TimeProvider clock, SeasonSer
         await db.SaveChangesAsync(ct);
         if (final.Modality == Modality.Clubs)
         {
-            await teams.SeedRostersAsync(final.Id, ct); // R4 for the squads: the finalist teams bring their players
+            // R4 for the squads: the finalist teams bring their players. DP-57: a team that got a slot passed on keeps
+            // the players who already play another Pro Clubs championship (allowed in both).
+            var substitutes = slots.Where(x => x.Filled && x.Substitute).Select(x => x.ParticipantId!.Value).ToHashSet();
+            await teams.SeedRostersAsync(final.Id, ct, substitutes);
         }
     }
 

@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204005247_PrivacyAndRetention";
+    public override string LastMigrationId => "20261204023259_RosterParticipationExempt";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1268,6 +1268,9 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid>("ParticipantId")
                     .HasColumnType("uuid");
+
+                b.Property<bool>("ParticipationExempt")
+                    .HasColumnType("boolean");
 
                 b.Property<int>("Position")
                     .HasColumnType("integer");

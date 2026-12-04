@@ -73,6 +73,8 @@ Detalhes, prompts M0–M10 e estratégia de branch no roteiro do MVP 2 (local, f
 | D18 | Comunicação | Check-in opcional antes das partidas. Calendário `.ics` por time/participante publicado junto do site. Botões "avisar no WhatsApp" com mensagem pronta. Sem serviços pagos de notificação. |
 | D19 | Isolamento do MVP 2 | Desenvolvimento na branch `mvp2` com ambientes de staging próprios (branch `mvp2` do Neon, bucket R2 de staging, prévia do Pages) e release única para produção ao final (prompt M10). O código da `mvp2` roda no canal de release `preview`: a API recusa o perfil Production e qualquer bucket que não seja de staging. |
 
+> **Ajustes do organizador (03/12/2026, prevalecem sobre D13, D14 e D16):** DP-33 (agenda só com tolerância e intervalo entre partidas, do início de uma ao início da próxima; check-in é opção), DP-34 (time sem campos de cor; o jogador fica ligado ao time no cadastro e o elenco é copiado ao inscrever), DP-35 (arquivado sai de tudo), DP-36 (restrições do UT só com overall máximo e raridade) e DP-57 (final do Pro Clubs com vaga repassada). Detalhes em `docs/roadmap.md`.
+
 ## Decisões do MVP 3 (D20–D28)
 
 Regras R1–R9 e etapas E0–E10 resumidas no capítulo "MVP 3" de `docs/roadmap.md` (o roteiro completo fica só na máquina do organizador). ADRs: ADR-008, ADR-009 e ADR-010.

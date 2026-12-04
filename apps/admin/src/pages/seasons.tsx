@@ -91,7 +91,11 @@ export function SeasonsPage({ page }: { page: AdminPage }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
-  const visible = (seasons.data ?? []).filter((s) => showArchived || !s.isArchived);
+  const [modalityFilter, setModalityFilter] = useState<Modality | ''>('');
+  const modalitiesInUse = [...new Set((seasons.data ?? []).map((s) => s.modality))];
+  const visible = (seasons.data ?? []).filter(
+    (s) => (showArchived || !s.isArchived) && (!modalityFilter || s.modality === modalityFilter),
+  );
   const archivedCount = (seasons.data ?? []).filter((s) => s.isArchived).length;
   const selectedSummary = seasons.data?.find((s) => s.id === selected);
 
@@ -132,15 +136,32 @@ export function SeasonsPage({ page }: { page: AdminPage }) {
           description="Crie o primeiro campeonato do zero ou a partir de um modelo."
         />
       ) : null}
-      {archivedCount > 0 ? (
-        <Checkbox
-          id="show-archived"
-          className="mb-3"
-          label={`Mostrar arquivados (${String(archivedCount)})`}
-          checked={showArchived}
-          onChange={(e) => setShowArchived(e.target.checked)}
-        />
-      ) : null}
+      <div className="mb-3 flex flex-wrap items-end gap-4">
+        {modalitiesInUse.length > 1 ? (
+          <Field label="Modalidade" htmlFor="seasons-modality">
+            <Select
+              id="seasons-modality"
+              value={modalityFilter}
+              onChange={(e) => setModalityFilter(e.target.value as Modality | '')}
+            >
+              <option value="">Todas</option>
+              {modalitiesInUse.map((m) => (
+                <option key={m} value={m}>
+                  {modalityLabels[m]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
+        {archivedCount > 0 ? (
+          <Checkbox
+            id="show-archived"
+            label={`Mostrar arquivados (${String(archivedCount)})`}
+            checked={showArchived}
+            onChange={(e) => setShowArchived(e.target.checked)}
+          />
+        ) : null}
+      </div>
       {visible.length > 0 ? (
         <div className="mb-6 flex flex-wrap gap-2" role="list" aria-label="Campeonatos">
           {visible.map((s) => (

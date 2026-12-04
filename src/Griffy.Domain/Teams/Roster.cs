@@ -75,7 +75,15 @@ public sealed class RosterEntry
 
     public DateTimeOffset? LeftAt { get; private set; }
 
+    /// <summary>
+    /// DP-57 (03/12/2026): the player came with a team that reached a final as a substitute (a slot passed on after a
+    /// decline) while already active in another Pro Clubs championship. This entry does not hold the player under R1.
+    /// </summary>
+    public bool ParticipationExempt { get; private set; }
+
     public bool IsActive => LeftAt is null;
+
+    public void ExemptFromParticipationRules() => ParticipationExempt = true;
 
     internal static RosterEntry Create(Guid seasonId, Guid teamId, Guid participantId, PlayerPosition position, DateTimeOffset now) =>
         new() { Id = Guid.CreateVersion7(), SeasonId = seasonId, TeamId = teamId, ParticipantId = participantId, Position = position, JoinedAt = now };

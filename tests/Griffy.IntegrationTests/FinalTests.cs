@@ -7,9 +7,12 @@ using Griffy.Application.Draws;
 using Griffy.Application.Honours;
 using Griffy.Application.Matches;
 using Griffy.Application.Participants;
+using Griffy.Application.Teams;
 using Griffy.Domain.Competition;
+using Griffy.Domain.Competition.Engine;
 using Griffy.Domain.Draw;
 using Griffy.Domain.Participants;
+using Griffy.Domain.Teams;
 using Shouldly;
 
 namespace Griffy.IntegrationTests;
@@ -169,14 +172,68 @@ public sealed class FinalTests(ApiWithDatabase api) : IClassFixture<ApiWithDatab
         (await RegistrationsAsync(client, series[1].SeasonId)).Select(r => r.ParticipantId).Order().ShouldBe(new[] { pb[1], pb[2], pa[2] }.Order());
     }
 
+    [Fact]
+    public async Task A_Pro_Clubs_team_that_gets_a_slot_passed_on_keeps_players_active_elsewhere()
+    {
+        // DP-57 (03/12/2026): a team that reaches the final through a slot passed on keeps the players who already play
+        // another Pro Clubs championship; in the normal flow R1 still holds.
+        var client = api.Client();
+        var (cup, a, _, final) = await EventWithFinalAsync(client, "Fin5", modality: Modality.Clubs);
+        var first = await ProClubsTeamAsync(client, "Fin5 Leões", "F5L");
+        var second = await ProClubsTeamAsync(client, "Fin5 Lobos", "F5B");
+        await PlayAndCloseAsync(client, a, [first.Team, second.Team]);
+        (await RegistrationsAsync(client, final)).Select(r => r.ParticipantId).ShouldBe([first.Team]);
+
+        // The runner-up team joins another Pro Clubs championship once its parallel is over.
+        var other = await SeasonAsync(client, "Fin5 Outra Copa", Modality.Clubs);
+        (await client.PutAsJsonAsync($"/api/seasons/{other}/divisions/{await DivisionAsync(client, other)}/registrations",
+            new[] { new RegistrationDto(second.Team, await Ps5Async(client), null) }, ApiWithDatabase.Json, Ct)).EnsureSuccessStatusCode();
+
+        // The champion declines: the slot passes to the runner-up, whose players stay in both championships.
+        var declined = await api.ReadAsync<FinalDto>(await client.PostAsJsonAsync($"/api/events/{cup}/final/decline",
+            new DeclineInput(first.Team, "Time desfeito."), ApiWithDatabase.Json, Ct));
+        var slot = declined.Slots.Single(s => s.SourceSeasonId == a);
+        slot.ParticipantId.ShouldBe(second.Team);
+        slot.Substitute.ShouldBeTrue();
+        (await RegistrationsAsync(client, final)).Select(r => r.ParticipantId).ShouldBe([second.Team]);
+        var squad = await api.ReadAsync<List<RosterEntryDto>>(await client.GetAsync($"/api/seasons/{final}/roster", Ct));
+        squad.Where(e => e.TeamId == second.Team).Select(e => e.ParticipantId).Order().ShouldBe(second.Players.Order());
+        var elsewhere = await api.ReadAsync<List<RosterEntryDto>>(await client.GetAsync($"/api/seasons/{other}/roster", Ct));
+        elsewhere.Select(e => e.ParticipantId).Order().ShouldBe(second.Players.Order());
+
+        // R1 still holds for a third championship.
+        var third = await SeasonAsync(client, "Fin5 Terceira Copa", Modality.Clubs);
+        var stranger = await api.ReadAsync<TeamDto>(await client.PostAsJsonAsync("/api/teams",
+            new TeamInput("Fin5 Águias", "F5A", null, null, await Ps5Async(client), false), ApiWithDatabase.Json, Ct));
+        (await client.PutAsJsonAsync($"/api/seasons/{third}/divisions/{await DivisionAsync(client, third)}/registrations",
+            new[] { new RegistrationDto(stranger.Id, await Ps5Async(client), null) }, ApiWithDatabase.Json, Ct)).EnsureSuccessStatusCode();
+        var refused = await client.PostAsJsonAsync($"/api/seasons/{third}/roster/{stranger.Id}", new RosterAddInput(second.Players[1], PlayerPosition.Forward), ApiWithDatabase.Json, Ct);
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync(Ct)).ShouldContain("R1");
+    }
+
+    /// <summary>A Pro Clubs team with a permanent squad of two (goalkeeper captain and forward).</summary>
+    private async Task<(Guid Team, List<Guid> Players)> ProClubsTeamAsync(HttpClient client, string name, string code)
+    {
+        var ps5 = await Ps5Async(client);
+        var team = await api.ReadAsync<TeamDto>(await client.PostAsJsonAsync("/api/teams",
+            new TeamInput(name, code, null, null, ps5, false), ApiWithDatabase.Json, Ct));
+        var players = await PlayersAsync(client, name, 2);
+        await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[0]}/pro-clubs", new ProClubsInput(team.Id, PlayerPosition.Goalkeeper), ApiWithDatabase.Json, Ct));
+        var members = await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[1]}/pro-clubs", new ProClubsInput(team.Id, PlayerPosition.Forward), ApiWithDatabase.Json, Ct));
+        var keeper = members.Single(m => m.ParticipantId == players[0]);
+        await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/teams/{team.Id}/members/{keeper.Id}", new RosterUpdateInput(PlayerPosition.Goalkeeper, RosterRole.Captain), ApiWithDatabase.Json, Ct));
+        return (team.Id, players);
+    }
+
     private async Task SetRulesAsync(HttpClient client, Guid cup, ClubConflictRule rule) =>
         (await client.PutAsJsonAsync($"/api/events/{cup}/final/rules", QualificationRules.Default with { ClubConflict = rule }, ApiWithDatabase.Json, Ct)).EnsureSuccessStatusCode();
 
     private async Task<FinalDto> FinalAsync(HttpClient client, Guid cup) => await api.ReadAsync<FinalDto>(await client.GetAsync($"/api/events/{cup}/final", Ct));
 
-    private async Task<(Guid Event, Guid A, Guid B, Guid Final)> EventWithFinalAsync(HttpClient client, string prefix, ClubPoolMode pool = ClubPoolMode.Separate)
+    private async Task<(Guid Event, Guid A, Guid B, Guid Final)> EventWithFinalAsync(HttpClient client, string prefix, ClubPoolMode pool = ClubPoolMode.Separate, Modality modality = Modality.RealClubs)
     {
-        var (cup, a, b) = await EventWithParallelsAsync(client, prefix, pool);
+        var (cup, a, b) = await EventWithParallelsAsync(client, prefix, pool, modality);
         var withFinal = await api.ReadAsync<EventDto>(await client.PostAsJsonAsync($"/api/events/{cup}/final",
             new ParallelInput(a, $"{prefix} Final", "Temporada 1"), ApiWithDatabase.Json, Ct));
         var final = withFinal.Competitions.Single(c => c.Role == CompetitionRole.Final).SeasonId;
@@ -186,9 +243,9 @@ public sealed class FinalTests(ApiWithDatabase api) : IClassFixture<ApiWithDatab
     }
 
     /// <summary>Two parallels in a league of a single round (quick to play).</summary>
-    private async Task<(Guid Event, Guid A, Guid B)> EventWithParallelsAsync(HttpClient client, string prefix, ClubPoolMode pool = ClubPoolMode.Separate)
+    private async Task<(Guid Event, Guid A, Guid B)> EventWithParallelsAsync(HttpClient client, string prefix, ClubPoolMode pool = ClubPoolMode.Separate, Modality modality = Modality.RealClubs)
     {
-        var first = await SeasonAsync(client, $"{prefix} Chave A");
+        var first = await SeasonAsync(client, $"{prefix} Chave A", modality);
         var cup = await api.ReadAsync<EventDto>(await client.PostAsJsonAsync("/api/events", new EventInput($"{prefix} Cup", null, pool), ApiWithDatabase.Json, Ct));
         (await client.PostAsJsonAsync($"/api/events/{cup.Id}/competitions", new AttachInput(first), ApiWithDatabase.Json, Ct)).EnsureSuccessStatusCode();
         var both = await api.ReadAsync<EventDto>(await client.PostAsJsonAsync($"/api/events/{cup.Id}/parallels",
@@ -196,15 +253,19 @@ public sealed class FinalTests(ApiWithDatabase api) : IClassFixture<ApiWithDatab
         return (cup.Id, first, both.Competitions.Single(c => c.SeasonId != first).SeasonId);
     }
 
-    private async Task<Guid> SeasonAsync(HttpClient client, string name)
+    private static readonly ClubsRules SmallSquads = new(MinOnField: 2, MinRoster: 2, MaxRoster: 3, GoalkeeperRequired: true, TransferWindowStart: null, TransferWindowEnd: null);
+
+    private async Task<Guid> SeasonAsync(HttpClient client, string name, Modality modality = Modality.RealClubs)
     {
         var fc27 = (await api.ReadAsync<List<GameVersionDto>>(await client.GetAsync("/api/game-versions", Ct))).Single(v => v.ShortName == "FC 27").Id;
+        var clubsRules = modality == Modality.Clubs ? SmallSquads : null;
         var season = await api.ReadAsync<SeasonDto>(await client.PostAsJsonAsync("/api/seasons",
-            new SeasonInput(name, "Temporada 1", fc27, null, null, null, false, null, null), ApiWithDatabase.Json, Ct));
+            new SeasonInput(name, "Temporada 1", fc27, null, null, null, false, null, null, Modality: modality, ClubsRules: clubsRules), ApiWithDatabase.Json, Ct));
         var division = season.Divisions.Single();
         (await client.PutAsJsonAsync($"/api/seasons/{season.Id}",
             new SeasonInput(season.Name, season.Edition, season.GameVersionId, null, null, null, false, null,
-                [new DivisionInput(division.Id, division.Name, division.Config with { Format = CompetitionFormat.League, HomeAndAway = false })]),
+                [new DivisionInput(division.Id, division.Name, division.Config with { Format = CompetitionFormat.League, HomeAndAway = false, FirstStagePolicy = PlatformPolicy.CompatiblePlatforms })],
+                Modality: modality, ClubsRules: clubsRules),
             ApiWithDatabase.Json, Ct)).EnsureSuccessStatusCode();
         return season.Id;
     }

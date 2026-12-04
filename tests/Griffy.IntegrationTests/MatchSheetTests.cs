@@ -4,11 +4,13 @@ using System.Text.Json;
 using Griffy.Application.Catalog;
 using Griffy.Application.Competitions;
 using Griffy.Application.Draws;
+using Griffy.Application.Inbox;
 using Griffy.Application.Matches;
 using Griffy.Application.Participants;
 using Griffy.Application.Teams;
 using Griffy.Domain.Competition;
 using Griffy.Domain.Competition.Engine;
+using Griffy.Domain.Inbox;
 using Griffy.Domain.Matches;
 using Griffy.Domain.Participants;
 using Griffy.Domain.Teams;
@@ -196,13 +198,65 @@ public sealed class MatchSheetTests(ApiWithDatabase api) : IClassFixture<ApiWith
             .ShouldNotContain(p => p.GetProperty("participantId").GetGuid() == loserForward || p.GetProperty("participantId").GetGuid() == winner);
     }
 
+    [Fact]
+    public async Task A_sheet_sent_by_link_names_a_man_of_the_match_from_the_two_teams_only()
+    {
+        var (client, season, teams, players, matches) = await SetupAsync("Craque", individualStats: true, teamCount: 3,
+            schedule: new ScheduleSettings(CompetitorResults: true));
+        var match = matches[0];
+        var home = match.Home.ParticipantId;
+        var outsider = teams.Single(t => t.Id != home && t.Id != match.Away.ParticipantId).Id;
+        Guid Player(Guid team, int slot) => players[(teams.FindIndex(t => t.Id == team) * 2) + slot].Id;
+        var invite = (await api.ReadAsync<InviteCreatedDto>(await client.PostAsJsonAsync("/api/invites",
+            new InviteInput(season.Id, home, InviteKind.Captain), ApiWithDatabase.Json, Ct))).Invite.Id;
+
+        Dictionary<string, object?> Result(Guid mvp) => new()
+        {
+            ["kind"] = "MatchResult",
+            ["seasonId"] = season.Id,
+            ["teamId"] = home,
+            ["matchId"] = match.Id,
+            ["homeGoals"] = 1,
+            ["awayGoals"] = 0,
+            ["shootoutWinnerId"] = null,
+            ["sheet"] = new Dictionary<string, object?>
+            {
+                ["lines"] = new[]
+                {
+                    new Dictionary<string, object?> { ["participantId"] = Player(home, 0), ["goals"] = 0, ["assists"] = 0, ["goalkeeper"] = true },
+                    new Dictionary<string, object?> { ["participantId"] = Player(home, 1), ["goals"] = 1, ["assists"] = 0, ["goalkeeper"] = false },
+                },
+                ["ownGoalsFor"] = 0,
+                ["manOfTheMatchId"] = mvp,
+            },
+        };
+
+        void Submit(Dictionary<string, object?> payload)
+        {
+            var submission = new RemoteSubmission(Guid.CreateVersion7(), invite, "MatchResult", JsonSerializer.Serialize(payload), true,
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            api.Inbox.Queue.Add(submission);
+            api.Inbox.Images[submission.Id] = CatalogAndParticipantsTests.Png();
+        }
+
+        // A player of a third team of the championship is not the man of this match.
+        Submit(Result(Player(outsider, 1)));
+        (await api.ReadAsync<PullResultDto>(await client.PostAsync("/api/inbox/pull", null, Ct))).Refused.ShouldBe(1);
+        api.Inbox.Reported.ShouldContain(r => r.Reason != null && r.Reason.Contains("fora do elenco"));
+
+        Submit(Result(Player(home, 1)));
+        var second = await api.ReadAsync<PullResultDto>(await client.PostAsync("/api/inbox/pull", null, Ct));
+        second.Refused.ShouldBe(0);
+        second.Received.ShouldBe(1);
+    }
+
     private async Task<JsonDocument> StatsAsync() => JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(api.PublishRoot, "stats.json"), Ct));
 
     private static JsonElement SeasonStats(JsonDocument stats, Guid seasonId) =>
         stats.RootElement.GetProperty("seasons").EnumerateArray().Single(x => x.GetProperty("seasonId").GetGuid() == seasonId);
 
     /// <summary>Clubs league of 2 teams (home and away), squads of goalkeeper (captain) + forward, frozen and drawn.</summary>
-    private async Task<(HttpClient Client, SeasonDto Season, List<TeamDto> Teams, List<ParticipantDto> Players, List<MatchDto> Matches)> SetupAsync(string tag, bool individualStats)
+    private async Task<(HttpClient Client, SeasonDto Season, List<TeamDto> Teams, List<ParticipantDto> Players, List<MatchDto> Matches)> SetupAsync(string tag, bool individualStats, int teamCount = 2, ScheduleSettings? schedule = null)
     {
         var client = api.Client();
         var platforms = await api.ReadAsync<List<PlatformDto>>(await client.GetAsync("/api/platforms", Ct));
@@ -211,14 +265,14 @@ public sealed class MatchSheetTests(ApiWithDatabase api) : IClassFixture<ApiWith
         var fc27 = versions.Single(v => v.ShortName == "FC 27").Id;
 
         var teams = new List<TeamDto>();
-        for (var i = 1; i <= 2; i++)
+        for (var i = 1; i <= teamCount; i++)
         {
             teams.Add(await api.ReadAsync<TeamDto>(await client.PostAsJsonAsync("/api/teams",
                 new TeamInput($"Súmula {tag} {i}", $"S{tag[0]}{i}", "#C9A45C", null, ps5, false), ApiWithDatabase.Json, Ct)));
         }
 
         var players = new List<ParticipantDto>();
-        for (var i = 1; i <= 4; i++)
+        for (var i = 1; i <= teamCount * 2; i++)
         {
             players.Add(await api.ReadAsync<ParticipantDto>(await client.PostAsJsonAsync("/api/participants",
                 new ParticipantInput($"Súmula {tag} Jogador {i}", null, ParticipantStatus.Active, null, false, [ps5], []), ApiWithDatabase.Json, Ct)));
@@ -226,18 +280,18 @@ public sealed class MatchSheetTests(ApiWithDatabase api) : IClassFixture<ApiWith
 
         var rules = new ClubsRules(IndividualStats: individualStats);
         var created = await api.ReadAsync<SeasonDto>(await client.PostAsJsonAsync("/api/seasons",
-            new SeasonInput($"Liga Súmula {tag}", "1", fc27, null, null, null, false, null, null, Modality: Modality.Clubs, ClubsRules: rules), ApiWithDatabase.Json, Ct));
+            new SeasonInput($"Liga Súmula {tag}", "1", fc27, null, null, null, false, null, null, Modality: Modality.Clubs, Schedule: schedule, ClubsRules: rules), ApiWithDatabase.Json, Ct));
         created.ClubsRules!.IndividualStats.ShouldBe(individualStats);
         var division = created.Divisions.Single();
         var league = division.Config with { Format = CompetitionFormat.League, HomeAndAway = true, FirstStagePolicy = PlatformPolicy.CompatiblePlatforms };
         var season = await api.ReadAsync<SeasonDto>(await client.PutAsJsonAsync($"/api/seasons/{created.Id}",
-            new SeasonInput($"Liga Súmula {tag}", "1", fc27, null, null, null, false, null, [new DivisionInput(division.Id, division.Name, league)], Modality: Modality.Clubs, ClubsRules: rules),
+            new SeasonInput($"Liga Súmula {tag}", "1", fc27, null, null, null, false, null, [new DivisionInput(division.Id, division.Name, league)], Modality: Modality.Clubs, Schedule: schedule, ClubsRules: rules),
             ApiWithDatabase.Json, Ct));
         (await client.PutAsJsonAsync($"/api/seasons/{season.Id}/divisions/{division.Id}/registrations", teams.Select(t => new RegistrationDto(t.Id, ps5, null)).ToList(), ApiWithDatabase.Json, Ct))
             .EnsureSuccessStatusCode();
 
         var roster = $"/api/seasons/{season.Id}/roster";
-        for (var t = 0; t < 2; t++)
+        for (var t = 0; t < teamCount; t++)
         {
             var added = await api.ReadAsync<List<RosterEntryDto>>(await client.PostAsJsonAsync($"{roster}/{teams[t].Id}", new RosterAddInput(players[t * 2].Id, PlayerPosition.Goalkeeper), ApiWithDatabase.Json, Ct));
             await api.ReadAsync<List<RosterEntryDto>>(await client.PostAsJsonAsync($"{roster}/{teams[t].Id}", new RosterAddInput(players[(t * 2) + 1].Id, PlayerPosition.Forward), ApiWithDatabase.Json, Ct));
@@ -249,7 +303,7 @@ public sealed class MatchSheetTests(ApiWithDatabase api) : IClassFixture<ApiWith
         var draw = await api.ReadAsync<DrawSummaryDto>(await client.PostAsJsonAsync($"/api/seasons/{season.Id}/draws", new PrepareDrawInput(division.Id, false), ApiWithDatabase.Json, Ct));
         await api.ReadAsync<DrawSummaryDto>(await client.PostAsync($"/api/draws/{draw.Id}/confirm", null, Ct));
         var matches = await api.ReadAsync<List<MatchDto>>(await client.PostAsync($"/api/seasons/{season.Id}/divisions/{division.Id}/fixtures", null, Ct));
-        matches.Count.ShouldBe(2);
+        matches.Count.ShouldBe(teamCount * (teamCount - 1));
         return (client, season, teams, players, matches);
     }
 }

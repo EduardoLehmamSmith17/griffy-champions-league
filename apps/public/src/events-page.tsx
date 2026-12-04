@@ -338,6 +338,17 @@ export function EventPage() {
             </div>
           ))}
         </dl>
+        <div className="mt-3 flex flex-wrap gap-3 text-sm" data-testid="event-rankings">
+          {row.modalities.map((m) => (
+            <a
+              key={m}
+              href={`/rankings?evento=${encodeURIComponent(row.event.id)}&categoria=${m}`}
+              className="text-gold-300 hover:underline"
+            >
+              Rankings do evento · {modalityLabels[m]}
+            </a>
+          ))}
+        </div>
       </Card>
     </>
   );

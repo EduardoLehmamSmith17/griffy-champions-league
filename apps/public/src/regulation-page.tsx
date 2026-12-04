@@ -11,7 +11,10 @@ export function RegulationPage({ page }: { page: PublicPage }) {
   const regulations = useRegulations();
   const seasons = useSeasons();
   const { season: shown } = useShownSeason();
-  const [seasonId, setSeasonId] = useState('');
+  // A competition page links here with ?campeonato=<id>; only a published regulation id is ever selected.
+  const [seasonId, setSeasonId] = useState(
+    () => new URLSearchParams(window.location.search).get('campeonato') ?? '',
+  );
   const list = regulations.data?.regulations ?? [];
   const selected = list.find((r) => r.seasonId === (seasonId || shown?.id)) ?? list[0];
   const nameOf = (id: string) => {

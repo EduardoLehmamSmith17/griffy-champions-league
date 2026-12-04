@@ -88,7 +88,7 @@ public static class PublicDashboardBuilder
     private static async Task<PublicLastChampion?> LastChampionAsync(IAppDbContext db, bool includeDemo, CancellationToken ct)
     {
         var hidden = await db.Seasons.AsNoTracking()
-            .Where(s => (!includeDemo && s.IsDemo) || s.ArchivedAt != null || s.Modality == Griffy.Domain.Competition.Modality.Clubs) // DP-31: team titles stay out
+            .Where(s => (!includeDemo && s.IsDemo) || s.ArchivedAt != null || s.Modality == Griffy.Domain.Competition.Modality.Clubs) // the card shows one person; a Clubs title goes to every player who played (DP-31)
             .Select(s => s.Id).ToListAsync(ct);
         var demoPeople = includeDemo ? [] : await db.Participants.AsNoTracking().Where(p => p.IsDemo).Select(p => p.Id).ToListAsync(ct);
         var titles = await db.TitleRecords.AsNoTracking()

@@ -399,7 +399,7 @@ public sealed class InboxService(
 
                     if (p.Sheet is not null)
                     {
-                        await CheckSheetAsync(season, invite.TeamId, p.Sheet, ct);
+                        await CheckSheetAsync(season, match, invite.TeamId, p.Sheet, ct);
                     }
 
                     if (!item.HasImage)
@@ -525,7 +525,7 @@ public sealed class InboxService(
         }
     }
 
-    private async Task CheckSheetAsync(Season season, Guid teamId, SheetPayload sheet, CancellationToken ct)
+    private async Task CheckSheetAsync(Season season, Match match, Guid teamId, SheetPayload sheet, CancellationToken ct)
     {
         if (season.Modality != Modality.Clubs || season.ClubsRules?.IndividualStats != true)
         {
@@ -535,8 +535,10 @@ public sealed class InboxService(
         var ids = sheet.Lines.Select(l => l.ParticipantId).ToList();
         var inSquad = await db.RosterEntries.AsNoTracking()
             .CountAsync(e => e.SeasonId == season.Id && e.TeamId == teamId && e.LeftAt == null && ids.Contains(e.ParticipantId), ct);
+        // The man of the match plays for one of the two teams of this match.
         var mvpOk = sheet.ManOfTheMatchId is not { } mvp
-            || await db.RosterEntries.AsNoTracking().AnyAsync(e => e.SeasonId == season.Id && e.ParticipantId == mvp && e.LeftAt == null, ct);
+            || await db.RosterEntries.AsNoTracking().AnyAsync(e => e.SeasonId == season.Id && e.ParticipantId == mvp && e.LeftAt == null
+                && (e.TeamId == match.HomeId || e.TeamId == match.AwayId), ct);
         if (inSquad != ids.Count || !mvpOk)
         {
             throw new DomainValidationException("sheet", "Súmula com jogador fora do elenco.");

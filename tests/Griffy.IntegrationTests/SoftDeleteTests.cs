@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Griffy.Application.Announcements;
 using Griffy.Application.Competitions;
+using Griffy.Application.Honours;
 using Griffy.Application.Matches;
 using Shouldly;
 
@@ -48,6 +49,36 @@ public sealed class SoftDeleteTests(ApiWithDatabase api) : IClassFixture<ApiWith
 
         await api.ReadAsync<SeasonDto>(await client.PostAsync($"/api/seasons/{season.Id}/restore", null, Ct));
         (await Published("stats.json")).ShouldContain(home);
+    }
+
+    [Fact]
+    public async Task Archived_finished_season_leaves_the_hall_of_fame_until_restored()
+    {
+        // DP-35: an archived championship leaves the Hall of Fame too (titles and podiums); restoring brings it back.
+        var client = api.Client();
+        var season = await Scenarios.SeasonInProgressAsync(api, client, "Arh");
+        var division = season.Divisions.Single().Id;
+        var matches = await api.ReadAsync<List<MatchDto>>(await client.PostAsync($"/api/seasons/{season.Id}/divisions/{division}/fixtures", null, Ct));
+        foreach (var m in matches)
+        {
+            (await client.PostAsJsonAsync($"/api/matches/{m.Id}/confirm", new ScoreInput(1, 0, null, null, null), ApiWithDatabase.Json, Ct)).EnsureSuccessStatusCode();
+        }
+
+        // Group stage only: the organizer confirms the podium with a public reason.
+        var closed = await client.PostAsJsonAsync($"/api/seasons/{season.Id}/close",
+            new CloseSeasonInput([new DivisionPodiumInput(division, matches[0].Home.ParticipantId, matches[0].Away.ParticipantId, null, "Encerrado na fase de grupos.")]),
+            ApiWithDatabase.Json, Ct);
+        closed.IsSuccessStatusCode.ShouldBeTrue(await closed.Content.ReadAsStringAsync(Ct));
+        var champion = matches[0].Home.ParticipantId.ToString();
+
+        async Task<string> HallOfFame() => await File.ReadAllTextAsync(Path.Combine(api.PublishRoot, "hall-of-fame.json"), Ct);
+        (await HallOfFame()).ShouldContain(champion);
+
+        await api.ReadAsync<SeasonDto>(await client.PostAsync($"/api/seasons/{season.Id}/archive", null, Ct));
+        (await HallOfFame()).ShouldNotContain(champion);
+
+        await api.ReadAsync<SeasonDto>(await client.PostAsync($"/api/seasons/{season.Id}/restore", null, Ct));
+        (await HallOfFame()).ShouldContain(champion);
     }
 
     [Fact]
