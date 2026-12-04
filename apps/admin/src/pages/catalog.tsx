@@ -676,8 +676,7 @@ function ClubForm({
           >
             <legend className="px-1 text-sm font-medium">
               <Hint label="Buscar no catálogo">
-                Escolha país, liga e clube: nome, sigla, país e liga vêm preenchidos (pode ajustar). Nomes
-                como aparecem no {clubReferenceSource}. Estrelas você define abaixo.
+                {`Escolha país, liga e clube: nome, sigla, país e liga vêm preenchidos (pode ajustar). Nomes como aparecem no ${clubReferenceSource}. Estrelas você define abaixo.`}
               </Hint>
             </legend>
             <Field label="País" htmlFor="ref-country">
