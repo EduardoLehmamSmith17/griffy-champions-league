@@ -83,6 +83,15 @@ Mudanças relevantes para o organizador e para quem joga. Formato inspirado em
 - "Buscar envios" com o Worker desligado mostra um aviso em vez de quebrar; o admin local lê fotos e escudos da
   publicação local.
 
+### Ajustes do teste geral (04/12/2026)
+
+- Pro Clubs (DP-58): jogador pode estar em mais de um time; a cópia do elenco pula quem já joga outro campeonato da modalidade.
+- Cadastro de participante: marca vários times e cria um time novo digitando o nome (sigla gerada, escudo e cores depois).
+- Modal de time de Pro Clubs reorganizado (escudo e caixa de demonstração sem sobreposição).
+- Campos com erro ficam destacados em vermelho; erros do nome do grupo de compatibilidade aparecem na versão do jogo.
+- Mata-mata em ida e volta mostra "Ida" e "Volta"; placar com pênaltis em linha própria, sem invadir os nomes.
+- "Turno e returno" explica que cada dupla joga 2 vezes; o sorteio e a validação mostram o nome das plataformas.
+
 ### Segurança
 
 - Uma única porta de entrada pública (Worker `griffy-inbox`), sem acesso ao banco oficial. Testes de convite

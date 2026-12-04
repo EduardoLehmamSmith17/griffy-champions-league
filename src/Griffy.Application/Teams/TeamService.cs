@@ -31,7 +31,8 @@ public sealed record TeamInput(string Name, string ShortName, string? PrimaryCol
 public sealed record TeamMemberDto(Guid Id, Guid TeamId, Guid ParticipantId, string Name, string? PhotoPath, PlayerPosition Position, RosterRole Role, DateTimeOffset JoinedAt);
 
 /// <summary>Links the player to a Pro Clubs team (null = no team).</summary>
-public sealed record ProClubsInput(Guid? TeamId, PlayerPosition Position);
+/// <summary>DP-58: every Pro Clubs team of the player (empty leaves them all).</summary>
+public sealed record ProClubsInput(IReadOnlyList<Guid> TeamIds, PlayerPosition Position);
 
 public sealed record RosterEntryDto(
     Guid Id,
@@ -201,38 +202,40 @@ public sealed class TeamService(IAppDbContext db, AssetService assets, TimeProvi
             photos.GetValueOrDefault(m.ParticipantId), m.Position, m.Role, m.JoinedAt)).ToList();
     }
 
-    /// <summary>Links the player to a Pro Clubs team (one at a time; moving leaves the previous team).</summary>
+    /// <summary>Sets the Pro Clubs teams of the player (DP-58: several teams; R1 keeps one championship per modality).</summary>
     public async Task<IReadOnlyList<TeamMemberDto>> AssignAsync(Guid participantId, ProClubsInput input, CancellationToken ct)
     {
         var participant = await db.Participants.AsNoTracking().FirstOrDefaultAsync(p => p.Id == participantId, ct)
             ?? throw new NotFoundException("Participante não encontrado.");
-        if (input.TeamId is { } teamId)
+        var teamIds = (input.TeamIds ?? []).Distinct().ToList();
+        if (teamIds.Count > 20)
+        {
+            throw new DomainValidationException("teamIds", "No máximo 20 times por jogador.");
+        }
+
+        var mine = await db.TeamMembers.Where(m => m.ParticipantId == participantId).ToListAsync(ct);
+        var current = mine.Where(m => m.IsActive).Select(m => m.TeamId).ToHashSet();
+        foreach (var teamId in teamIds.Where(id => !current.Contains(id)))
         {
             var team = await FindAsync(teamId, ct);
             if (team.ArchivedAt is not null)
             {
-                throw new DomainValidationException("teamId", "Time arquivado. Restaure o time antes.");
+                throw new DomainValidationException("teamIds", $"Time {team.Name} arquivado. Restaure o time antes.");
             }
 
             if (participant.IsDemo != team.IsDemo)
             {
-                throw new DomainValidationException("teamId", "Jogador e time precisam ser os dois de demonstração ou os dois reais.");
+                throw new DomainValidationException("teamIds", "Jogador e time precisam ser os dois de demonstração ou os dois reais.");
             }
         }
 
-        await AssignMemberAsync(participantId, input.TeamId, input.Position, ct);
-        await db.SaveChangesAsync(ct);
-        return await MembersAsync(ct);
-    }
-
-    /// <summary>Adds the membership to the unit of work (no save). Used by the register and by approved link sign-ups.</summary>
-    public async Task AssignMemberAsync(Guid participantId, Guid? teamId, PlayerPosition position, CancellationToken ct)
-    {
-        var mine = await db.TeamMembers.Where(m => m.ParticipantId == participantId).ToListAsync(ct);
-        if (TeamMembership.Assign(mine, participantId, teamId, position, clock.GetUtcNow()) is { } member)
+        foreach (var member in TeamMembership.Sync(mine, participantId, teamIds, input.Position, clock.GetUtcNow()))
         {
             db.TeamMembers.Add(member);
         }
+
+        await db.SaveChangesAsync(ct);
+        return await MembersAsync(ct);
     }
 
     public async Task<IReadOnlyList<TeamMemberDto>> UpdateMemberAsync(Guid teamId, Guid memberId, RosterUpdateInput input, CancellationToken ct)
@@ -276,13 +279,18 @@ public sealed class TeamService(IAppDbContext db, AssetService assets, TimeProvi
             }
         }
 
-        var fromSubstitutes = seeded.Where(e => substituteTeams?.Contains(e.TeamId) == true).ToList();
-        if (fromSubstitutes.Count > 0)
+        // DP-58: a player of several teams plays one championship per modality. Copying a squad skips whoever is already
+        // active in another championship of this modality, except in a team that got a passed-on final slot (DP-57).
+        var elsewhere = await guard.ActiveElsewhereAsync(season.Modality, seeded.Select(e => e.ParticipantId).Distinct().ToList(), new HashSet<Guid> { season.Id }, ct);
+        foreach (var entry in seeded.Where(e => elsewhere.ContainsKey(e.ParticipantId)))
         {
-            var elsewhere = await guard.ActiveElsewhereAsync(season.Modality, fromSubstitutes.Select(e => e.ParticipantId).ToList(), new HashSet<Guid> { season.Id }, ct);
-            foreach (var entry in fromSubstitutes.Where(e => elsewhere.ContainsKey(e.ParticipantId)))
+            if (substituteTeams?.Contains(entry.TeamId) == true)
             {
                 entry.ExemptFromParticipationRules();
+            }
+            else
+            {
+                db.RosterEntries.Remove(entry);
             }
         }
 

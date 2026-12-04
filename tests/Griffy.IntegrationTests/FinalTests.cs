@@ -219,8 +219,8 @@ public sealed class FinalTests(ApiWithDatabase api) : IClassFixture<ApiWithDatab
         var team = await api.ReadAsync<TeamDto>(await client.PostAsJsonAsync("/api/teams",
             new TeamInput(name, code, null, null, ps5, false), ApiWithDatabase.Json, Ct));
         var players = await PlayersAsync(client, name, 2);
-        await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[0]}/pro-clubs", new ProClubsInput(team.Id, PlayerPosition.Goalkeeper), ApiWithDatabase.Json, Ct));
-        var members = await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[1]}/pro-clubs", new ProClubsInput(team.Id, PlayerPosition.Forward), ApiWithDatabase.Json, Ct));
+        await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[0]}/pro-clubs", new ProClubsInput([team.Id], PlayerPosition.Goalkeeper), ApiWithDatabase.Json, Ct));
+        var members = await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[1]}/pro-clubs", new ProClubsInput([team.Id], PlayerPosition.Forward), ApiWithDatabase.Json, Ct));
         var keeper = members.Single(m => m.ParticipantId == players[0]);
         await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/teams/{team.Id}/members/{keeper.Id}", new RosterUpdateInput(PlayerPosition.Goalkeeper, RosterRole.Captain), ApiWithDatabase.Json, Ct));
         return (team.Id, players);

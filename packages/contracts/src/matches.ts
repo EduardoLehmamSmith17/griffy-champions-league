@@ -156,6 +156,28 @@ export function formatScore(
   return `${base} (pên. ${match.shootoutWinnerId === match.homeId ? 'mandante' : 'visitante'})`;
 }
 
+/** Score without the shoot-out, plus the shoot-out winner on its own line (keeps narrow score columns readable). */
+export function scoreParts(
+  match: Pick<PublicMatch, 'homeGoals' | 'awayGoals' | 'shootoutWinnerId' | 'homeId'> & { state?: string },
+): { score: string; shootout: string | null } {
+  const score = formatScore({ ...match, shootoutWinnerId: null });
+  if (!match.shootoutWinnerId || match.state === 'DoubleDefeat') return { score, shootout: null };
+  return {
+    score,
+    shootout: `Pênaltis: ${match.shootoutWinnerId === match.homeId ? 'mandante' : 'visitante'}`,
+  };
+}
+
+/** "Ida" / "Volta" of a two-legged knockout tie; null for single matches and league rounds. */
+export function legLabel(
+  match: Pick<PublicMatch, 'tieId' | 'leg'>,
+  all: readonly Pick<PublicMatch, 'tieId' | 'leg'>[],
+): 'Ida' | 'Volta' | null {
+  if (!match.tieId) return null;
+  if (match.leg > 1) return 'Volta';
+  return all.some((m) => m.tieId === match.tieId && m.leg > 1) ? 'Ida' : null;
+}
+
 /**
  * Sections used by both calendars: first-stage rounds ("Rodada 1"...) then knockout rounds by name ("Semifinal",
  * "Final", "Disputa de 3º lugar"), in playing order.

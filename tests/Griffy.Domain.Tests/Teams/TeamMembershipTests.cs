@@ -22,27 +22,36 @@ public sealed class TeamMembershipTests
     }
 
     [Fact]
-    public void Player_is_in_one_team_at_a_time()
+    public void Player_may_belong_to_several_teams_and_sync_leaves_the_missing_ones()
     {
         var player = Guid.CreateVersion7();
-        var first = TeamMembership.Assign([], player, TeamA, PlayerPosition.Forward, Now).ShouldNotBeNull();
+        var first = TeamMembership.Join([], player, TeamA, PlayerPosition.Forward, Now).ShouldNotBeNull();
 
-        TeamMembership.Assign([first], player, TeamA, PlayerPosition.Midfielder, Now).ShouldBeNull();
+        TeamMembership.Join([first], player, TeamA, PlayerPosition.Midfielder, Now).ShouldBeNull();
         first.Position.ShouldBe(PlayerPosition.Midfielder);
 
-        var second = TeamMembership.Assign([first], player, TeamB, PlayerPosition.Forward, Now.AddDays(1)).ShouldNotBeNull();
-        first.IsActive.ShouldBeFalse();
+        var second = TeamMembership.Join([first], player, TeamB, PlayerPosition.Forward, Now.AddDays(1)).ShouldNotBeNull();
+        first.IsActive.ShouldBeTrue();
         second.TeamId.ShouldBe(TeamB);
 
-        TeamMembership.Assign([first, second], player, null, PlayerPosition.Forward, Now.AddDays(2)).ShouldBeNull();
+        TeamMembership.Sync([first, second], player, [TeamB], PlayerPosition.Defender, Now.AddDays(2)).ShouldBeEmpty();
+        first.IsActive.ShouldBeFalse();
+        second.IsActive.ShouldBeTrue();
+        second.Position.ShouldBe(PlayerPosition.Defender);
+
+        var back = TeamMembership.Sync([first, second], player, [TeamA, TeamB], PlayerPosition.Defender, Now.AddDays(3)).ShouldHaveSingleItem();
+        back.TeamId.ShouldBe(TeamA);
+
+        TeamMembership.Sync([first, second, back], player, [], PlayerPosition.Defender, Now.AddDays(4)).ShouldBeEmpty();
         second.IsActive.ShouldBeFalse();
+        back.IsActive.ShouldBeFalse();
     }
 
     [Fact]
     public void New_captain_replaces_the_previous_one()
     {
-        var a = TeamMembership.Assign([], Guid.CreateVersion7(), TeamA, PlayerPosition.Forward, Now)!;
-        var b = TeamMembership.Assign([], Guid.CreateVersion7(), TeamA, PlayerPosition.Defender, Now)!;
+        var a = TeamMembership.Join([], Guid.CreateVersion7(), TeamA, PlayerPosition.Forward, Now)!;
+        var b = TeamMembership.Join([], Guid.CreateVersion7(), TeamA, PlayerPosition.Defender, Now)!;
         TeamMembership.Update([a, b], a, PlayerPosition.Forward, RosterRole.Captain);
         TeamMembership.Update([a, b], b, PlayerPosition.Defender, RosterRole.Captain);
 
@@ -54,9 +63,9 @@ public sealed class TeamMembershipTests
     public void Registering_the_team_copies_its_squad_once()
     {
         var season = ClubsSeason(new ClubsRules(MaxRoster: 2));
-        var captain = TeamMembership.Assign([], Guid.CreateVersion7(), TeamA, PlayerPosition.Goalkeeper, Now.AddMinutes(5))!;
-        var early = TeamMembership.Assign([], Guid.CreateVersion7(), TeamA, PlayerPosition.Forward, Now)!;
-        var late = TeamMembership.Assign([], Guid.CreateVersion7(), TeamA, PlayerPosition.Defender, Now.AddMinutes(9))!;
+        var captain = TeamMembership.Join([], Guid.CreateVersion7(), TeamA, PlayerPosition.Goalkeeper, Now.AddMinutes(5))!;
+        var early = TeamMembership.Join([], Guid.CreateVersion7(), TeamA, PlayerPosition.Forward, Now)!;
+        var late = TeamMembership.Join([], Guid.CreateVersion7(), TeamA, PlayerPosition.Defender, Now.AddMinutes(9))!;
         TeamMembership.Update([captain, early, late], captain, PlayerPosition.Goalkeeper, RosterRole.Captain);
 
         var seeded = TeamMembership.SeedRoster(season, season.ClubsRules!, [], TeamA, [captain, early, late], Now);
@@ -74,7 +83,7 @@ public sealed class TeamMembershipTests
         var season = ClubsSeason(new ClubsRules());
         var player = Guid.CreateVersion7();
         var inB = RosterRules.Add(season, season.ClubsRules!, [], TeamB, player, PlayerPosition.Forward, Now);
-        var member = TeamMembership.Assign([], player, TeamA, PlayerPosition.Forward, Now)!;
+        var member = TeamMembership.Join([], player, TeamA, PlayerPosition.Forward, Now)!;
 
         TeamMembership.SeedRoster(season, season.ClubsRules!, [inB], TeamA, [member], Now).ShouldBeEmpty();
     }

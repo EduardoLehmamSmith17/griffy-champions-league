@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { formatScore, parseMatches, parseStandings, restingInRound } from '../src';
+import { formatScore, legLabel, parseMatches, parseStandings, restingInRound, scoreParts } from '../src';
 
 const read = (name: string) =>
   JSON.parse(readFileSync(new URL(`../fixtures/${name}`, import.meta.url), 'utf8')) as {
@@ -62,5 +62,30 @@ describe('resting player per round (DP-28)', () => {
 
   it('is empty when everyone plays', () => {
     expect(restingInRound([m(1, null, 'a', 'b'), m(1, null, 'c', 'd')], 1)).toEqual([]);
+  });
+});
+
+describe('legLabel', () => {
+  const first = { tieId: 'qf1', leg: 1 };
+  const second = { tieId: 'qf1', leg: 2 };
+  const single = { tieId: 'f1', leg: 1 };
+  it('names both legs of a two-legged tie and nothing for single matches', () => {
+    const all = [first, second, single, { tieId: null, leg: 2 }];
+    expect(legLabel(first, all)).toBe('Ida');
+    expect(legLabel(second, all)).toBe('Volta');
+    expect(legLabel(single, all)).toBeNull();
+    expect(legLabel({ tieId: null, leg: 2 }, all)).toBeNull();
+  });
+});
+
+describe('scoreParts', () => {
+  it('keeps the shoot-out out of the score line', () => {
+    expect(scoreParts({ homeGoals: 2, awayGoals: 2, shootoutWinnerId: 'h', homeId: 'h' })).toEqual({
+      score: '2 x 2',
+      shootout: 'Pênaltis: mandante',
+    });
+    expect(
+      scoreParts({ homeGoals: 1, awayGoals: 0, shootoutWinnerId: null, homeId: 'h' }).shootout,
+    ).toBeNull();
   });
 });

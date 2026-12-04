@@ -271,7 +271,7 @@ function TeamForm({ team, onClose }: { team: Team | null; onClose: () => void })
   });
 
   return (
-    <Panel title={team ? team.name : 'Novo time'} onClose={onClose}>
+    <Panel title={team ? team.name : 'Novo time'} onClose={onClose} size="lg">
       <form
         className="grid gap-4 md:grid-cols-3"
         noValidate
@@ -315,14 +315,15 @@ function TeamForm({ team, onClose }: { team: Team | null; onClose: () => void })
         <Field
           label={<Hint label="Escudo">PNG, JPEG ou WebP. É regravado no servidor (sem metadados).</Hint>}
           htmlFor="team-crest"
+          className="md:col-span-2"
         >
-          <div className="flex items-center gap-3">
-            <Avatar name={name || '?'} src={publicDataUrl(team?.crestPath)} className="size-10" />
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar name={name || '?'} src={publicDataUrl(team?.crestPath)} className="size-12 shrink-0" />
             <input
               id="team-crest"
               type="file"
               accept="image/png,image/jpeg,image/webp"
-              className="text-xs text-charcoal-300 file:mr-3 file:rounded-lg file:border-0 file:bg-charcoal-700 file:px-3 file:py-1 file:text-ivory"
+              className="min-w-0 flex-1 text-xs text-charcoal-300 file:mr-3 file:rounded-lg file:border-0 file:bg-charcoal-700 file:px-3 file:py-1 file:text-ivory"
               onChange={(e) => setCrest(e.target.files?.[0] ?? null)}
             />
           </div>
@@ -331,12 +332,14 @@ function TeamForm({ team, onClose }: { team: Team | null; onClose: () => void })
             <p className="text-xs text-charcoal-400">Escudo escolhido; aparece depois de salvar.</p>
           ) : null}
         </Field>
-        <Checkbox
-          id="team-demo"
-          label="Time de demonstração (nunca publicado)"
-          checked={isDemo}
-          onChange={(e) => setIsDemo(e.target.checked)}
-        />
+        <div className="flex items-end pb-2">
+          <Checkbox
+            id="team-demo"
+            label="Time de demonstração (nunca publicado)"
+            checked={isDemo}
+            onChange={(e) => setIsDemo(e.target.checked)}
+          />
+        </div>
         <div className="md:col-span-3">
           <ErrorMessage error={save.error ?? removeCrest.error ?? archive.error} />
         </div>

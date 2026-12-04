@@ -210,14 +210,16 @@ public sealed class ClubsTests(ApiWithDatabase api) : IClassFixture<ApiWithDatab
                 new ParticipantInput($"Fixo {suffix} Jogador {i}", null, ParticipantStatus.Active, null, false, [ps5], []), ApiWithDatabase.Json, Ct)));
         }
 
-        await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[0].Id}/pro-clubs", new ProClubsInput(teams[0].Id, PlayerPosition.Goalkeeper), ApiWithDatabase.Json, Ct));
-        await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[1].Id}/pro-clubs", new ProClubsInput(teams[0].Id, PlayerPosition.Forward), ApiWithDatabase.Json, Ct));
-        await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[2].Id}/pro-clubs", new ProClubsInput(teams[1].Id, PlayerPosition.Forward), ApiWithDatabase.Json, Ct));
+        await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[0].Id}/pro-clubs", new ProClubsInput([teams[0].Id], PlayerPosition.Goalkeeper), ApiWithDatabase.Json, Ct));
+        await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[1].Id}/pro-clubs", new ProClubsInput([teams[0].Id], PlayerPosition.Forward), ApiWithDatabase.Json, Ct));
+        await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[2].Id}/pro-clubs", new ProClubsInput([teams[1].Id], PlayerPosition.Forward), ApiWithDatabase.Json, Ct));
 
-        // Moving a player leaves the old team.
-        var members = await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[2].Id}/pro-clubs", new ProClubsInput(teams[0].Id, PlayerPosition.Defender), ApiWithDatabase.Json, Ct));
+        // DP-58: a player may belong to several teams; the list sent is the whole set (missing teams are left).
+        var members = await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[2].Id}/pro-clubs", new ProClubsInput([teams[0].Id, teams[1].Id], PlayerPosition.Defender), ApiWithDatabase.Json, Ct));
+        members.Where(m => m.ParticipantId == players[2].Id).Select(m => m.TeamId).ShouldBe([teams[0].Id, teams[1].Id], ignoreOrder: true);
+        members = await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[2].Id}/pro-clubs", new ProClubsInput([teams[0].Id], PlayerPosition.Defender), ApiWithDatabase.Json, Ct));
         members.Where(m => m.ParticipantId == players[2].Id).Select(m => m.TeamId).ShouldBe([teams[0].Id]);
-        members = await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[2].Id}/pro-clubs", new ProClubsInput(teams[1].Id, PlayerPosition.Forward), ApiWithDatabase.Json, Ct));
+        members = await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/participants/{players[2].Id}/pro-clubs", new ProClubsInput([teams[1].Id], PlayerPosition.Forward), ApiWithDatabase.Json, Ct));
 
         var keeper = members.Single(m => m.ParticipantId == players[0].Id);
         await api.ReadAsync<List<TeamMemberDto>>(await client.PutAsJsonAsync($"/api/teams/{teams[0].Id}/members/{keeper.Id}", new RosterUpdateInput(PlayerPosition.Goalkeeper, RosterRole.Captain), ApiWithDatabase.Json, Ct));

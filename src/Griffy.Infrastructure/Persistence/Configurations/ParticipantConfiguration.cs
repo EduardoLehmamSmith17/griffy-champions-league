@@ -91,7 +91,8 @@ internal sealed class TeamMemberConfiguration : IEntityTypeConfiguration<Griffy.
         builder.Property(m => m.Id).ValueGeneratedNever();
         builder.Ignore(m => m.IsActive);
         builder.HasIndex(m => m.TeamId);
-        builder.HasIndex(m => m.ParticipantId).IsUnique().HasFilter("\"LeftAt\" IS NULL");
+        // DP-58: several teams per player, but one active membership per team.
+        builder.HasIndex(m => new { m.ParticipantId, m.TeamId }).IsUnique().HasFilter("\"LeftAt\" IS NULL");
         builder.HasOne<Griffy.Domain.Teams.Team>().WithMany().HasForeignKey(m => m.TeamId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Participant>().WithMany().HasForeignKey(m => m.ParticipantId).OnDelete(DeleteBehavior.Restrict);
     }

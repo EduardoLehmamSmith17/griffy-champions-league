@@ -3,8 +3,9 @@ using Griffy.Domain.Common;
 namespace Griffy.Domain.Teams;
 
 /// <summary>
-/// Permanent squad of a Pro Clubs team (decided on 03/12/2026): the player is linked to the team in the register, one
-/// team at a time. Registering the team in a championship copies the current members (with captain and vice) into that
+/// Permanent squad of a Pro Clubs team (decided on 03/12/2026): the player is linked to the team in the register.
+/// DP-58 (04/12/2026): a player may belong to several teams; R1 keeps him active in one championship per modality,
+/// with one team (R3). Registering the team in a championship copies the current members (with captain and vice) into that
 /// championship's squad (<see cref="RosterEntry"/>). Leaving is a state, never a deletion.
 /// </summary>
 public sealed class TeamMember
@@ -45,26 +46,56 @@ public sealed class TeamMember
 public static class TeamMembership
 {
     /// <summary>
-    /// Links the player to a team (or to none with <paramref name="teamId"/> null). A player is in one Pro Clubs team at
-    /// a time: joining another team leaves the current one. Returns the new member, or null when nothing was created.
+    /// Adds the player to a team (DP-58: several teams allowed). Already active there: only the position changes.
+    /// Returns the new member, or null when nothing was created.
     /// </summary>
     /// <param name="playerMembers">Every membership of this player, active or not.</param>
-    public static TeamMember? Assign(IReadOnlyList<TeamMember> playerMembers, Guid participantId, Guid? teamId, PlayerPosition position, DateTimeOffset now)
+    public static TeamMember? Join(IReadOnlyList<TeamMember> playerMembers, Guid participantId, Guid teamId, PlayerPosition position, DateTimeOffset now)
     {
-        if (!Enum.IsDefined(position))
-        {
-            throw new DomainValidationException("position", "Posição inválida.");
-        }
-
-        var current = playerMembers.FirstOrDefault(m => m.IsActive);
-        if (current is not null && current.TeamId == teamId)
+        EnsurePosition(position);
+        if (playerMembers.FirstOrDefault(m => m.IsActive && m.TeamId == teamId) is { } current)
         {
             current.Set(position, current.Role);
             return null;
         }
 
-        current?.Leave(now);
-        return teamId is { } id ? TeamMember.Create(id, participantId, position, now) : null;
+        return TeamMember.Create(teamId, participantId, position, now);
+    }
+
+    /// <summary>
+    /// Makes the player's active teams exactly <paramref name="teamIds"/>: leaves the others, joins the new ones and
+    /// sets the position everywhere. Returns the new members.
+    /// </summary>
+    /// <param name="playerMembers">Every membership of this player, active or not.</param>
+    public static IReadOnlyList<TeamMember> Sync(IReadOnlyList<TeamMember> playerMembers, Guid participantId, IReadOnlyCollection<Guid> teamIds, PlayerPosition position, DateTimeOffset now)
+    {
+        EnsurePosition(position);
+        foreach (var member in playerMembers.Where(m => m.IsActive && !teamIds.Contains(m.TeamId)))
+        {
+            member.Leave(now);
+        }
+
+        var added = new List<TeamMember>();
+        foreach (var teamId in teamIds.Distinct())
+        {
+            if (Join(playerMembers, participantId, teamId, position, now) is { } member)
+            {
+                added.Add(member);
+            }
+        }
+
+        return added;
+    }
+
+    /// <summary>The player leaves the team (kept as history).</summary>
+    public static void Leave(TeamMember member, DateTimeOffset now) => member.Leave(now);
+
+    private static void EnsurePosition(PlayerPosition position)
+    {
+        if (!Enum.IsDefined(position))
+        {
+            throw new DomainValidationException("position", "Posição inválida.");
+        }
     }
 
     /// <summary>Changes position and role. A new captain (or vice) replaces the previous one, who becomes a player.</summary>

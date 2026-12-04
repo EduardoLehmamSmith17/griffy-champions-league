@@ -213,6 +213,12 @@ function VersionForm({
               <div className="flex gap-2">
                 <TextInput
                   aria-label={`Nome do grupo ${index + 1}`}
+                  aria-invalid={
+                    fieldError(save.error, `compatibilityGroups[${index}].name`) ? true : undefined
+                  }
+                  className={
+                    fieldError(save.error, `compatibilityGroups[${index}].name`) ? 'border-danger' : undefined
+                  }
                   value={group.name}
                   onChange={(e) => updateGroup(index, { name: e.target.value })}
                   placeholder="Geração atual"
@@ -244,11 +250,13 @@ function VersionForm({
                     />
                   ))}
               </div>
-              {fieldError(save.error, `compatibilityGroups[${index}].platformIds`) ? (
-                <p role="alert" className="text-xs text-danger">
-                  {fieldError(save.error, `compatibilityGroups[${index}].platformIds`)}
-                </p>
-              ) : null}
+              {(['name', 'platformIds'] as const).map((key) =>
+                fieldError(save.error, `compatibilityGroups[${index}].${key}`) ? (
+                  <p key={key} role="alert" className="text-xs text-danger">
+                    {fieldError(save.error, `compatibilityGroups[${index}].${key}`)}
+                  </p>
+                ) : null,
+              )}
             </div>
           ))}
           <div>

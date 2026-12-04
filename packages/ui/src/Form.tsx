@@ -22,7 +22,14 @@ export interface FieldProps {
 /** Label + control + error message, wired for screen readers. */
 export function Field({ label, htmlFor, error, hint, children, className }: FieldProps) {
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
+    <div
+      className={cn(
+        'flex flex-col gap-1.5',
+        // A field with an error is outlined in red, so the missing or invalid value is easy to spot.
+        error && '[&_input]:border-danger [&_select]:border-danger [&_textarea]:border-danger',
+        className,
+      )}
+    >
       <label htmlFor={htmlFor} className="text-sm font-medium text-ivory">
         {label}
       </label>

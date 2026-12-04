@@ -133,19 +133,16 @@ public sealed class DuplicateService(IAppDbContext db, TimeProvider clock, Parti
             team.MoveTo(keep.Id);
         }
 
-        // Permanent Pro Clubs team: one at a time.
+        // Permanent Pro Clubs teams (DP-58: several allowed): the kept record joins every team of the duplicate.
         var members = await db.TeamMembers.Where(m => (m.ParticipantId == keep.Id || m.ParticipantId == duplicate.Id) && m.LeftAt == null).ToListAsync(ct);
-        if (members.FirstOrDefault(m => m.ParticipantId == duplicate.Id) is { } member)
+        var kept = members.Where(m => m.ParticipantId == keep.Id).ToList();
+        foreach (var member in members.Where(m => m.ParticipantId == duplicate.Id))
         {
-            if (members.Any(m => m.ParticipantId == keep.Id && m.TeamId != member.TeamId))
+            Griffy.Domain.Teams.TeamMembership.Leave(member, now);
+            if (Griffy.Domain.Teams.TeamMembership.Join(kept, keep.Id, member.TeamId, member.Position, now) is { } joined)
             {
-                throw new DomainValidationException("duplicateId", "Os dois cadastros estão em times diferentes de Pro Clubs. Deixe um só time antes de unificar.");
-            }
-
-            Griffy.Domain.Teams.TeamMembership.Assign([member], duplicate.Id, null, member.Position, now); // leaves the team
-            if (!members.Any(m => m.ParticipantId == keep.Id))
-            {
-                db.TeamMembers.Add(Griffy.Domain.Teams.TeamMembership.Assign([], keep.Id, member.TeamId, member.Position, now)!);
+                db.TeamMembers.Add(joined);
+                kept.Add(joined);
             }
         }
 

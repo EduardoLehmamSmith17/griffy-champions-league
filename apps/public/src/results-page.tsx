@@ -1,5 +1,6 @@
 import {
-  formatScore,
+  legLabel,
+  scoreParts,
   matchSections,
   restingInRound,
   matchStateLabels,
@@ -119,7 +120,7 @@ export function SeasonGames({
                   ) : null}
                   <ul className="flex flex-col divide-y divide-charcoal-800">
                     {section.matches.map((m) => (
-                      <GameRow key={m.id} match={m} personOf={personOf} />
+                      <GameRow key={m.id} match={m} personOf={personOf} leg={legLabel(m, games)} />
                     ))}
                   </ul>
                 </Card>
@@ -132,7 +133,16 @@ export function SeasonGames({
   );
 }
 
-export function GameRow({ match, personOf }: { match: PublicMatch; personOf: PersonOf }) {
+export function GameRow({
+  match,
+  personOf,
+  leg = null,
+}: {
+  match: PublicMatch;
+  personOf: PersonOf;
+  leg?: 'Ida' | 'Volta' | null;
+}) {
+  const parts = scoreParts(match);
   const corrected = match.history.filter((e) => e.publicReason);
   return (
     <li className="flex flex-col gap-1 py-2" data-testid="game">
@@ -140,9 +150,9 @@ export function GameRow({ match, personOf }: { match: PublicMatch; personOf: Per
       <div className="flex flex-col gap-2 md:grid md:grid-cols-[6.5rem_minmax(0,1fr)_11rem] md:items-center md:gap-3">
         <span className="flex gap-1">
           {match.group ? <Badge>Grupo {match.group}</Badge> : null}
-          {match.tieId && match.leg > 1 ? <Badge>Volta</Badge> : null}
+          {leg ? <Badge>{leg}</Badge> : null}
         </span>
-        <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_minmax(0,1fr)] items-center gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(4.5rem,auto)_minmax(0,1fr)] items-center gap-2">
           <PlayerChip
             person={personOf(match.homeId)}
             withClub
@@ -151,10 +161,13 @@ export function GameRow({ match, personOf }: { match: PublicMatch; personOf: Per
           <Link
             to="/partidas/$matchId"
             params={{ matchId: match.id }}
-            className="text-center font-display text-lg font-bold whitespace-nowrap text-gold-300 hover:underline"
+            className="flex flex-col items-center text-center font-display text-lg font-bold whitespace-nowrap text-gold-300 hover:underline"
             title="Detalhes da partida"
           >
-            {match.state === 'Voided' ? '—' : formatScore(match)}
+            {match.state === 'Voided' ? '—' : parts.score}
+            {match.state !== 'Voided' && parts.shootout ? (
+              <span className="font-sans text-[0.65rem] font-medium text-charcoal-300">{parts.shootout}</span>
+            ) : null}
           </Link>
           <PlayerChip person={personOf(match.awayId)} withClub className="justify-self-start" />
         </div>

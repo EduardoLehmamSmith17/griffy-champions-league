@@ -119,12 +119,14 @@ export function ParticipantsPage({ page }: { page: AdminPage }) {
                       {participant.platformIds.map(platformName).join(', ') || 'Sem plataforma'}
                     </p>
                     <div className="mt-1 flex flex-wrap gap-1">
-                      <ProClubsBadge
-                        team={(teams.data ?? []).find(
-                          (t) =>
-                            t.id === members.data?.find((m) => m.participantId === participant.id)?.teamId,
-                        )}
-                      />
+                      {(members.data ?? [])
+                        .filter((m) => m.participantId === participant.id)
+                        .map((m) => (
+                          <ProClubsBadge
+                            key={m.id}
+                            team={(teams.data ?? []).find((t) => t.id === m.teamId)}
+                          />
+                        ))}
                       {(ultimateTeams.data ?? [])
                         .filter((t) => t.participantId === participant.id)
                         .map((t) => (
@@ -239,20 +241,36 @@ function ParticipantForm({
   const [platformIds, setPlatformIds] = useState<string[]>(participant?.platformIds ?? []);
   const [identities, setIdentities] = useState<PlatformIdentity[]>(participant?.identities ?? []);
 
-  // Pro Clubs: one team at a time, linked here in the register (copied into each championship on registration).
+  // Pro Clubs (DP-58): the player may be in several teams; R1 keeps him in one championship per modality. A team that
+  // is not registered yet can be typed here and is created on save (useful before the captain link exists).
   const teams = useTeams();
   const members = useTeamMembers();
   const versions = useGameVersions();
-  const currentMember = participant
-    ? members.data?.find((m) => m.participantId === participant.id)
-    : undefined;
-  const [proTeamId, setProTeamId] = useState<string | null>(null);
-  const [proPosition, setProPosition] = useState<PlayerPosition | null>(null);
-  const selectedTeamId = proTeamId ?? currentMember?.teamId ?? '';
-  const selectedPosition = proPosition ?? currentMember?.position ?? 'Forward';
-  const teamOptions = (teams.data ?? []).filter(
-    (t) => (!t.isArchived && t.isDemo === isDemo) || t.id === currentMember?.teamId,
+  const currentMembers = useMemo(
+    () => (participant ? (members.data ?? []).filter((m) => m.participantId === participant.id) : []),
+    [members.data, participant],
   );
+  const currentTeamIds = currentMembers.map((m) => m.teamId);
+  const [proTeamIds, setProTeamIds] = useState<string[] | null>(null);
+  const [proPosition, setProPosition] = useState<PlayerPosition | null>(null);
+  const [newTeamName, setNewTeamName] = useState('');
+  const [newTeams, setNewTeams] = useState<string[]>([]);
+  const selectedTeamIds = proTeamIds ?? currentTeamIds;
+  const selectedPosition = proPosition ?? currentMembers[0]?.position ?? 'Forward';
+  const teamOptions = (teams.data ?? []).filter(
+    (t) => (!t.isArchived && t.isDemo === isDemo) || currentTeamIds.includes(t.id),
+  );
+  const toggleTeam = (id: string, on: boolean) =>
+    setProTeamIds(on ? [...selectedTeamIds, id] : selectedTeamIds.filter((x) => x !== id));
+  const addNewTeam = () => {
+    const name = newTeamName.trim();
+    const taken = (teams.data ?? []).some((t) => t.name.toLowerCase() === name.toLowerCase());
+    if (name.length < 2 || taken || newTeams.includes(name)) return;
+    setNewTeams([...newTeams, name]);
+    setNewTeamName('');
+  };
+  const leadership = currentMembers.filter((m) => m.role !== 'Player');
+  const teamName = (id: string) => (teams.data ?? []).find((t) => t.id === id)?.name ?? 'time';
 
   // Ultimate Team of a new player: filled in here and saved together (existing players use the section below).
   const [utVersionId, setUtVersionId] = useState('');
@@ -289,12 +307,30 @@ function ParticipantForm({
         await apiFetch<UltimateTeam>(`${base}/`, { method: 'PUT', json: { name: utName } });
         if (utCrest) await uploadFile<UltimateTeam>(`${base}/crest`, utCrest);
       }
-      const teamChanged = selectedTeamId !== (currentMember?.teamId ?? '');
-      const positionChanged = currentMember && selectedPosition !== currentMember.position;
-      if (teamChanged || positionChanged)
+      // Teams typed here are created first (sigla from the name, platform of the player), then linked.
+      const created: string[] = [];
+      for (const name of newTeams) {
+        const team = await apiFetch<{ id: string }>('/api/teams', {
+          method: 'POST',
+          json: {
+            name,
+            shortName: shortNameOf(name),
+            primaryColor: '#C9A45C',
+            secondaryColor: null,
+            platformId: platformIds[0] ?? null,
+            isDemo,
+          },
+        });
+        created.push(team.id);
+      }
+      const wanted = [...selectedTeamIds, ...created];
+      const teamsChanged =
+        wanted.length !== currentTeamIds.length || wanted.some((id) => !currentTeamIds.includes(id));
+      const positionChanged = currentMembers.length > 0 && selectedPosition !== currentMembers[0]?.position;
+      if (teamsChanged || positionChanged)
         await apiFetch<unknown>(`/api/participants/${saved.id}/pro-clubs`, {
           method: 'PUT',
-          json: { teamId: selectedTeamId || null, position: selectedPosition },
+          json: { teamIds: wanted, position: selectedPosition },
         });
       return saved;
     },
@@ -302,6 +338,7 @@ function ParticipantForm({
       await Promise.all([
         refresh(),
         queryClient.invalidateQueries({ queryKey: keys.teamMembers }),
+        queryClient.invalidateQueries({ queryKey: keys.teams }),
         queryClient.invalidateQueries({ queryKey: keys.ultimateTeams }),
       ]);
       onClose();
@@ -468,30 +505,72 @@ function ParticipantForm({
         <fieldset className="flex flex-col gap-3 rounded-lg border border-charcoal-700 p-3">
           <legend className="px-1 text-sm font-medium">
             <Hint label="Pro Clubs">
-              Um time por vez. Ao inscrever o time num campeonato, o elenco atual (com capitão e vice) é
-              copiado para ele.
+              O jogador pode estar em mais de um time, mas joga só um campeonato por modalidade (R1). Ao
+              inscrever o time num campeonato, o elenco atual (com capitão e vice) é copiado para ele.
             </Hint>
           </legend>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Time" htmlFor="part-pro-team" error={fieldError(save.error, 'teamId')}>
-              <Select
-                id="part-pro-team"
-                value={selectedTeamId}
-                onChange={(e) => setProTeamId(e.target.value)}
-              >
-                <option value="">Sem time</option>
-                {teamOptions.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </Select>
+          <div className="flex flex-col gap-2" data-testid="pro-teams">
+            {teamOptions.length === 0 && newTeams.length === 0 ? (
+              <p className="text-sm text-charcoal-400">
+                Nenhum time de Pro Clubs cadastrado. Digite um abaixo.
+              </p>
+            ) : null}
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              {teamOptions.map((t) => (
+                <Checkbox
+                  key={t.id}
+                  id={`part-pro-${t.id}`}
+                  label={t.name}
+                  checked={selectedTeamIds.includes(t.id)}
+                  onChange={(e) => toggleTeam(t.id, e.target.checked)}
+                />
+              ))}
+              {newTeams.map((name) => (
+                <span key={name} className="flex items-center gap-1 text-sm">
+                  <Badge>Novo</Badge> {name}
+                  <Button
+                    variant="ghost"
+                    aria-label={`Remover novo time ${name}`}
+                    onClick={() => setNewTeams(newTeams.filter((n) => n !== name))}
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                  </Button>
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_12rem]">
+            <Field
+              label={
+                <Hint label="Novo time">
+                  Cria o time ao salvar, com sigla tirada do nome. Escudo e cores depois.
+                </Hint>
+              }
+              htmlFor="part-pro-new"
+              error={fieldError(save.error, 'name') ?? fieldError(save.error, 'teamIds')}
+            >
+              <TextInput
+                id="part-pro-new"
+                value={newTeamName}
+                maxLength={60}
+                placeholder="Nome do time"
+                onChange={(e) => setNewTeamName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addNewTeam();
+                  }
+                }}
+              />
             </Field>
+            <Button variant="outline" onClick={addNewTeam} disabled={newTeamName.trim().length < 2}>
+              <Plus aria-hidden="true" className="size-4" /> Adicionar
+            </Button>
             <Field label="Posição" htmlFor="part-pro-position">
               <Select
                 id="part-pro-position"
                 value={selectedPosition}
-                disabled={!selectedTeamId}
+                disabled={selectedTeamIds.length === 0 && newTeams.length === 0}
                 onChange={(e) => setProPosition(e.target.value as PlayerPosition)}
               >
                 {(Object.keys(positionLabels) as PlayerPosition[]).map((p) => (
@@ -502,10 +581,12 @@ function ParticipantForm({
               </Select>
             </Field>
           </div>
-          {currentMember && currentMember.role !== 'Player' ? (
+          {leadership.length > 0 ? (
             <p className="text-xs text-charcoal-400">
-              {currentMember.role === 'Captain' ? 'Capitão' : 'Vice'} do time. Troque em Clubes e times › Pro
-              Clubs.
+              {leadership
+                .map((m) => `${m.role === 'Captain' ? 'Capitão' : 'Vice'} do ${teamName(m.teamId)}`)
+                .join(' · ')}
+              . Troque em Clubes e times › Pro Clubs.
             </p>
           ) : null}
         </fieldset>
@@ -890,4 +971,17 @@ function RemoveDataPanel({ participant, onClose }: { participant: Participant; o
       </div>
     </Panel>
   );
+}
+
+/** Sigla of a team typed in the player form: letters and digits of the name, without accents, 2 to 5 characters. */
+function shortNameOf(name: string): string {
+  const clean = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9 ]/g, '');
+  const words = clean.split(' ').filter(Boolean);
+  const initials = words.length > 1 ? words.map((w) => w[0]).join('') : '';
+  const code = (initials.length >= 3 ? initials : clean.replace(/ /g, '')).slice(0, 3);
+  return code.length >= 2 ? code : 'TIM';
 }

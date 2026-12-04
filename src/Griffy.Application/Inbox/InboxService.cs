@@ -714,9 +714,9 @@ public sealed class InboxService(
         var entries = await db.RosterEntries.Where(e => e.SeasonId == season.Id).ToListAsync(ct);
         var entry = RosterRules.Add(season, season.ClubsRules ?? ClubsRules.Default, entries, p.TeamId, person.Id, p.Position, now);
         db.RosterEntries.Add(entry);
-        // Signed up through a Pro Clubs link: the player also joins the team's permanent squad (one team at a time).
+        // Signed up through a Pro Clubs link: the player also joins the team's permanent squad (DP-58: other teams kept).
         var memberships = await db.TeamMembers.Where(m => m.ParticipantId == person.Id).ToListAsync(ct);
-        if (TeamMembership.Assign(memberships, person.Id, p.TeamId, p.Position, now) is { } member)
+        if (TeamMembership.Join(memberships, person.Id, p.TeamId, p.Position, now) is { } member)
         {
             db.TeamMembers.Add(member);
         }

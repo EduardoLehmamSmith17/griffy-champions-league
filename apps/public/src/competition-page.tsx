@@ -2,6 +2,7 @@ import { Link, useParams } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import {
   formatScore,
+  legLabel,
   matchStateLabels,
   resultEventLabels,
   seasonModality,
@@ -178,7 +179,7 @@ export function MatchPage() {
     division && season.divisions.length > 1 ? division.name : null,
     match.group ? `Grupo ${match.group}` : null,
     match.roundName ?? `Rodada ${String(match.round)}`,
-    match.leg > 1 ? 'Volta' : null,
+    legLabel(match, matches.data?.matches ?? []),
   ].filter(Boolean);
 
   return (

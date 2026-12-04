@@ -15,6 +15,7 @@ import {
 import { formatStars } from '@griffy/contracts';
 import { Avatar, Button, ClubCrest, Emblem, cn } from '@griffy/ui';
 import { publicDataUrl } from '../api';
+import { usePlatforms } from '../queries';
 import type { DrawPresentation as Presentation } from '../types';
 import { playFanfare, playReveal } from './sounds';
 
@@ -49,6 +50,9 @@ export function DrawPresentation({
   const total = data.steps.length;
   const finished = index >= total;
 
+  const platforms = usePlatforms();
+  // Pools come with platform codes (XBOX_SERIES); the screen shows the names registered in the catalog.
+  const platformLabel = (code: string) => platforms.data?.find((p) => p.code === code)?.name ?? code;
   const entrants = useMemo(() => new Map(data.entrants.map((e) => [e.id, e])), [data.entrants]);
   const clubs = useMemo(() => new Map(data.clubs.map((c) => [c.id, c])), [data.clubs]);
   const clubOf = useMemo(
@@ -316,7 +320,9 @@ export function DrawPresentation({
             <div key={group.name} className="rounded-xl border border-charcoal-700 bg-charcoal-900/80 p-4">
               <p className="font-display text-2xl font-semibold text-gold-300">
                 Grupo {group.name}{' '}
-                <span className="text-base text-charcoal-400">· {group.platforms.join(' + ')}</span>
+                <span className="text-base text-charcoal-400">
+                  · {group.platforms.map(platformLabel).join(' + ')}
+                </span>
               </p>
               <ul className="mt-3 space-y-2 text-lg">
                 {group.participantIds.map((id, i) => {

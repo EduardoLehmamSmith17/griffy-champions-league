@@ -1288,7 +1288,7 @@ function DivisionForm({
       {c.format !== 'Knockout' ? (
         <Checkbox
           id={`d${index}-hna`}
-          label="Ida e volta (turno e returno)"
+          label="Turno e returno (cada dupla joga 2 vezes: uma em cada mando)"
           checked={c.homeAndAway}
           onChange={(e) => set({ homeAndAway: e.target.checked })}
         />
@@ -1967,6 +1967,8 @@ function ValidationTab({ season, editable }: { season: Season; editable: boolean
   const freeze = useSeasonMutation(season, action('freeze'), 'seasonFrozen');
   const [confirmFreeze, setConfirmFreeze] = useState(false);
   const { dirty } = useDraft();
+  const platforms = usePlatforms();
+  const platformLabel = (code: string) => platforms.data?.find((p) => p.code === code)?.name ?? code;
 
   return (
     <div className="flex flex-col gap-6">
@@ -1997,12 +1999,14 @@ function ValidationTab({ season, editable }: { season: Season; editable: boolean
             <Stat
               label="Inscritos"
               value={`${d.entrants}`}
-              detail={d.platforms.map((p) => `${p.platform}: ${p.entrants}`).join(' · ')}
+              detail={d.platforms.map((p) => `${platformLabel(p.platform)}: ${p.entrants}`).join(' · ')}
             />
             <Stat
               label="Grupos"
               value={`${d.pools.reduce((n, p) => n + p.groupSizes.length, 0)}`}
-              detail={d.pools.map((p) => `${p.platforms.join(' + ')}: ${p.groupSizes.join('/')}`).join(' · ')}
+              detail={d.pools
+                .map((p) => `${p.platforms.map(platformLabel).join(' + ')}: ${p.groupSizes.join('/')}`)
+                .join(' · ')}
             />
             <Stat
               label="Jogos da 1ª fase"
