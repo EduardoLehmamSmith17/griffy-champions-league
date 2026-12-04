@@ -141,6 +141,22 @@ public sealed class UltimateTeamTests(ApiWithDatabase api) : IClassFixture<ApiWi
 
         using var stats = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(api.PublishRoot, "stats.json"), Ct));
         stats.RootElement.GetProperty("modalities").EnumerateArray().Select(m => m.GetProperty("modality").GetString()).ShouldContain("UltimateTeam");
+        // E6: categories never mix. The UT rating only has these UT matches; no other category has any of them.
+        var ids = matches.Select(m => m.Id).ToHashSet();
+        foreach (var category in stats.RootElement.GetProperty("categories").EnumerateArray())
+        {
+            var used = category.GetProperty("ratings").EnumerateArray()
+                .SelectMany(r => r.GetProperty("history").EnumerateArray()).Select(h => h.GetProperty("matchId").GetGuid()).ToList();
+            if (category.GetProperty("modality").GetString() == "UltimateTeam")
+            {
+                ids.ShouldAllBe(id => used.Count(x => x == id) == 2);
+                category.GetProperty("career").GetProperty("highlights").GetProperty("matches").GetInt32().ShouldBeGreaterThanOrEqualTo(6);
+            }
+            else
+            {
+                used.ShouldNotContain(id => ids.Contains(id));
+            }
+        }
 
         var regulation = await client.GetStringAsync($"/api/seasons/{season.Id}/regulation", Ct);
         regulation.ShouldContain("Ultimate Team");

@@ -10,6 +10,8 @@ public sealed record SeasonName(Guid Id, string Name, bool IsDemo);
 /// <summary>Same numbers as the public stats.json (one builder), plus names for the admin screens.</summary>
 public sealed record AdminStats(PublicStats Stats, IReadOnlyDictionary<Guid, string> Names, IReadOnlyList<SeasonName> Seasons, IReadOnlyDictionary<Guid, PersonView> People);
 
+public sealed record RatingDto(Guid ParticipantId, int Rating, int Played);
+
 public sealed record AdminDashboard(PublicDashboard Dashboard, SeasonName? Season, IReadOnlyDictionary<Guid, PersonView> People);
 
 /// <summary>Admin views of the dashboard and statistics. Reuses the public builders so nothing is calculated twice.</summary>
@@ -23,6 +25,12 @@ public sealed class StatsService(IAppDbContext db, TimeProvider clock)
             .Select(s => new SeasonName(s.Id, s.Name + " · " + s.Edition, s.IsDemo)).ToListAsync(ct);
         return new AdminStats(stats, names, seasons, await PeopleIndex.BuildAsync(db, includeDemo: true, ct));
     }
+
+    /// <summary>E6 (DP-52): current Griffy Rating of a category, best first (for the zigzag distribution).</summary>
+    public async Task<IReadOnlyList<RatingDto>> RatingsAsync(Modality modality, CancellationToken ct) =>
+        (await PublicStatsBuilder.CurrentRatingsAsync(db, modality, ct)).Values
+            .Select(e => new RatingDto(e.ParticipantId, (int)Math.Round(e.Rating, MidpointRounding.AwayFromZero), e.Played))
+            .ToList();
 
     /// <summary>Admin panel: the newest championship that is open, in draw or in progress (demo included, flagged).</summary>
     public async Task<AdminDashboard> DashboardAsync(CancellationToken ct)

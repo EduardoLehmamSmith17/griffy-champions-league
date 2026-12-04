@@ -16,7 +16,12 @@ import {
   type QualificationRules,
 } from '../types';
 
-const allCriteria: NormalizedCriterion[] = ['PointsRate', 'GoalDifferencePerMatch', 'GoalsForPerMatch'];
+const allCriteria: NormalizedCriterion[] = [
+  'PointsRate',
+  'GoalDifferencePerMatch',
+  'GoalsForPerMatch',
+  'GriffyRating',
+];
 
 function slotLabel(slot: FinalSlot) {
   if (slot.kind === 'Invite') return `Convite ${slot.number}`;

@@ -11,6 +11,9 @@ public enum NormalizedCriterion
     GoalDifferencePerMatch = 1,
 
     GoalsForPerMatch = 2,
+
+    /// <summary>E6 (DP-52): current Griffy Rating of the category when the rankings are built (higher is better).</summary>
+    GriffyRating = 3,
 }
 
 /// <summary>D23/E4: what happens when two finalists bring the same club (Real Clubs only).</summary>
@@ -63,13 +66,15 @@ public sealed record QualificationRules(
 }
 
 /// <summary>A competitor's campaign in one competition: every official match of it.</summary>
-public sealed record NormalizedCampaign(Guid Id, int Played, int Points, int PointsForWin, int GoalsFor, int GoalsAgainst)
+/// <param name="Rating">Griffy Rating of the competitor (only filled when a criterion uses it).</param>
+public sealed record NormalizedCampaign(Guid Id, int Played, int Points, int PointsForWin, int GoalsFor, int GoalsAgainst, decimal Rating = 0)
 {
     public decimal Value(NormalizedCriterion criterion) => Played == 0 ? 0m : criterion switch
     {
         NormalizedCriterion.PointsRate => Math.Round((decimal)Points / (Played * Math.Max(1, PointsForWin)), 6),
         NormalizedCriterion.GoalDifferencePerMatch => Math.Round((decimal)(GoalsFor - GoalsAgainst) / Played, 6),
         NormalizedCriterion.GoalsForPerMatch => Math.Round((decimal)GoalsFor / Played, 6),
+        NormalizedCriterion.GriffyRating => Math.Round(Rating, 6),
         _ => 0m,
     };
 

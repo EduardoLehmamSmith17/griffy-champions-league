@@ -61,6 +61,19 @@ public sealed class QualificationTests
     }
 
     [Fact]
+    public void Griffy_rating_can_pick_the_best_between_competitions()
+    {
+        var a = Source(100, Camp(1, 4, 12), Camp(2, 4, 9) with { Rating = 1490.5m }); // runner-up: 75%, lower rating
+        var b = Source(200, Camp(3, 10, 30), Camp(4, 10, 20) with { Rating = 1530.25m }); // runner-up: 66.7%, higher rating
+
+        var byRating = QualificationResolver.Resolve(Rules(1, 1) with { Criteria = [NormalizedCriterion.GriffyRating, NormalizedCriterion.PointsRate] }, [a, b], [], []);
+        byRating.Single(s => s.Kind == SlotKind.Best).ParticipantId.ShouldBe(Id(4));
+
+        var byCampaign = QualificationResolver.Resolve(Rules(1, 1), [a, b], [], []);
+        byCampaign.Single(s => s.Kind == SlotKind.Best).ParticipantId.ShouldBe(Id(2));
+    }
+
+    [Fact]
     public void A_decline_passes_the_slot_to_the_next_of_the_same_competition()
     {
         var a = Source(100, Camp(1, 4, 12), Camp(2, 4, 9), Camp(5, 4, 3));

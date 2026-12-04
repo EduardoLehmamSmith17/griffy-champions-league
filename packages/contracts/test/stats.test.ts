@@ -16,6 +16,19 @@ describe('public stats contract', () => {
     expect(player?.biggestWin && formatStatMatch(player.biggestWin)).toBe('2 x 1');
   });
 
+  it('keeps each category apart with its Griffy Rating and the matches behind it (E6)', () => {
+    const stats = parseStats(read('stats.example.json'));
+    const category = stats.categories?.[0];
+    expect(category?.modality).toBe('RealClubs');
+    expect(category?.ratings.map((r) => r.rating)).toEqual([1516, 1484]);
+    expect(category?.ratings[0]?.history[0]?.matchId).toBe('0196f3a0-0000-7000-8000-000000000101');
+    const fixture = read('stats.example.json') as { categories: Record<string, unknown>[] };
+    expect(() =>
+      parseStats({ ...fixture, categories: [{ ...fixture.categories[0], modality: 'Mixed' }] }),
+    ).toThrow();
+    expect(() => parseStats({ ...fixture, categories: [{ ...fixture.categories[0], secret: 1 }] })).toThrow();
+  });
+
   it('rejects unknown fields (nothing private sneaks in)', () => {
     const fixture = read('stats.example.json');
     expect(() => parseStats({ ...fixture, adminNotes: 'x' })).toThrow();

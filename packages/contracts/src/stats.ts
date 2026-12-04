@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { imagePathSchema } from './participants';
+import { modalitySchema } from './seasons';
 import { playerPositionSchema } from './teams';
 
 /**
@@ -112,6 +113,40 @@ export const publicClubsCareerSchema = z.strictObject({
 });
 export type PublicClubsCareer = z.infer<typeof publicClubsCareerSchema>;
 
+/** E6 (DP-49): one rating change; values rounded to whole points (the full value is recalculable). */
+export const publicRatingChangeSchema = z.strictObject({
+  matchId: z.uuid(),
+  opponentId: z.uuid(),
+  before: z.number().int(),
+  after: z.number().int(),
+});
+
+/** E6: Griffy Rating of one competitor in one category, with every match that moved it (traceability). */
+export const publicRatingSchema = z.strictObject({
+  participantId: z.uuid(),
+  rating: z.number().int(),
+  played: count,
+  wins: count,
+  draws: count,
+  losses: count,
+  history: z.array(publicRatingChangeSchema),
+});
+export type PublicRating = z.infer<typeof publicRatingSchema>;
+
+/**
+ * E6 (D26): consolidated numbers of one category (modality), never mixed with the others: career, per game
+ * version and per event (official championships, no friendlies), plus the Griffy Rating (friendlies and walkovers
+ * count, DP-50). In Pro Clubs the competitor is the team (DP-51).
+ */
+export const publicCategoryStatsSchema = z.strictObject({
+  modality: modalitySchema,
+  career: z.strictObject(block),
+  versions: z.array(z.strictObject({ gameVersion: z.string().min(1).max(80), ...block })),
+  events: z.array(z.strictObject({ eventId: z.uuid(), ...block })),
+  ratings: z.array(publicRatingSchema),
+});
+export type PublicCategoryStats = z.infer<typeof publicCategoryStatsSchema>;
+
 export const publicStatsSchema = z.strictObject({
   schemaVersion: z.literal(STATS_SCHEMA_VERSION),
   generatedAt: datetime,
@@ -132,6 +167,8 @@ export const publicStatsSchema = z.strictObject({
    */
   clubsPlayerCareer: z.strictObject(block).optional(),
   combinedCareer: z.strictObject(block).optional(),
+  /** E6: one entry per category that has official results (absent in files published before E6). */
+  categories: z.array(publicCategoryStatsSchema).optional(),
 });
 
 export const publicDashboardSchema = z.strictObject({

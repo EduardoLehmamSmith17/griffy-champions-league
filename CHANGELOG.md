@@ -50,6 +50,9 @@ Mudanças relevantes para o organizador e para quem joga. Formato inspirado em
   chaveamento da final), da competição e da partida, com trilha de volta. "Seguir" jogadores, times e campeonatos
   sem login (só no navegador) com próximo adversário e meus jogos no início; perfil com competições ativas e
   próximos jogos.
+- **Griffy Rating e rankings** (E6): Elo clássico por categoria, com fórmula pública e as partidas por trás de
+  cada número; rankings por carreira, versão, evento e competição sem misturar categorias; usado no zigue-zague e
+  como critério da final.
 - **Identidade única** (R6): EA ID, PSN, Xbox e Nintendo pertencem a um só participante; possíveis duplicados
   aparecem em Participantes com o botão "Unificar" (auditado, só para cadastro sem histórico).
 

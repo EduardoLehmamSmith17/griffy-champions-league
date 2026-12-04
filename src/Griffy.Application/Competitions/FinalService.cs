@@ -1,5 +1,6 @@
 using Griffy.Application.Common;
 using Griffy.Application.Matches;
+using Griffy.Application.Publishing;
 using Griffy.Application.Teams;
 using Griffy.Domain.Common;
 using Griffy.Domain.Competition;
@@ -393,7 +394,11 @@ public static class CompetitionRankings
         var penalties = await db.PointPenalties.AsNoTracking().Where(x => x.SeasonId == season.Id && x.RevokedAt == null).ToListAsync(ct);
         var results = matches.Select(m => m.OfficialResult).OfType<MatchResult>().ToList();
         var table = StandingsCalculator.Calculate(ids, results, season.Rules, MatchService.PenaltiesOf(penalties, division.Id));
-        var campaigns = table.ToDictionary(r => r.ParticipantId, r => new NormalizedCampaign(r.ParticipantId, r.Played, r.Points, season.Rules.PointsWin, r.GoalsFor, r.GoalsAgainst));
+        var ratings = criteria.Contains(NormalizedCriterion.GriffyRating)
+            ? await PublicStatsBuilder.CurrentRatingsAsync(db, season.Modality, ct)
+            : new Dictionary<Guid, RatingEntry>();
+        var campaigns = table.ToDictionary(r => r.ParticipantId, r => new NormalizedCampaign(r.ParticipantId, r.Played, r.Points, season.Rules.PointsWin, r.GoalsFor, r.GoalsAgainst,
+            (decimal)(ratings.TryGetValue(r.ParticipantId, out var rating) ? rating.Rating : GriffyRating.Initial)));
 
         var podium = await db.TitleRecords.AsNoTracking()
             .Where(t => t.SeasonId == season.Id && t.RevokedAt == null && t.DivisionId == division.Id)

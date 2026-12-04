@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   BookOpen,
   CalendarDays,
   Crown,
@@ -72,6 +73,15 @@ export const publicPages = [
     icon: Users,
     description: 'Perfis com estatísticas da temporada e da carreira.',
     emptyTitle: 'Nenhum jogador publicado',
+  },
+  {
+    to: '/rankings',
+    label: 'Rankings',
+    icon: BarChart3,
+    description:
+      'Griffy Rating e rankings por carreira, versão do jogo, evento e competição, sem misturar categorias.',
+    emptyTitle: 'Nenhum ranking ainda',
+    feature: 'events',
   },
   {
     to: '/rivalidades',

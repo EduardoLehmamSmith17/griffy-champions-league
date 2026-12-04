@@ -358,8 +358,8 @@ produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo f
 | E3 | Distribuição entre paralelas e pool de clubes | Concluído em 03/12/2026 (DP-41 a DP-44) |
 | E4 | Finais e regras de classificação | Concluído em 03/12/2026 (DP-45 a DP-48) |
 | E5 | Visibilidade no site público | Concluído em 03/12/2026 |
-| E6 | Estatísticas consolidadas e Griffy Rating | Próximo |
-| E7 | Escala do site público | Pendente |
+| E6 | Estatísticas consolidadas e Griffy Rating | Concluído em 03/12/2026 (DP-49 a DP-52) |
+| E7 | Escala do site público | Próximo |
 | E8 | Segurança e LGPD | Pendente |
 | E9 | Integração com o MVP 2 | Simplificado: a categoria já é a modalidade desde o E2 |
 | E10 | Ensaio de release e publicação (junto com o M10) | Pendente |
@@ -475,6 +475,19 @@ produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo f
   teclado e ver destaques, navegador sem armazenamento, valor adulterado sem XSS, nomes acessíveis, um h1 por
   página e sem rolagem horizontal).
 
+### E6 — entregue
+
+- **Griffy Rating** (DP-49 a DP-51): Elo clássico por categoria (1500, K = 32), recalculado dos resultados oficiais;
+  WO e amistosos contam, anuladas não; pênaltis = empate; derrota dupla = derrota para os dois; Pro Clubs = time.
+  Espelho em TypeScript (`packages/contracts/src/rating.ts`) com vetor compartilhado `test-vectors/rating`.
+- `stats.json` ganhou `categories`: por modalidade, carreira, versões, eventos (sem amistosos) e ratings com o
+  histórico de cada partida que mexeu no número.
+- Site (flag `events`): página **Rankings** com filtros de categoria, métrica e nível (carreira, versão, evento,
+  competição), mínimo de partidas do Hall da Fama nas métricas normalizadas, fórmula pública e as partidas por trás
+  de cada número.
+- Admin (DP-52): "Ordenar pelo Griffy Rating" no zigue-zague (`/api/ratings/{modalidade}`) e critério Griffy Rating
+  na final.
+
 ## Decisões pendentes
 
 Nenhuma regra competitiva será implementada antes da decisão correspondente. A coluna "Bloqueia" indica a primeira etapa que precisa da resposta.
@@ -531,6 +544,10 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-46 | ~~Empate em todos os critérios para a final~~ **Resolvida em 03/12/2026** | **Jogo classificatório** (campeonatos normais, UT e Pro Clubs); o organizador registra o vencedor com nota pública. | — |
 | DP-47 | ~~Classificado que já joga outra competição da modalidade (R1)~~ **Resolvida em 03/12/2026** | **A vaga passa ao próximo** da mesma chave, com registro público automático. | — |
 | DP-48 | ~~Divisões entre edições~~ **Resolvida em 03/12/2026** | **Acesso e rebaixamento**: N sobem e N caem por série na próxima edição. | — |
+| DP-49 | ~~Fórmula do Griffy Rating~~ **Resolvida em 03/12/2026** | **Elo clássico**: começa em 1500, K = 32; vitória 1, empate 0,5, derrota 0; decisão por pênaltis conta como empate; o placar não muda o ganho. | — |
+| DP-50 | ~~WO e amistoso no rating~~ **Resolvida em 03/12/2026** | **Tudo conta**: WO e amistosos entram no rating (partidas anuladas não). | — |
+| DP-51 | ~~Rating no Pro Clubs~~ **Resolvida em 03/12/2026** | **Do time**: no Pro Clubs o competidor é o time. | — |
+| DP-52 | ~~Uso do rating~~ **Resolvida em 03/12/2026** | **Zigue-zague e final**: botão "ordenar pelo Griffy Rating" na distribuição em zigue-zague e critério opcional entre paralelas na final. | — |
 | DP-29 | ~~Inscrição e premiação~~ **Resolvida em 02/12/2026** | Cada divisão pode ter um **valor de inscrição por jogador**. O total arrecadado (valor × inscritos) é dividido em **50% campeão, 30% vice e 20% administração**; centavos que sobram ficam com a administração. Percentuais fixos no código por enquanto (podem virar configuração depois). Aparece na validação do admin, no regulamento e no site. | — |
 
 ### Técnicas e operacionais

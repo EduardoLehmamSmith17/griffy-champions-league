@@ -166,6 +166,7 @@ public static class RegulationText
     {
         NormalizedCriterion.PointsRate => "aproveitamento de pontos",
         NormalizedCriterion.GoalDifferencePerMatch => "saldo de gols por jogo",
+        NormalizedCriterion.GriffyRating => "Griffy Rating da categoria",
         _ => "gols marcados por jogo",
     };
 

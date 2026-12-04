@@ -26,7 +26,9 @@ public sealed record PublicStats(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     PublicStatsBlock? ClubsPlayerCareer = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    PublicStatsBlock? CombinedCareer = null)
+    PublicStatsBlock? CombinedCareer = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<PublicCategoryStats>? Categories = null)
 {
     public const int CurrentSchemaVersion = 1;
     public const string Key = "stats.json";
@@ -65,6 +67,25 @@ public sealed record PublicClubsCareer(Guid ParticipantId, int Championships, in
 /// Left out of the JSON while every championship is real clubs.
 /// </summary>
 public sealed record PublicModalityStats(string Modality, IReadOnlyList<PublicPlayerStats> Players, PublicHighlights Highlights);
+
+/// <summary>
+/// E6 (D26): consolidated numbers of one category (modality), never mixed with the others. Career, versions and events
+/// use official championships (no friendlies); the Griffy Rating also counts friendlies and walkovers (DP-50). In Pro
+/// Clubs the competitor is the team (DP-51).
+/// </summary>
+public sealed record PublicCategoryStats(
+    string Modality,
+    PublicStatsBlock Career,
+    IReadOnlyList<PublicVersionStats> Versions,
+    IReadOnlyList<PublicEventStats> Events,
+    IReadOnlyList<PublicRating> Ratings);
+
+public sealed record PublicEventStats(Guid EventId, IReadOnlyList<PublicPlayerStats> Players, PublicHighlights Highlights);
+
+/// <summary>Rating rounded to whole points; <see cref="History"/> lists every match that moved it.</summary>
+public sealed record PublicRating(Guid ParticipantId, int Rating, int Played, int Wins, int Draws, int Losses, IReadOnlyList<PublicRatingChange> History);
+
+public sealed record PublicRatingChange(Guid MatchId, Guid OpponentId, int Before, int After);
 
 public sealed record PublicVersionStats(string GameVersion, IReadOnlyList<PublicPlayerStats> Players, PublicHighlights Highlights);
 
@@ -159,8 +180,59 @@ public static class PublicStatsBuilder
                     .ToList(),
             clubsCareer.Count == 0 ? null : clubsCareer,
             clubsPlayers.Count == 0 ? null : PlayersOnly(clubsMatches),
-            clubsPlayers.Count == 0 ? null : PlayersOnly(real.SelectMany(s => bySeason[s.Id]).Concat(clubsMatches)));
+            clubsPlayers.Count == 0 ? null : PlayersOnly(real.SelectMany(s => bySeason[s.Id]).Concat(clubsMatches)),
+            Categories(seasons.Where(s => !s.IsDemo).ToList(), bySeason, versions));
     }
+
+    /// <summary>
+    /// E6 (D26): per category, career, game versions and events from official championships, and the Griffy Rating
+    /// from every non-demo result of the category (friendlies and walkovers included).
+    /// </summary>
+    private static List<PublicCategoryStats> Categories(List<Season> seasons, Dictionary<Guid, List<StatMatch>> bySeason, Dictionary<Guid, string> versions) =>
+        seasons.GroupBy(s => s.Modality).OrderBy(g => g.Key)
+            .Select(g =>
+            {
+                var official = g.Where(s => s.Category != CompetitionCategory.Friendly).ToList();
+                return new PublicCategoryStats(
+                    g.Key.ToString(),
+                    Block(official.SelectMany(s => bySeason[s.Id]), (players, highlights) => new PublicStatsBlock(players, highlights)),
+                    official.GroupBy(s => s.GameVersionId)
+                        .Select(v => Block(v.SelectMany(s => bySeason[s.Id]), (players, highlights) => new PublicVersionStats(versions.GetValueOrDefault(v.Key, "?"), players, highlights)))
+                        .OrderBy(v => v.GameVersion, StringComparer.Ordinal)
+                        .ToList(),
+                    official.GroupBy(s => s.EventId)
+                        .Select(e => Block(e.SelectMany(s => bySeason[s.Id]), (players, highlights) => new PublicEventStats(e.Key, players, highlights)))
+                        .Where(e => e.Highlights.Matches > 0)
+                        .OrderBy(e => e.EventId)
+                        .ToList(),
+                    Ratings(g.SelectMany(s => bySeason[s.Id])));
+            })
+            .Where(c => c.Ratings.Count > 0)
+            .ToList();
+
+    /// <summary>
+    /// Current Griffy Rating of every competitor of one category, the same numbers stats.json publishes (used by the
+    /// zigzag distribution and by the final criterion, DP-52). Competitors without matches are not listed (they are at 1500).
+    /// </summary>
+    public static async Task<Dictionary<Guid, RatingEntry>> CurrentRatingsAsync(IAppDbContext db, Modality modality, CancellationToken ct)
+    {
+        var seasons = await db.Seasons.AsNoTracking()
+            .Where(s => s.Status != SeasonStatus.Draft && s.ArchivedAt == null && !s.IsDemo && s.Modality == modality)
+            .ToListAsync(ct);
+        var ids = seasons.Select(s => s.Id).ToList();
+        var matches = await db.Matches.AsNoTracking().Where(m => ids.Contains(m.SeasonId)).ToListAsync(ct);
+        var demo = await db.Participants.AsNoTracking().Where(p => p.IsDemo).Select(p => p.Id).ToHashSetAsync(ct);
+        return GriffyRating.Calculate(seasons.SelectMany(s => ToStatMatches(s, matches.Where(m => m.SeasonId == s.Id), demo)))
+            .ToDictionary(e => e.ParticipantId);
+    }
+
+    public static List<PublicRating> Ratings(IEnumerable<StatMatch> matches) =>
+        GriffyRating.Calculate(matches)
+            .Select(e => new PublicRating(e.ParticipantId, Round(e.Rating), e.Played, e.Wins, e.Draws, e.Losses,
+                e.History.Select(h => new PublicRatingChange(h.MatchId, h.OpponentId, Round(h.Before), Round(h.After))).ToList()))
+            .ToList();
+
+    private static int Round(double value) => (int)Math.Round(value, MidpointRounding.AwayFromZero);
 
     private static PublicIndividualStats Individual(SeasonIndividual data) => new(
         data.Summary.Players.Select(p => new PublicIndividualPlayer(p.ParticipantId, p.TeamId, p.Matches, p.Goals, p.Assists, p.ManOfTheMatch)).ToList(),

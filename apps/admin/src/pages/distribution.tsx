@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, Check, Shuffle, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ListOrdered, Shuffle, Trash2, X } from 'lucide-react';
 import { Badge, Button, Field, Hint, Select, TextInput } from '@griffy/ui';
 import { apiFetch, fieldError } from '../api';
 import { ErrorMessage, Panel } from '../components';
+import { byRating } from '../rating';
 import { useParticipants, usePlatforms, useTeams } from '../queries';
-import type { Distribution, DistributionMode, LeagueEvent } from '../types';
+import type { Distribution, DistributionMode, LeagueEvent, Rating } from '../types';
 
 const statusLabels: Record<Distribution['status'], string> = {
   Committed: 'Compromisso publicado',
@@ -169,6 +170,14 @@ function DistributionForm({
   const [byPlatform, setByPlatform] = useState(true);
   const [picked, setPicked] = useState<Pick[]>([]);
   const [candidate, setCandidate] = useState('');
+  const modality = parallels[0]?.modality ?? 'RealClubs';
+  const ratings = useQuery({
+    queryKey: ['ratings', modality],
+    queryFn: () => apiFetch<Rating[]>(`/api/ratings/${modality}`),
+    enabled: mode === 'zigzag',
+  });
+  const ratingOf = (id: string) =>
+    ratings.data ? (ratings.data.find((r) => r.participantId === id)?.rating ?? 1500) : null;
 
   const options = useMemo<Pick[]>(() => {
     const list: Pick[] = teamsMode
@@ -266,12 +275,29 @@ function DistributionForm({
           >
             Adicionar todos
           </Button>
+          {mode === 'zigzag' ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={picked.length < 2 || !ratings.data}
+              onClick={() => ratings.data && setPicked((list) => byRating(list, ratings.data))}
+            >
+              <ListOrdered aria-hidden="true" className="size-4" />
+              Ordenar pelo Griffy Rating
+            </Button>
+          ) : null}
         </div>
+        <ErrorMessage error={ratings.error} />
         <ol className="flex flex-col divide-y divide-charcoal-800 rounded-lg border border-charcoal-800 text-sm">
           {picked.map((p, i) => (
             <li key={p.id} className="flex flex-wrap items-center gap-2 px-3 py-1.5">
               <span className="w-8 text-charcoal-400">{i + 1}º</span>
               <span className="flex-1">{p.name}</span>
+              {mode === 'zigzag' && ratingOf(p.id) !== null ? (
+                <span className="text-xs text-charcoal-400" title="Griffy Rating">
+                  GR {ratingOf(p.id)}
+                </span>
+              ) : null}
               {p.platforms.length > 1 ? (
                 <Select
                   aria-label={`Plataforma de ${p.name}`}

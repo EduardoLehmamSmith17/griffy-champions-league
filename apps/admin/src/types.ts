@@ -461,13 +461,22 @@ export interface LeagueEvent {
 
 // ---------------------------------------------------------------- Finals (MVP 3, E4)
 
-export type NormalizedCriterion = 'PointsRate' | 'GoalDifferencePerMatch' | 'GoalsForPerMatch';
+export type NormalizedCriterion =
+  'PointsRate' | 'GoalDifferencePerMatch' | 'GoalsForPerMatch' | 'GriffyRating';
 
 export const criterionLabels: Record<NormalizedCriterion, string> = {
   PointsRate: 'Aproveitamento de pontos',
   GoalDifferencePerMatch: 'Saldo de gols por jogo',
   GoalsForPerMatch: 'Gols marcados por jogo',
+  GriffyRating: 'Griffy Rating da categoria',
 };
+
+/** E6 (DP-52): current Griffy Rating of a competitor in one category (absent = 1500, no matches yet). */
+export interface Rating {
+  participantId: string;
+  rating: number;
+  played: number;
+}
 
 export type ClubConflictRule = 'Mirror' | 'CampaignPriority' | 'ConflictDraw' | 'GeneralRedraw';
 
