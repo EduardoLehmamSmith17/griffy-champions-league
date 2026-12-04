@@ -28,6 +28,7 @@ Hub de campeonatos de EA SPORTS FC entre amigos: gestão, sorteios verificáveis
 | Segurança e usabilidade | Telas responsivas (celular a monitor grande), foto e escudo em todas as listas, arquivar em vez de excluir (inclusive participantes, que somem das listas e continuam no histórico), limite de requisições na API, CSP restritiva no site, auditoria automática (CodeQL, revisão de dependências, OWASP ZAP, gitleaks), monitor de disponibilidade |
 | Ferramentas | Leitor de placar por foto (beta, OCR local, dentro do lançamento de resultado) |
 | MVP 2 (branch `mvp2`, pronto para o ensaio de release) | Modalidades: Clubes reais, Ultimate Team (time UT por versão com escudo, sorteio sem clubes, restrições de elenco, print do elenco privado) e Clubs (times com escudo e sigla, elencos com capitão e vice, prazo de inscrição e janela de transferências, página pública do time, súmula opcional com artilharia, assistências, craque, goleiro menos vazado e seleção do campeonato). Evento longo ou tiro curto, horário por partida, WO pendente confirmado em um clique, grade automática do tiro curto, calendários `.ics` e mensagem pronta no WhatsApp. Escrita pública segura: links do capitão, de jogadores e de participante (convites assinados, Turnstile, limites, fila isolada e aprovação do organizador, com recibo para quem enviou), check-in 60 min antes e resultado enviado pelos dois lados (iguais valem na hora, divergentes vão para a fila). Hall da Fama geral e por modalidade, títulos do Clubs creditados a cada jogador que jogou e perfis com 1x1, Clubs e total. Sem deploy ainda ([CHANGELOG](CHANGELOG.md)) |
+| MVP 3 (mesma branch, atrás da flag `Features:Events`) | Eventos (avulso, paralelas, paralelas com final, séries com acesso e rebaixamento, misto por modalidade), regras de participação R1–R9 garantidas no banco, identidade única e unificação de duplicados, distribuição verificável entre paralelas (sorteio ou zigue-zague, por plataforma) e pool de clubes do evento, finais com vagas automáticas e substituição pública, site por eventos com "Ao vivo" e "Seguir" sem login, Rankings com Griffy Rating (Elo por categoria), monitor dos limites gratuitos, LGPD (exportar e anonimizar, retenção de 180 dias, página Privacidade) e aviso de nomes sinalizados |
 
 ## Começando
 
@@ -71,8 +72,7 @@ O CI roda tudo isso, além de auditoria de dependências e gitleaks, em toda PR 
 - [Política de segurança](SECURITY.md)
 - [Changelog](CHANGELOG.md)
 - [Roteiro de teste das duas visões](docs/roteiro-de-teste.md)
-- [Roteiro de teste do MVP 2 (antes do release)](docs/mvp2/ROTEIRO-DE-TESTE-MVP2.md)
-- [MVP 2 (modalidades, times, inscrição por links e agenda)](docs/mvp2/ROTEIRO-MVP2.md): em desenvolvimento na
+- MVP 2 e MVP 3 (modalidades, times, links, eventos, finais, rankings): em desenvolvimento na
   branch `mvp2`, isolada da produção até o release ([staging](docs/deploy.md#11-staging-do-mvp-2-branch-mvp2-d19))
 
 ## Estrutura

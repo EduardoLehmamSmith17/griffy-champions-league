@@ -36,7 +36,7 @@
 
 ## MVP 2 (branch `mvp2`)
 
-Fonte de verdade: [`docs/mvp2/ROTEIRO-MVP2.md`](mvp2/ROTEIRO-MVP2.md). Decisões D12–D19 no PRD (seção 0). Todo o
+Fonte de verdade: roteiro do MVP 2 (local, fora do git). Decisões D12–D19 no PRD (seção 0). Todo o
 MVP 2 fica na branch `mvp2`, com PR em rascunho para a `main` que **não é mesclado antes do M10**. Nada do MVP 2
 publica no R2 nem no Pages de produção (D19).
 

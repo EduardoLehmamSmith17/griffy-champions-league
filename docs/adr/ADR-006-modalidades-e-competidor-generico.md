@@ -7,7 +7,7 @@
 ## Contexto
 
 Hoje o competidor de todo campeonato é um **participante** (pessoa) jogando com um clube real sorteado. O MVP 2
-(`docs/mvp2/ROTEIRO-MVP2.md`) acrescenta duas modalidades:
+(local, fora do git) acrescenta duas modalidades:
 
 - **Ultimate Team (D13):** o competidor continua sendo o participante, mas com o time UT dele naquela versão do jogo
   (nome e escudo) e sem etapa de clubes no sorteio.

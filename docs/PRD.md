@@ -60,7 +60,7 @@ Este arquivo reúne a visão do produto, as regras iniciais, os requisitos funci
 
 ## Decisões do MVP 2 (D12–D19)
 
-Detalhes, prompts M0–M10 e estratégia de branch em `docs/mvp2/ROTEIRO-MVP2.md`. ADRs: ADR-006 e ADR-007.
+Detalhes, prompts M0–M10 e estratégia de branch no roteiro do MVP 2 (local, fora do git). ADRs: ADR-006 e ADR-007.
 
 | # | Tema | Decisão |
 |--|----------|------------------------------------|
@@ -799,7 +799,7 @@ Instrução geral: manter este documento em `/docs/PRD.md` e enviar ao Claude Co
 
 ## MVP 2 — prompts M0–M10
 
-Os prompts do MVP 2 (modalidades, times, inscrição por links e agenda) ficam em `docs/mvp2/ROTEIRO-MVP2.md`, seção 3. Uso: `Leia docs/mvp2/ROTEIRO-MVP2.md e execute o prompt M<n>.`
+Os prompts do MVP 2 (modalidades, times, inscrição por links e agenda) ficam no roteiro do MVP 2 (local, fora do git), seção 3.
 
 # 18. Critérios de aceite e decisões em aberto
 
@@ -853,4 +853,4 @@ Prioridade máxima: confiabilidade dos resultados e do motor, credibilidade do s
 |----------|----------|------------------------|
 | 1.0 | 27/11/2026 | Consolidação inicial da visão, requisitos, regras-base, arquitetura e prompts por etapa. |
 | 1.1 | 27/11/2026 | Segurança inegociável (D10) e estratégia de testes enxuta (D11). Backend em .NET 11 e política de versões sempre atualizadas. Decisões D1–D9: mesma plataforma na 1ª fase, site público no MVP, stack gratuita, multi-versão do jogo, regras no motor x texto, sorteio verificável, clubes por estrelas e divisões, liga única. Nova arquitetura (admin local, Neon, R2, Pages) e prompts revisados. |
-| 1.2 | 02/12/2026 | MVP 2: decisões D12–D19 (modalidades, Ultimate Team, Clubs, inscrição por links com fila de aprovação, tipo de evento e agenda, estatísticas individuais opcionais, comunicação, isolamento em branch e staging). Prompts M0–M10 em `docs/mvp2/ROTEIRO-MVP2.md`. |
+| 1.2 | 02/12/2026 | MVP 2: decisões D12–D19 (modalidades, Ultimate Team, Clubs, inscrição por links com fila de aprovação, tipo de evento e agenda, estatísticas individuais opcionais, comunicação, isolamento em branch e staging). Prompts M0–M10 no roteiro do MVP 2 (local, fora do git). |
