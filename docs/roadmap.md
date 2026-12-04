@@ -361,7 +361,7 @@ produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo f
 | E6 | Estatísticas consolidadas e Griffy Rating | Concluído em 03/12/2026 (DP-49 a DP-52) |
 | E7 | Escala do site público | Concluído em 03/12/2026 (DP-T08); teste de carga roda no staging, no E10 |
 | E8 | Segurança e LGPD | Concluído em 03/12/2026 (DP-53 a DP-56) |
-| E9 | Integração com o MVP 2 | Simplificado: a categoria já é a modalidade desde o E2 |
+| E9 | Integração com o MVP 2 | Concluído em 03/12/2026: categoria = modalidade; evento misto UT + Pro Clubs e inscrição por link com R1–R9 testados |
 | E10 | Ensaio de release e publicação (junto com o M10) | Próximo |
 | B0–B6 | Parte B (admin na web, moderadores) | Aguardando aprovação explícita |
 

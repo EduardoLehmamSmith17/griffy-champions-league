@@ -41,7 +41,7 @@ public sealed class RosterTests
         var entries = new List<RosterEntry> { RosterRules.Add(season, ClubsRules.Default, [], TeamA, player, PlayerPosition.Forward, Now) };
 
         var ex = Should.Throw<DomainValidationException>(() => RosterRules.Add(season, ClubsRules.Default, entries, TeamB, player, PlayerPosition.Forward, Now));
-        ex.Errors["participantId"].ShouldContain("O jogador já está em outro time neste campeonato.");
+        ex.Errors["participantId"].ShouldContain("R3: O jogador já está em outro time neste campeonato.");
         Should.Throw<DomainValidationException>(() => RosterRules.Add(season, ClubsRules.Default, entries, Guid.CreateVersion7(), Guid.CreateVersion7(), PlayerPosition.Forward, Now));
     }
 

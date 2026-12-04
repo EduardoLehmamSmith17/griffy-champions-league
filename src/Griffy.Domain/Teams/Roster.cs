@@ -138,7 +138,7 @@ public static class RosterRules
         {
             throw new DomainValidationException("participantId", current.TeamId == teamId
                 ? "O jogador já está neste elenco."
-                : "O jogador já está em outro time neste campeonato.");
+                : "R3: O jogador já está em outro time neste campeonato.");
         }
 
         if (rules.MaxRoster is { } max && active.Count(e => e.TeamId == teamId) >= max)

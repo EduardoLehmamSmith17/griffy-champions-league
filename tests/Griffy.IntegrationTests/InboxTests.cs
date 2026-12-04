@@ -240,6 +240,30 @@ public sealed class InboxTests(ApiWithDatabase api) : IClassFixture<ApiWithDatab
         (await api.ReadAsync<PullResultDto>(await client.PostAsync("/api/inbox/pull", null, Ct))).ShouldBe(new PullResultDto(0, 1, 0, 0));
     }
 
+    [Fact]
+    public async Task A_link_registration_follows_the_participation_rules()
+    {
+        // E9: the link path calls the same guard as the admin screens. Same gamertag = same person (R6), so a second
+        // Pro Clubs championship at the same time is refused (R1) and nothing is saved.
+        var (client, first, firstTeams) = await SetupAsync("Link Um");
+        var (_, second, secondTeams) = await SetupAsync("Link Dois");
+        var one = await CreateInviteAsync(client, first.Id, firstTeams[0].Id, InviteKind.Player);
+        var two = await CreateInviteAsync(client, second.Id, secondTeams[0].Id, InviteKind.Player);
+        var joined = Submit(one, Registration(first.Id, firstTeams[0].Id, "Link Jogador R1"));
+        var again = Submit(two, Registration(second.Id, secondTeams[0].Id, "Link Jogador R1"));
+        (await api.ReadAsync<PullResultDto>(await client.PostAsync("/api/inbox/pull", null, Ct))).Received.ShouldBe(2);
+
+        await api.ReadAsync<InboxItemDto>(await client.PostAsync($"/api/inbox/{joined}/approve", null, Ct));
+        var refused = await client.PostAsync($"/api/inbox/{again}/approve", null, Ct);
+
+        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var message = await refused.Content.ReadAsStringAsync(Ct);
+        message.ShouldContain("R1");
+        message.ShouldContain("Liga Link Um");
+        var roster = await api.ReadAsync<List<RosterEntryDto>>(await client.GetAsync($"/api/seasons/{second.Id}/roster", Ct));
+        roster.ShouldBeEmpty();
+    }
+
     private static Dictionary<string, object?> Registration(Guid season, Guid team, string name) => new()
     {
         ["kind"] = "PlayerRegistration",

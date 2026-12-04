@@ -57,6 +57,8 @@ Mudanças relevantes para o organizador e para quem joga. Formato inspirado em
   em 70%; o build do site falha se passar do orçamento de tamanho.
 - **Privacidade e LGPD** (E8): página Privacidade, exportar e remover dados de um participante (anonimização),
   provas apagadas 180 dias após o fim do campeonato e lista de nomes sinalizados.
+- **Eventos mistos** (E9): Ultimate Team e Pro Clubs no mesmo evento; a mesma pessoa joga um campeonato de cada
+  modalidade, e a inscrição por link segue as mesmas regras R1–R9 das telas do admin.
 - **Identidade única** (R6): EA ID, PSN, Xbox e Nintendo pertencem a um só participante; possíveis duplicados
   aparecem em Participantes com o botão "Unificar" (auditado, só para cadastro sem histórico).
 

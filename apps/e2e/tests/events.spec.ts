@@ -14,7 +14,9 @@ const rivalId = '0193a000-0000-7000-8000-0000000000ab';
 const eventId = '0193a000-0000-7000-8000-0000000000e1';
 const nextMatchId = '0196f3a0-0000-7000-8000-000000000199';
 
-function files() {
+const clubsSeasonId = '0193a000-0000-7000-8000-0000000000c2';
+
+function files(mixed = false) {
   const matches = structuredClone(fixture('matches.example.json')) as { matches: Record<string, unknown>[] };
   const first = matches.matches[0];
   if (!first) throw new Error('matches fixture changed');
@@ -38,16 +40,26 @@ function files() {
         id: eventId,
         name: 'Griffy Cup Dezembro',
         description: 'Duas chaves e uma final.',
-        kind: 'ParallelIndependent',
-        competitions: [{ seasonId, role: 'Parallel', level: null }],
+        kind: mixed ? 'MixedModality' : 'ParallelIndependent',
+        competitions: [
+          { seasonId, role: 'Parallel', level: null },
+          ...(mixed ? [{ seasonId: clubsSeasonId, role: 'Parallel', level: null }] : []),
+        ],
         promotion: 0,
         relegation: 0,
         final: null,
       },
     ],
   };
+  const seasons = structuredClone(fixture('seasons.example.json')) as { seasons: Record<string, unknown>[] };
+  const base = seasons.seasons[0];
+  if (!base) throw new Error('seasons fixture changed');
+  if (mixed) {
+    base.modality = 'UltimateTeam';
+    seasons.seasons.push({ ...base, id: clubsSeasonId, name: 'Copa Pro Clubs', modality: 'Clubs' });
+  }
   return {
-    seasons: fixture('seasons.example.json'),
+    seasons,
     matches,
     standings: fixture('standings.example.json'),
     participants: fixture('participants.example.json'),
@@ -55,8 +67,8 @@ function files() {
   };
 }
 
-async function serve(page: Page, eventsOn = true) {
-  const data = files();
+async function serve(page: Page, eventsOn = true, mixed = false) {
+  const data = files(mixed);
   await page.route('**/data/manifest.json*', (route) =>
     route.fulfill({
       status: 200,
@@ -201,4 +213,23 @@ test('a tampered follow list in storage is ignored safely', async ({ page }) => 
   await expect(page.getByTestId('league-name')).toBeVisible();
   await expect(page.getByTestId('my-highlights')).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+});
+
+test('a mixed event shows its Ultimate Team and Pro Clubs championships side by side', async ({ page }) => {
+  await serve(page, true, true);
+  await page.goto('/eventos');
+  const card = page.getByTestId('event-card');
+  await expect(card).toContainText('Misto por modalidade');
+  await expect(card).toContainText('Ultimate Team');
+  await expect(card).toContainText('Pro Clubs');
+
+  await page.getByLabel('Modalidade').selectOption('Clubs');
+  await expect(page.getByTestId('event-card')).toHaveCount(1);
+
+  await page.getByRole('link', { name: 'Griffy Cup Dezembro' }).click();
+  const competitions = page.getByTestId('event-competition');
+  await expect(competitions).toHaveCount(2);
+  await expect(competitions.filter({ hasText: 'Copa Pro Clubs' })).toContainText('Pro Clubs');
+  await expect(competitions.filter({ hasText: 'Griffy Champions League' })).toContainText('Ultimate Team');
+  await checkPage(page);
 });
