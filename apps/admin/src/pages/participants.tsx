@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, Plus, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Download, Plus, Trash2, UserX } from 'lucide-react';
 import { identityKindLabels, positionLabels } from '@griffy/contracts';
 import {
   Avatar,
@@ -20,12 +20,15 @@ import { apiFetch, publicDataUrl, uploadFile, fieldError } from '../api';
 import { ErrorMessage, Loading, Panel } from '../components';
 import type { AdminPage } from '../navigation';
 import { TeamHistoryList } from './teams';
+import { flaggedTerm } from '../flagged';
+import { downloadJson } from '../download';
 import {
   keys,
   useGameVersions,
   useParticipants,
   usePlatforms,
   useTeamMembers,
+  useFlaggedTerms,
   useTeams,
   useUltimateTeams,
 } from '../queries';
@@ -49,7 +52,16 @@ export function ParticipantsPage({ page }: { page: AdminPage }) {
   const ultimateTeams = useUltimateTeams();
   const [editing, setEditing] = useState<string | 'new' | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [removing, setRemoving] = useState<Participant | null>(null);
+  const flaggedTerms = useFlaggedTerms();
   const queryClient = useQueryClient();
+  // E8 (LGPD): everything kept about one participant, downloaded as a JSON file.
+  const exportData = useMutation({
+    mutationFn: async (participant: Participant) => {
+      const data = await apiFetch<unknown>(`/api/participants/${participant.id}/export`);
+      downloadJson(`griffy-dados-${participant.id}.json`, data);
+    },
+  });
   // Soft delete: archived players leave every list and registration; history and statistics keep them.
   const archive = useMutation({
     meta: { success: 'saved' },
@@ -129,10 +141,38 @@ export function ParticipantsPage({ page }: { page: AdminPage }) {
                       {participant.isArchived ? (
                         <Badge className="border-charcoal-600 text-charcoal-300">Arquivado</Badge>
                       ) : null}
+                      <FlaggedBadge
+                        term={flaggedTerm(
+                          [
+                            participant.displayName,
+                            ...(ultimateTeams.data ?? [])
+                              .filter((t) => t.participantId === participant.id)
+                              .map((t) => t.name),
+                          ],
+                          flaggedTerms.data ?? [],
+                        )}
+                      />
                     </div>
                   </div>
                   <Button variant="ghost" onClick={() => setEditing(participant.id)}>
                     Editar
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => exportData.mutate(participant)}
+                    disabled={exportData.isPending}
+                    aria-label={`Exportar dados de ${participant.displayName}`}
+                    title="LGPD: baixa tudo o que a liga guarda sobre a pessoa"
+                  >
+                    <Download aria-hidden="true" className="size-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => setRemoving(participant)}
+                    aria-label={`Remover dados de ${participant.displayName}`}
+                    title="LGPD: anonimiza a pessoa (resultados e títulos ficam)"
+                  >
+                    <UserX aria-hidden="true" className="size-4" />
                   </Button>
                   <Button
                     variant="ghost"
@@ -156,6 +196,8 @@ export function ParticipantsPage({ page }: { page: AdminPage }) {
             </div>
           )}
         </div>
+        <ErrorMessage error={exportData.error} />
+        {removing ? <RemoveDataPanel participant={removing} onClose={() => setRemoving(null)} /> : null}
         {editing ? (
           <ParticipantForm
             key={editing}
@@ -791,5 +833,61 @@ function DuplicatesPanel() {
         </Panel>
       ) : null}
     </Card>
+  );
+}
+
+function FlaggedBadge({ term }: { term: string | null }) {
+  if (!term) return null;
+  return (
+    <Badge className="border-warning text-warning" title={`Contém "${term}" (lista de nomes sinalizados)`}>
+      Nome sinalizado
+    </Badge>
+  );
+}
+
+/**
+ * E8 (LGPD, decided on 03/12/2026): removal on request anonymizes. The organizer types the name to confirm; the API
+ * removes personal data, photo, identities, Ultimate Team names and crests, squad prints and submissions.
+ */
+function RemoveDataPanel({ participant, onClose }: { participant: Participant; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [typed, setTyped] = useState('');
+  const remove = useMutation({
+    meta: { success: 'saved' },
+    mutationFn: () =>
+      apiFetch<{ displayName: string }>(`/api/participants/${participant.id}/anonymize`, { method: 'POST' }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: keys.participants });
+      await queryClient.invalidateQueries({ queryKey: keys.ultimateTeams });
+      onClose();
+    },
+  });
+  return (
+    <Panel title={`Remover dados · ${participant.displayName}`} onClose={onClose}>
+      <div className="flex flex-col gap-3 text-sm">
+        <p>
+          A pessoa vira &quot;Participante removido&quot;. Somem nome completo, observações, foto, IDs de
+          jogo, plataformas, nomes e escudos dos times UT, prints de elenco e envios da fila. Placares,
+          tabelas, estatísticas e títulos continuam. Não dá para desfazer; baixe os dados antes, se a pessoa
+          pediu.
+        </p>
+        <Field label={`Digite "${participant.displayName}" para confirmar`} htmlFor="remove-confirm">
+          <TextInput id="remove-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} />
+        </Field>
+        <ErrorMessage error={remove.error} />
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button
+            variant="danger"
+            disabled={typed.trim() !== participant.displayName || remove.isPending}
+            onClick={() => remove.mutate()}
+          >
+            Remover dados
+          </Button>
+        </div>
+      </div>
+    </Panel>
   );
 }

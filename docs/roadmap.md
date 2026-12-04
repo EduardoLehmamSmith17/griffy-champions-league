@@ -360,9 +360,9 @@ produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo f
 | E5 | Visibilidade no site público | Concluído em 03/12/2026 |
 | E6 | Estatísticas consolidadas e Griffy Rating | Concluído em 03/12/2026 (DP-49 a DP-52) |
 | E7 | Escala do site público | Concluído em 03/12/2026 (DP-T08); teste de carga roda no staging, no E10 |
-| E8 | Segurança e LGPD | Próximo |
+| E8 | Segurança e LGPD | Concluído em 03/12/2026 (DP-53 a DP-56) |
 | E9 | Integração com o MVP 2 | Simplificado: a categoria já é a modalidade desde o E2 |
-| E10 | Ensaio de release e publicação (junto com o M10) | Pendente |
+| E10 | Ensaio de release e publicação (junto com o M10) | Próximo |
 | B0–B6 | Parte B (admin na web, moderadores) | Aguardando aprovação explícita |
 
 ### Regras de participação (R1–R9, implementação no E2)
@@ -496,6 +496,14 @@ produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo f
   JSON público tem orçamento de 1 MB, conferido em teste e no monitor.
 - **Teste de carga** `tests/load/public-site.k6.js` (pico de live, 500 visitantes); roda só no staging, no E10.
 
+### E8 — entregue
+
+- **LGPD:** exportação dos dados de um participante (JSON) e remoção por anonimização (DP-54), com auditoria;
+  retenção de provas por 180 dias após o fim do campeonato (DP-53), limpa ao iniciar a API e diariamente; página
+  **Privacidade** no site com Instagram e e-mail de contato (DP-55).
+- **Nomes sinalizados** (DP-56): lista editável em Configurações; aviso em Participantes e na fila, sem recusar.
+- **ASVS nível 2** registrado em `SECURITY.md`; teste de restauração de backup no checklist de release.
+
 ## Decisões pendentes
 
 Nenhuma regra competitiva será implementada antes da decisão correspondente. A coluna "Bloqueia" indica a primeira etapa que precisa da resposta.
@@ -555,6 +563,10 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-49 | ~~Fórmula do Griffy Rating~~ **Resolvida em 03/12/2026** | **Elo clássico**: começa em 1500, K = 32; vitória 1, empate 0,5, derrota 0; decisão por pênaltis conta como empate; o placar não muda o ganho. | — |
 | DP-50 | ~~WO e amistoso no rating~~ **Resolvida em 03/12/2026** | **Tudo conta**: WO e amistosos entram no rating (partidas anuladas não). | — |
 | DP-51 | ~~Rating no Pro Clubs~~ **Resolvida em 03/12/2026** | **Do time**: no Pro Clubs o competidor é o time. | — |
+| DP-53 | ~~Retenção das provas privadas~~ **Resolvida em 03/12/2026** | **180 dias** depois do fim do campeonato (substitui o prazo de 1 ano do DP-09); imagens de envios decididos, 180 dias após a decisão. | — |
+| DP-54 | ~~Exclusão a pedido (LGPD)~~ **Resolvida em 03/12/2026** | **Anonimizar**: dados pessoais, foto, IDs, times UT e prints somem; placares e títulos ficam. | — |
+| DP-55 | ~~Contato para pedidos de dados~~ **Resolvida em 03/12/2026** | **Instagram e e-mail** da liga, publicados na página Privacidade. | — |
+| DP-56 | ~~Lista de nomes proibidos~~ **Resolvida em 03/12/2026** | **Só aviso**: o admin destaca o nome; nada é recusado. | — |
 | DP-52 | ~~Uso do rating~~ **Resolvida em 03/12/2026** | **Zigue-zague e final**: botão "ordenar pelo Griffy Rating" na distribuição em zigue-zague e critério opcional entre paralelas na final. | — |
 | DP-29 | ~~Inscrição e premiação~~ **Resolvida em 02/12/2026** | Cada divisão pode ter um **valor de inscrição por jogador**. O total arrecadado (valor × inscritos) é dividido em **50% campeão, 30% vice e 20% administração**; centavos que sobram ficam com a administração. Percentuais fixos no código por enquanto (podem virar configuração depois). Aparece na validação do admin, no regulamento e no site. | — |
 

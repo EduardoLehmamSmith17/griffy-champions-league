@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Crown,
   House,
+  Lock,
   LayoutGrid,
   Radio,
   ShieldCheck,
@@ -110,5 +111,13 @@ export const publicPages = [
     icon: ShieldCheck,
     description: 'Sorteios verificáveis e histórico público de correções.',
     emptyTitle: 'Nenhum sorteio ou correção publicado',
+  },
+  {
+    to: '/privacidade',
+    label: 'Privacidade',
+    icon: Lock,
+    description:
+      'O que é público, o que nunca é publicado e como pedir cópia ou exclusão dos seus dados (LGPD).',
+    emptyTitle: 'Política de privacidade',
   },
 ] as const satisfies readonly PublicPage[];

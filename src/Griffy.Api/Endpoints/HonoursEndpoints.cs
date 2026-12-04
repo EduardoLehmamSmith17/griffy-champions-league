@@ -24,6 +24,8 @@ public static class HonoursEndpoints
             new { Data = await PublicHonoursBuilder.BuildRivalriesAsync(db, clock.GetUtcNow(), ct, includeDemo: true), Names = await NamesAsync(db, ct), People = await PeopleIndex.BuildAsync(db, includeDemo: true, ct) });
 
         app.MapGet("/api/settings", (HonoursService s, CancellationToken ct) => s.SettingsAsync(ct));
+        app.MapGet("/api/settings/flagged-terms", (HonoursService s, CancellationToken ct) => s.FlaggedTermsAsync(ct));
+        app.MapPut("/api/settings/flagged-terms", (FlaggedTermsDto input, HonoursService s, CancellationToken ct) => s.UpdateFlaggedTermsAsync(input, ct));
         app.MapPut("/api/settings", async (SettingsDto input, HonoursService s, HttpContext http, CancellationToken ct) =>
             await Publication.AfterChangeAsync(http, await s.UpdateSettingsAsync(input, ct)));
 

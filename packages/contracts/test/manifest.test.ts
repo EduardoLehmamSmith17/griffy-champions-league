@@ -32,6 +32,21 @@ describe('public manifest contract', () => {
     ).toContain('images/brand/');
   });
 
+  it('accepts a public contact e-mail for data requests and rejects anything else (E8)', () => {
+    const fixture = JSON.parse(
+      readFileSync(new URL('../fixtures/manifest.example.json', import.meta.url), 'utf8'),
+    ) as {
+      league: Record<string, unknown>;
+    };
+    const withEmail = (contactEmail: unknown) => ({
+      ...fixture,
+      league: { ...fixture.league, contactEmail },
+    });
+    expect(parseManifest(withEmail('contato@griffy.test')).league.contactEmail).toBe('contato@griffy.test');
+    expect(parseManifest(withEmail(null)).league.contactEmail).toBeNull();
+    expect(() => parseManifest(withEmail('javascript:alert(1)'))).toThrow();
+  });
+
   it('rejects an unsupported schema version', () => {
     expect(() => parseManifest({ ...(fixture as object), schemaVersion: 2 })).toThrow();
   });

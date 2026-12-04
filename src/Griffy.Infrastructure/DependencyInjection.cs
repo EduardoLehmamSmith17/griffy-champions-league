@@ -60,6 +60,8 @@ public static class DependencyInjection
             ?? new Griffy.Application.Usage.UsageLimits());
         services.AddScoped<Griffy.Application.Usage.IDatabaseSize, Persistence.PostgresDatabaseSize>();
         services.AddScoped<Griffy.Application.Usage.UsageService>();
+        services.AddScoped<Griffy.Application.Privacy.PrivacyService>();
+        services.AddScoped<Griffy.Application.Privacy.RetentionService>();
         services.AddSingleton<PublicationScheduler>();
         services.AddScoped<ManifestPublisher>();
         services.AddScoped<AssetService>();

@@ -57,3 +57,11 @@ export const useTemplates = () =>
 
 export const useParticipants = () =>
   useQuery({ queryKey: keys.participants, queryFn: () => apiFetch<Participant[]>('/api/participants') });
+
+/** E8: words flagged in names (warning only). */
+export const useFlaggedTerms = () =>
+  useQuery({
+    queryKey: ['flagged-terms'],
+    queryFn: () => apiFetch<{ terms: string[] }>('/api/settings/flagged-terms'),
+    select: (data) => data.terms,
+  });

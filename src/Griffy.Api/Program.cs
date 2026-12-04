@@ -53,6 +53,7 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddGriffyInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
 builder.Services.AddHostedService<Griffy.Api.PublicationWorker>();
+builder.Services.AddHostedService<Griffy.Api.RetentionWorker>();
 
 var app = builder.Build();
 

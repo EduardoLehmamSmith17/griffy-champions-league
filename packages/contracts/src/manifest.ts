@@ -28,6 +28,8 @@ export const publicManifestSchema = z.strictObject({
       .regex(/^[A-Za-z0-9._]{1,30}$/)
       .nullable()
       .optional(),
+    /** E8 (LGPD): public e-mail for data requests (privacy page). Optional for older manifests. */
+    contactEmail: z.email().max(254).nullable().optional(),
   }),
   currentSeason: z.string().min(1).nullable(),
   /**

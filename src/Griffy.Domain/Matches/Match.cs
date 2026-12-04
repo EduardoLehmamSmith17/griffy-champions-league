@@ -320,7 +320,7 @@ public sealed class MatchEvidence
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    /// <summary>DP-09: photos are kept for one year.</summary>
+    /// <summary>DP-09 upper bound; DP-53 (E8): deleted 180 days after the championship ends (RetentionService).</summary>
     public DateTimeOffset ExpiresAt { get; private set; }
 
     public static MatchEvidence Photo(Guid matchId, byte[] webp, DateTimeOffset now) =>

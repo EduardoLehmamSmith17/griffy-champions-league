@@ -209,6 +209,18 @@ public sealed class InboxItem
 
     public void MarkReported(DateTimeOffset now) => ReportedAt = now;
 
+    /// <summary>E8 (LGPD retention): the private image of a decided submission is dropped; the decision stays.</summary>
+    public bool DropImage()
+    {
+        if (Image is null || Status == InboxStatus.Pending)
+        {
+            return false;
+        }
+
+        Image = null;
+        return true;
+    }
+
     public void Reject(string reason, DateTimeOffset now)
     {
         EnsurePending();

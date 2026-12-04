@@ -19,6 +19,7 @@ const InvitePage = lazy(() => import('./invite-page').then((m) => ({ default: m.
 const EventsHubPage = lazy(() => import('./events-page').then((m) => ({ default: m.EventsHubPage })));
 const EventPage = lazy(() => import('./events-page').then((m) => ({ default: m.EventPage })));
 const LivePage = lazy(() => import('./events-page').then((m) => ({ default: m.LivePage })));
+const PrivacyPage = lazy(() => import('./privacy-page').then((m) => ({ default: m.PrivacyPage })));
 const RankingsPage = lazy(() => import('./rankings-page').then((m) => ({ default: m.RankingsPage })));
 const CompetitionPage = lazy(() =>
   import('./competition-page').then((m) => ({ default: m.CompetitionPage })),
@@ -105,6 +106,7 @@ function pageComponent(page: PublicPage) {
   if (page.to === '/eventos') return () => <EventsHubPage page={page} />;
   if (page.to === '/ao-vivo') return () => <LivePage page={page} />;
   if (page.to === '/rankings') return () => <RankingsPage page={page} />;
+  if (page.to === '/privacidade') return () => <PrivacyPage page={page} />;
   return () => <SectionPage page={page} />;
 }
 

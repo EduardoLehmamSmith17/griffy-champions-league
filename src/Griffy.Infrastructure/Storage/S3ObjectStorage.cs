@@ -38,4 +38,10 @@ public sealed class S3ObjectStorage(IAmazonS3 client, string bucket) : IObjectSt
             return null;
         }
     }
+
+    public async Task DeleteAsync(string key, CancellationToken cancellationToken)
+    {
+        ObjectKey.EnsureValid(key);
+        await client.DeleteObjectAsync(bucket, key, cancellationToken); // R2 answers 204 for a missing key too
+    }
 }

@@ -18,7 +18,8 @@ import {
 import { apiFetch, apiObjectUrl } from '../api';
 import { ErrorMessage, Loading, Panel } from '../components';
 import type { AdminPage } from '../navigation';
-import { useParticipants, useSeasons, useTeams } from '../queries';
+import { useFlaggedTerms, useParticipants, useSeasons, useTeams } from '../queries';
+import { flaggedTerm } from '../flagged';
 import type {
   InboxItem,
   InboxStatus,
@@ -256,6 +257,11 @@ function ItemCard({
   onApprove: () => void;
   onReject: () => void;
 }) {
+  const terms = useFlaggedTerms();
+  const flagged = flaggedTerm(
+    [text(item.payload.displayName), text(item.payload.name), text(item.payload.shortName)],
+    terms.data ?? [],
+  );
   return (
     <Card className="flex flex-col gap-3 p-4" data-testid="inbox-item">
       <div className="flex flex-wrap items-center gap-2">
@@ -274,6 +280,11 @@ function ItemCard({
         <span className="ml-auto text-xs text-charcoal-400">enviado {formatDateTime(item.submittedAt)}</span>
       </div>
       <Details item={item} />
+      {flagged ? (
+        <p className="text-sm font-medium text-warning" data-testid="inbox-flagged">
+          ⚠ Nome sinalizado: contém &quot;{flagged}&quot;. Confira antes de aprovar.
+        </p>
+      ) : null}
       {item.agreement ? <AgreementBadge agreement={item.agreement} /> : null}
       {item.warnings?.length ? (
         <ul className="flex flex-col gap-1 text-sm text-warning" data-testid="inbox-warnings">

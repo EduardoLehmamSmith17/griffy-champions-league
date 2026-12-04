@@ -91,7 +91,9 @@ internal sealed class LeagueSettingsConfiguration : IEntityTypeConfiguration<Lea
         builder.Property(s => s.LeagueName).HasMaxLength(80);
         builder.Property(s => s.Tagline).HasMaxLength(140);
         builder.Property(s => s.Instagram).HasMaxLength(30);
-        builder.HasData(new { Id = LeagueSettings.SingletonId, RivalryMinimumMatches = 10, RankingMinimumMatches = 10, LeagueName = LeagueSettings.DefaultLeagueName });
+        builder.Property(s => s.ContactEmail).HasMaxLength(254);
+        builder.Property(s => s.FlaggedTerms).IsRequired();
+        builder.HasData(new { Id = LeagueSettings.SingletonId, RivalryMinimumMatches = 10, RankingMinimumMatches = 10, LeagueName = LeagueSettings.DefaultLeagueName, FlaggedTerms = new List<string>() });
     }
 }
 

@@ -58,7 +58,7 @@ public sealed class ManifestPublisher(
         {
             var settings = await db.LeagueSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == Domain.Honours.LeagueSettings.SingletonId, cancellationToken);
             var logoKey = await Honours.HonoursService.LogoKeyAsync(db, settings?.LogoAssetId, cancellationToken);
-            league = new PublicLeague(settings?.LeagueName ?? LeagueName, settings?.Tagline, logoKey, settings?.Instagram);
+            league = new PublicLeague(settings?.LeagueName ?? LeagueName, settings?.Tagline, logoKey, settings?.Instagram, settings?.ContactEmail);
 
             var participants = await BuildParticipantsAsync(db, now, cancellationToken);
             files["participants"] = Json(uploads, PublicParticipants.Key, participants);

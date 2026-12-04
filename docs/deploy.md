@@ -384,6 +384,10 @@ espera a sua confirmação explícita.
    site mostra "Envios pelo site desativados", o que é esperado.
 6. Siga o [roteiro de teste](roteiro-de-teste.md), seções 10 a 10.8.
 
+**Teste de restauração (a cada release, E8):** baixe o dump mais recente do bucket `griffy-backups` e rode
+`.	oolsestore.ps1 -File <arquivo>` numa base local; confira que a contagem de participantes e partidas bate com o
+admin antes de seguir.
+
 ### 13.2 Release (só depois do ensaio ok e da sua confirmação, nesta ordem)
 
 1. Backup manual do Neon (workflow *Backup database* → *Run workflow*) e anote o deploy atual do Pages.

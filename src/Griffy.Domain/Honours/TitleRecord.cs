@@ -150,6 +150,39 @@ public sealed partial class LeagueSettings
 
     public const string DefaultLeagueName = "Griffy Champions League";
 
+    /// <summary>E8 (LGPD): public e-mail for data requests (export or removal), shown on the privacy page. Optional.</summary>
+    public string? ContactEmail { get; private set; }
+
+    /// <summary>
+    /// E8: words the organizer wants flagged in names (offensive). Only a warning in the admin (decided on 03/12/2026):
+    /// nothing is refused automatically.
+    /// </summary>
+    public List<string> FlaggedTerms { get; private set; } = [];
+
+    public const int MaxFlaggedTerms = 500;
+
+    public void UpdateContact(string? email)
+    {
+        var v = new Validator();
+        var value = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
+        v.Require(value is null || (value.Length <= 254 && EmailAddress().IsMatch(value)), "contactEmail", "Informe um e-mail válido.");
+        v.ThrowIfInvalid();
+        ContactEmail = value;
+    }
+
+    public void SetFlaggedTerms(IEnumerable<string> terms)
+    {
+        var list = terms.Select(t => t.Trim()).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var v = new Validator();
+        v.Require(list.Count <= MaxFlaggedTerms, "flaggedTerms", $"No máximo {MaxFlaggedTerms} termos.");
+        v.Require(list.All(t => t.Length is >= 2 and <= 40), "flaggedTerms", "Cada termo deve ter de 2 a 40 caracteres.");
+        v.ThrowIfInvalid();
+        FlaggedTerms = list;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[^@\s<>""']+@[^@\s<>""']+\.[^@\s<>""']{2,}$")]
+    private static partial System.Text.RegularExpressions.Regex EmailAddress();
+
     public void UpdateBrand(string leagueName, string? tagline, string? instagram = null)
     {
         var v = new Validator();

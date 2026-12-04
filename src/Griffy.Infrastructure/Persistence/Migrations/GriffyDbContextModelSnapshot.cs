@@ -17,7 +17,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203202132_Finals";
+    public override string LastMigrationId => "20261204005247_PrivacyAndRetention";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -731,6 +731,14 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
 
+                b.Property<string>("ContactEmail")
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)");
+
+                b.Property<List<string>>("FlaggedTerms")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
                 b.Property<string>("Instagram")
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)");
@@ -761,6 +769,7 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                     new
                     {
                         Id = new Guid("0193a000-0000-7000-8000-00000000f001"),
+                        FlaggedTerms = new List<string>(),
                         LeagueName = "Griffy Champions League",
                         RankingMinimumMatches = 10,
                         RivalryMinimumMatches = 10
@@ -1084,6 +1093,9 @@ partial class GriffyDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("AdminNotes")
                     .HasMaxLength(2000)
                     .HasColumnType("character varying(2000)");
+
+                b.Property<DateTimeOffset?>("AnonymizedAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<DateTimeOffset?>("ArchivedAt")
                     .HasColumnType("timestamp with time zone");

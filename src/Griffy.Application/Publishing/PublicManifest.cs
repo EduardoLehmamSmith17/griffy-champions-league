@@ -20,7 +20,8 @@ public sealed record PublicManifest(
 }
 
 /// <summary>Brand from the organizer settings (PROMPT 09). Tagline is optional.</summary>
-public sealed record PublicLeague(string Name, string? Tagline, string? LogoPath = null, string? Instagram = null);
+/// <param name="ContactEmail">E8 (LGPD): public e-mail for data requests, shown on the privacy page.</param>
+public sealed record PublicLeague(string Name, string? Tagline, string? LogoPath = null, string? Instagram = null, string? ContactEmail = null);
 
 public sealed record PublicFileRef(string Path, string Sha256);
 

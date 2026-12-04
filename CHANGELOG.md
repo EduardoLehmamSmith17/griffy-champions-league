@@ -53,6 +53,10 @@ Mudanças relevantes para o organizador e para quem joga. Formato inspirado em
 - **Griffy Rating e rankings** (E6): Elo clássico por categoria, com fórmula pública e as partidas por trás de
   cada número; rankings por carreira, versão, evento e competição sem misturar categorias; usado no zigue-zague e
   como critério da final.
+- **Limites gratuitos** (E7): cartão no Painel com banco, R2, gravações do mês e maior arquivo público, com alerta
+  em 70%; o build do site falha se passar do orçamento de tamanho.
+- **Privacidade e LGPD** (E8): página Privacidade, exportar e remover dados de um participante (anonimização),
+  provas apagadas 180 dias após o fim do campeonato e lista de nomes sinalizados.
 - **Identidade única** (R6): EA ID, PSN, Xbox e Nintendo pertencem a um só participante; possíveis duplicados
   aparecem em Participantes com o botão "Unificar" (auditado, só para cadastro sem histórico).
 

@@ -12,6 +12,10 @@ public static class ParticipantEndpoints
         participants.MapGet("/{id:guid}", (Guid id, ParticipantService s, CancellationToken ct) => s.GetAsync(id, ct));
 
         // R6 (D21): possible duplicates and the audited unification (the record with history stays).
+        // E8 (LGPD): export everything kept about a participant; removal on request anonymizes (results stay).
+        participants.MapGet("/{id:guid}/export", (Guid id, Griffy.Application.Privacy.PrivacyService s, CancellationToken ct) => s.ExportAsync(id, ct));
+        participants.MapPost("/{id:guid}/anonymize", async (Guid id, Griffy.Application.Privacy.PrivacyService s, HttpContext http, CancellationToken ct) =>
+            await Publication.AfterChangeAsync(http, await s.AnonymizeAsync(id, ct)));
         participants.MapGet("/duplicates", (DuplicateService s, CancellationToken ct) => s.ListAsync(ct));
         participants.MapPost("/{id:guid}/merge", async (Guid id, MergeInput input, DuplicateService s, HttpContext http, CancellationToken ct) =>
         {
