@@ -40,11 +40,11 @@ public sealed class ReleaseChannelTests
         ReleaseChannel.Violation(channel, "Production", R2("griffy-public")).ShouldBeNull();
 
     [Fact]
-    public void Repository_defaults_to_the_preview_channel_on_the_mvp2_branch()
+    public void Repository_is_on_the_stable_channel_after_the_release()
     {
-        // Flipped back to "stable" by the release (prompt M10). Until then this test keeps the guard switched on.
+        // Released on 04/12/2026 (M10): main runs the stable channel, which allows the production database and bucket.
         var settings = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "appsettings.json"));
-        settings.ShouldContain("\"Channel\": \"preview\"");
+        settings.ShouldContain("\"Channel\": \"stable\"");
     }
 
     [Fact]

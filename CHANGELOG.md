@@ -3,7 +3,7 @@
 Mudanças relevantes para o organizador e para quem joga. Formato inspirado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem [SemVer](https://semver.org/lang/pt-BR/).
 
-## [2.0.0] — não lançada (branch `mvp2`, aguardando ensaio e confirmação)
+## [2.0.0] — 2026-12-04 (piloto público)
 
 ### Novidades
 
