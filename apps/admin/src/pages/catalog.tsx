@@ -16,6 +16,12 @@ import {
   TextArea,
   TextInput,
 } from '@griffy/ui';
+import {
+  clubReference,
+  clubReferenceSource,
+  referenceCountries,
+  referenceShortName,
+} from '../club-reference';
 import { apiFetch, getLocalToken, publicDataUrl, TOKEN_HEADER, uploadFile, fieldError } from '../api';
 import { ErrorMessage, Loading, Panel } from '../components';
 import type { AdminPage } from '../navigation';
@@ -558,6 +564,22 @@ function ClubForm({
   const crestPreview = useMemo(() => (crest ? URL.createObjectURL(crest) : null), [crest]);
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
+  // New club: country, league and club from the FC 27 reference fill name, sigla, country and league (editable).
+  const [refCountry, setRefCountry] = useState('');
+  const [refLeague, setRefLeague] = useState('');
+  const leagues = clubReference.filter((l) => l.country === refCountry);
+  const refClubs = leagues.find((l) => l.league === refLeague)?.clubs ?? [];
+  const pickClub = (name: string) => {
+    if (!name) return;
+    setForm((f) => ({
+      ...f,
+      name,
+      shortName: referenceShortName(name),
+      country: refCountry,
+      league: refLeague,
+      type: 'Club',
+    }));
+  };
 
   const save = useMutation({
     meta: { success: club ? 'saved' : 'created' },
@@ -646,6 +668,69 @@ function ClubForm({
             ) : null}
           </div>
         </div>
+
+        {club ? null : (
+          <fieldset
+            className="grid gap-3 rounded-lg border border-charcoal-700 p-3 sm:grid-cols-3"
+            data-testid="club-reference"
+          >
+            <legend className="px-1 text-sm font-medium">
+              <Hint label="Buscar no catálogo">
+                Escolha país, liga e clube: nome, sigla, país e liga vêm preenchidos (pode ajustar). Nomes
+                como aparecem no {clubReferenceSource}. Estrelas você define abaixo.
+              </Hint>
+            </legend>
+            <Field label="País" htmlFor="ref-country">
+              <Select
+                id="ref-country"
+                value={refCountry}
+                onChange={(e) => {
+                  setRefCountry(e.target.value);
+                  setRefLeague('');
+                }}
+              >
+                <option value="">Escolha</option>
+                {referenceCountries.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Liga" htmlFor="ref-league">
+              <Select
+                id="ref-league"
+                value={refLeague}
+                disabled={!refCountry}
+                onChange={(e) => setRefLeague(e.target.value)}
+              >
+                <option value="">Escolha</option>
+                {leagues.map((l) => (
+                  <option key={l.league} value={l.league}>
+                    {l.league}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Clube" htmlFor="ref-club">
+              <Select
+                id="ref-club"
+                value={refClubs.includes(form.name) ? form.name : ''}
+                disabled={!refLeague}
+                onChange={(e) => pickClub(e.target.value)}
+              >
+                <option value="">Escolha</option>
+                {[...refClubs]
+                  .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+                  .map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+              </Select>
+            </Field>
+          </fieldset>
+        )}
 
         <Field label="Nome" htmlFor="club-name" error={fieldError(save.error, 'name')}>
           <TextInput id="club-name" value={form.name} onChange={(e) => set('name', e.target.value)} />

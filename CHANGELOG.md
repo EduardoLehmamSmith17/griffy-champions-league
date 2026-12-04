@@ -91,6 +91,7 @@ Mudanças relevantes para o organizador e para quem joga. Formato inspirado em
 - Campos com erro ficam destacados em vermelho; erros do nome do grupo de compatibilidade aparecem na versão do jogo.
 - Mata-mata em ida e volta mostra "Ida" e "Volta"; placar com pênaltis em linha própria, sem invadir os nomes.
 - "Turno e returno" explica que cada dupla joga 2 vezes; o sorteio e a validação mostram o nome das plataformas.
+- Novo clube: busca no catálogo do FC 27 por país, liga e clube (16 ligas), preenchendo nome, sigla, país e liga. Estrelas continuam manuais (sem fonte oficial completa).
 
 ### Segurança
 
