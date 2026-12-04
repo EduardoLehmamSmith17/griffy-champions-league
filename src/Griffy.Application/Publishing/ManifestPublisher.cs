@@ -129,6 +129,7 @@ public sealed class ManifestPublisher(
             async (upload, ct) =>
             {
                 await storage.PutAsync(upload.Key, upload.Content, upload.ContentType, upload.CacheControl, ct);
+                _state.CountUpload(now);
                 upload.Published?.Invoke();
             });
 
@@ -142,6 +143,7 @@ public sealed class ManifestPublisher(
             Features: features?.Snapshot());
 
         await storage.PutAsync(PublicManifest.Key, PublicJson.Serialize(manifest), PublicJson.ContentType, PublicJson.ManifestCacheControl, cancellationToken);
+        _state.CountUpload(now);
         return manifest;
     }
 
@@ -182,6 +184,7 @@ public sealed class ManifestPublisher(
     private PublicFileRef Json<T>(List<Upload> uploads, string key, T value)
     {
         var bytes = PublicJson.Serialize(value);
+        _state.RecordSize(key, bytes.Length);
         var node = JsonNode.Parse(bytes)!.AsObject();
         node.Remove("generatedAt");
         var contentHash = Hex(Encoding.UTF8.GetBytes(node.ToJsonString()));
@@ -199,6 +202,7 @@ public sealed class ManifestPublisher(
     private PublicFileRef Text(List<Upload> uploads, string key, string content, string stable, string contentType)
     {
         ObjectKey.EnsureValid(key);
+        _state.RecordSize(key, Encoding.UTF8.GetByteCount(content));
         var contentHash = Hex(Encoding.UTF8.GetBytes(stable));
         if (_state.PublishedSha(key, contentHash) is { } published)
         {

@@ -20,6 +20,7 @@ import { ErrorMessage, Loading, Panel } from '../components';
 import type { AdminPage } from '../navigation';
 import { toPersonOf } from '../people';
 import type { AdminDashboard, AdminStats, Announcement, Match } from '../types';
+import { UsageCard } from './usage';
 
 const dateOnly = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR');
 
@@ -84,6 +85,9 @@ export function DashboardPage({ page }: { page: AdminPage }) {
         </div>
       )}
       <Announcements />
+      <div className="mt-6">
+        <UsageCard />
+      </div>
     </>
   );
 }

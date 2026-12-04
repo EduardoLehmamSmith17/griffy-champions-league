@@ -13,7 +13,23 @@ public sealed class PublishedState
     private readonly ConcurrentDictionary<string, (string Content, string Sha)> _files = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, byte[]> _immutable = new(StringComparer.Ordinal);
 
+    private readonly ConcurrentDictionary<string, long> _sizes = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, long> _uploadsByMonth = new(StringComparer.Ordinal);
+
     public SemaphoreSlim Gate { get; } = new(1, 1);
+
+    /// <summary>E7: size of every public file of the last publication (for the free-tier and budget monitor).</summary>
+    public void RecordSize(string key, long bytes) => _sizes[key] = bytes;
+
+    public long PublishedBytes() => _sizes.Values.Sum();
+
+    public (string? Key, long Bytes) LargestFile() =>
+        _sizes.IsEmpty ? (null, 0) : _sizes.MaxBy(x => x.Value) is var largest ? (largest.Key, largest.Value) : (null, 0);
+
+    /// <summary>E7: one more write to the public storage (counted per calendar month, UTC).</summary>
+    public void CountUpload(DateTimeOffset now) => _uploadsByMonth.AddOrUpdate(now.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture), 1, (_, n) => n + 1);
+
+    public long UploadsIn(DateTimeOffset now) => _uploadsByMonth.GetValueOrDefault(now.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture));
 
     public bool IsCurrent(string key, string hash) => _sent.TryGetValue(key, out var sent) && sent == hash;
 

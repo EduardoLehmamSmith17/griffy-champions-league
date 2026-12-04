@@ -210,6 +210,18 @@ Confira os valores atuais nos painéis; os números abaixo são a referência us
 | Neon Free | 100 CU-horas/mês e 1 GB por projeto; desliga sozinho quando ocioso | bem abaixo: a API só conecta quando você usa o admin | apagar campeonatos de teste |
 | GitHub Actions | ilimitado em repositório público | CI, segurança semanal, backup diário, uptime de hora em hora | reduzir a frequência do uptime |
 
+**Monitor no admin (E7):** o Painel mostra o cartão "Limites gratuitos" (`GET /api/usage`): tamanho do banco
+(`pg_database_size`), arquivos no R2 (imagens e provas + dados públicos), gravações no R2 no mês (contadas pela API
+desde que ela iniciou) e o maior arquivo público contra o orçamento de 1 MB. Qualquer item em 70% ou mais fica em
+alerta e mostra o plano. Os limites mudam na seção `Limits` da configuração (`DatabaseBytes`, `StorageBytes`,
+`MonthlyUploads`, `PublicFileBytes`, `AlertPercent`). Leituras do R2 e requisições do Worker não aparecem ali (a API
+não guarda token da Cloudflare): confira no painel da Cloudflare uma vez por mês.
+
+**Escala do site (E7):** o site é estático na borda da Cloudflare; os dados vão com o hash do conteúdo na URL
+(`?v=`), então cada publicação é um endereço novo e só os arquivos alterados são enviados. O build do site falha se
+o orçamento estourar (`apps/public/scripts/check-budget.mjs`: 100 KB por script e 300 KB de scripts, com gzip). Teste
+de carga: `tests/load/public-site.k6.js`, só contra o staging (`k6 run -e BASE_URL=... tests/load/public-site.k6.js`).
+
 Observações: workflows agendados param sozinhos após 60 dias sem commits no repositório (o GitHub avisa por e-mail;
 basta reativá-los). O monitor `uptime.yml` manda e-mail de falha para o dono do repositório.
 

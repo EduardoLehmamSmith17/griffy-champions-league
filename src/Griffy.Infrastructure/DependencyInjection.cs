@@ -54,6 +54,12 @@ public static class DependencyInjection
         services.AddSingleton(new FeatureFlags(flags));
 
         services.AddSingleton<PublishedState>();
+
+        // E7: free-tier monitor (limits from configuration, defaults are the free plans in use).
+        services.AddSingleton(configuration.GetSection(Griffy.Application.Usage.UsageLimits.SectionName).Get<Griffy.Application.Usage.UsageLimits>()
+            ?? new Griffy.Application.Usage.UsageLimits());
+        services.AddScoped<Griffy.Application.Usage.IDatabaseSize, Persistence.PostgresDatabaseSize>();
+        services.AddScoped<Griffy.Application.Usage.UsageService>();
         services.AddSingleton<PublicationScheduler>();
         services.AddScoped<ManifestPublisher>();
         services.AddScoped<AssetService>();

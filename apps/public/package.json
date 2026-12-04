@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5174 --strictPort",
-    "build": "vite build",
+    "build": "vite build && node scripts/check-budget.mjs",
     "preview": "vite preview --port 4174 --strictPort",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "budget": "node scripts/check-budget.mjs"
   },
   "dependencies": {
     "@griffy/contracts": "workspace:*",

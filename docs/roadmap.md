@@ -359,8 +359,8 @@ produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo f
 | E4 | Finais e regras de classificação | Concluído em 03/12/2026 (DP-45 a DP-48) |
 | E5 | Visibilidade no site público | Concluído em 03/12/2026 |
 | E6 | Estatísticas consolidadas e Griffy Rating | Concluído em 03/12/2026 (DP-49 a DP-52) |
-| E7 | Escala do site público | Próximo |
-| E8 | Segurança e LGPD | Pendente |
+| E7 | Escala do site público | Concluído em 03/12/2026 (DP-T08); teste de carga roda no staging, no E10 |
+| E8 | Segurança e LGPD | Próximo |
 | E9 | Integração com o MVP 2 | Simplificado: a categoria já é a modalidade desde o E2 |
 | E10 | Ensaio de release e publicação (junto com o M10) | Pendente |
 | B0–B6 | Parte B (admin na web, moderadores) | Aguardando aprovação explícita |
@@ -488,6 +488,14 @@ produção junto com o MVP 2 depois do teste e do OK do organizador. Tudo novo f
 - Admin (DP-52): "Ordenar pelo Griffy Rating" no zigue-zague (`/api/ratings/{modalidade}`) e critério Griffy Rating
   na final.
 
+### E7 — entregue
+
+- **Monitor de limites gratuitos** no Painel do admin (`/api/usage`): banco, R2, gravações do mês e maior arquivo
+  público, com alerta em 70% e o plano de cada limite (detalhes em `docs/deploy.md`, seção 9).
+- **Orçamento de desempenho:** o build do site falha acima de 100 KB por script ou 300 KB de scripts (gzip); cada
+  JSON público tem orçamento de 1 MB, conferido em teste e no monitor.
+- **Teste de carga** `tests/load/public-site.k6.js` (pico de live, 500 visitantes); roda só no staging, no E10.
+
 ## Decisões pendentes
 
 Nenhuma regra competitiva será implementada antes da decisão correspondente. A coluna "Bloqueia" indica a primeira etapa que precisa da resposta.
@@ -560,6 +568,7 @@ Nenhuma regra competitiva será implementada antes da decisão correspondente. A
 | DP-T04 | Região do Neon | Proposta: região mais próxima do Brasil disponível no plano Free. | 01/publicação |
 | DP-T05 | ~~Beacon público no sorteio~~ **Decidida em 28/11/2026 (técnica)** | **Sem beacon externo**, para não ter dependência de terceiros. Mitigação: cada compromisso publicado fica no histórico, e o cancelamento exige motivo público, então trocar de semente fica visível. Dá para adicionar um beacon depois, como `griffy-draw/2`. | — |
 | DP-T06 | Backup | Frequência (proposta: diário) e retenção (proposta: 30 diários + 12 mensais) no R2 privado. | 09 |
+| DP-T08 | ~~Particionar os JSONs públicos~~ **Decidida em 03/12/2026 (técnica)** | Hoje o maior arquivo tem cerca de 12 KB. A publicação já é incremental (só o que mudou) e versionada por hash (`?v=`, cache longo na borda). Particionar agora mudaria o site inteiro sem ganho; o monitor avisa em 70% do orçamento de 1 MB por arquivo e o plano é dividir jogos e estatísticas por temporada. | — |
 | DP-T07 | `.docx` do documento-mestre no repositório | Mantido como versão de leitura; o canônico é `docs/PRD.md`. Alternativa: remover do repositório para evitar divergência. | — |
 
 ### Pendências de ambiente

@@ -26,6 +26,9 @@ public static class SystemEndpoints
             return Results.Ok(new { publishedAt = manifest.GeneratedAt });
         });
 
+        // E7: free-tier limits and the performance budget, with an alert at 70 % of any of them.
+        api.MapGet("/usage", (Griffy.Application.Usage.UsageService usage, CancellationToken ct) => usage.ReportAsync(ct));
+
         // Background publication state (pending, ok, failed), polled by the admin after a save.
         api.MapGet("/publication/status", (PublicationScheduler queue) => queue.Status());
     }
