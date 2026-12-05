@@ -14,10 +14,10 @@
   "dependencies": {
     "@griffy/contracts": "workspace:*",
     "clsx": "2.1.1",
-    "dompurify": "3.5.0",
-    "lucide-react": "1.81.0",
-    "marked": "18.3.0",
-    "tailwind-merge": "3.7.1"
+    "dompurify": "3.5.1",
+    "lucide-react": "1.86.0",
+    "marked": "18.4.0",
+    "tailwind-merge": "3.7.3"
   },
   "peerDependencies": {
     "react": "19.3.1",
